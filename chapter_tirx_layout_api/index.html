@@ -1,0 +1,1039 @@
+
+<!DOCTYPE html>
+
+
+<html lang="zh-CN" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>TIRx Layout API &#8212; 面向 MLSys 的现代 GPU 编程</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5a4e551b" />
+    <link rel="stylesheet" type="text/css" href="../_static/demo-embed.css?v=654c0d46" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=f281be69"></script>
+    <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
+    <script src="../_static/translations.js?v=beaddf03"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'chapter_tirx_layout_api/index';</script>
+    <script src="../_static/demo-embed.js?v=a8fcca60"></script>
+    <link rel="icon" href="../_static/mlc-favicon.ico"/>
+    <link rel="index" title="索引" href="../genindex.html" />
+    <link rel="search" title="搜索" href="../search.html" />
+    <link rel="next" title="构建分块 GEMM" href="../chapter_gemm_basics/index.html" />
+    <link rel="prev" title="TIRx 简介" href="../chapter_intro_tirx/index.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:version" content="" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search..."
+         aria-label="Search..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+    
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+  
+  
+</a></div>
+        <div class="sidebar-primary-item">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">搜索</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button></div>
+        <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
+    <div class="bd-toc-item navbar-nav active">
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU 执行模型</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">是什么让 Kernel 变快</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">数据布局及其记法</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">异步数据移动：TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">特殊内存：TMEM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">TIRx Layout API</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_flash_attention/index.html">Flash Attention 4</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">参考</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+</ul>
+</details></li>
+</ul>
+
+    </div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+
+<div class="sbt-scroll-pixel-helper"></div>
+
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item"><button class="sidebar-toggle primary-toggle btn btn-sm" title="Toggle primary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <span class="fa-solid fa-bars"></span>
+</button></div>
+      
+    </div>
+  
+  
+    <div class="header-article-items__end">
+      
+        <div class="header-article-item">
+
+<div class="article-header-buttons">
+
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <i class="fa-solid fa-magnifying-glass fa-lg"></i>
+</button>
+<button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</button>
+</div></div>
+      
+    </div>
+  
+</div>
+</div>
+              
+              
+
+<div id="jb-print-docs-body" class="onlyprint">
+    <h1>TIRx Layout API</h1>
+    <!-- Table of contents -->
+    <div id="print-main-content">
+        <div id="jb-print-toc">
+            
+            <div>
+                <h2> 目录 </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#layout">通过例子理解 layout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#demo">交互式 Demo</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tilelayout">TileLayout</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#shard">Shard</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#replica">Replica</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#offset">Offset</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">组合各个部分</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">命名轴</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">正向映射</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tensor-core-register-tile">案例：Tensor Core Register Tile</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blackwell-tensor-memory">案例：Blackwell Tensor Memory</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#scale-factor-layout">Scale Factor Layout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">现成 layout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#swizzlelayout-composelayout">SwizzleLayout 与 ComposeLayout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#swizzle">为什么需要 Swizzle</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">Swizzle 变换</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">选择 Swizzle 参数</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bank-line">元素的 Bank 和 Line</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#float16-tile-128b-swizzle">示例：<code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">64)</span></code> float16 Tile 上的 128B Swizzle</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">设计理由</a></li>
+</ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="tirx-layout-api">
+<span id="chap-tirx-layout-api"></span><h1>TIRx Layout API<a class="headerlink" href="#tirx-layout-api" title="Link to this heading">#</a></h1>
+<div class="overview admonition">
+<p class="admonition-title">概览</p>
+<ul class="simple">
+<li><p>TIRx layout API 把 <a class="reference internal" href="../chapter_data_layout/index.html#chap-data-layout"><span class="std std-ref">数据布局及其记法</span></a> 中的 layout 记法转换为编译器对象。主要对象是 <code class="docutils literal notranslate"><span class="pre">TileLayout</span></code>、<code class="docutils literal notranslate"><span class="pre">SwizzleLayout</span></code> 和 <code class="docutils literal notranslate"><span class="pre">ComposeLayout</span></code>。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 描述命名硬件轴上的仿射放置。它由 shard spec <code class="docutils literal notranslate"><span class="pre">S[...]</span></code>、replica spec <code class="docutils literal notranslate"><span class="pre">R[...]</span></code> 和可选 offset 构造。</p></li>
+<li><p>layout 会把一个逻辑坐标映射到一个或多个物理坐标。<code class="docutils literal notranslate"><span class="pre">layout.apply()</span></code> 会求值这个映射。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SwizzleLayout</span></code> 描述用于避免 bank conflict 的 XOR-based shared-memory swizzle。<code class="docutils literal notranslate"><span class="pre">ComposeLayout</span></code> 会把 swizzle 叠在 tile layout 之上。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tmem_datapath_layout</span></code>、<code class="docutils literal notranslate"><span class="pre">tcgen05_atom_layout</span></code> 和 <code class="docutils literal notranslate"><span class="pre">wg_local_layout</span></code> 等现成构造器覆盖了 kernel 中反复出现的硬件 layout。</p></li>
+</ul>
+</div>
+<p><a class="reference internal" href="../chapter_data_layout/index.html#chap-data-layout"><span class="std std-ref">数据布局及其记法</span></a> 介绍了本书通用的记法：tile shape、命名轴上的一组 stride，
+以及一个可选的 replication 项，用于描述被复制而不是被分区的值。本章会把这种记法
+转换为编译器使用的 API。</p>
+<p>目标是让页面上的记法和 kernel 中的代码看起来几乎一样。当你写下这样的 layout：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">256</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]</span>
+</pre></div>
+</div>
+<p>你并不只是在写解释，而是在构造一个可以附加到 buffer 上的 <code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 对象。之后，
+每个触碰该 buffer 的 tile operation 都可以从 layout 中读取它的放置方式。placement
+只写一次、检查一次，然后由编译器复用。</p>
+<p>layout 可以在从 pool 分配时附加，也可以在声明 buffer 时附加：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">layout</span><span class="p">)</span>
+
+<span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">layout</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>从那时起，buffer 就携带了自己的物理放置。tile operation 不需要重复说明每个元素位于何处。</p>
+<p>layout 对象位于同一个 module：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tvm.tirx.layout</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">TileLayout</span><span class="p">,</span>
+    <span class="n">SwizzleLayout</span><span class="p">,</span>
+    <span class="n">ComposeLayout</span><span class="p">,</span>
+    <span class="n">S</span><span class="p">,</span>
+    <span class="n">R</span><span class="p">,</span>
+    <span class="n">laneid</span><span class="p">,</span>
+    <span class="n">warpid</span><span class="p">,</span>
+    <span class="n">tid_in_wg</span><span class="p">,</span>
+    <span class="n">TLane</span><span class="p">,</span>
+    <span class="n">TCol</span><span class="p">,</span>
+    <span class="n">m</span><span class="p">,</span>
+    <span class="n">tcgen05_atom_layout</span><span class="p">,</span>
+    <span class="n">tmem_datapath_layout</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>这个 API 背后有一个核心思想：layout 不一定把一个逻辑索引映射到单个物理地址。它会把
+一个逻辑索引映射到命名轴上的一组物理坐标。通常情况下，这个集合只有一个元素；当存在
+replication 时，同一个逻辑元素会有多个物理放置。</p>
+<p>这就是 layout 模型包含三部分的原因：shard、replica 和 offset。shard 放置元素，
+replica 把它复制到额外坐标，offset 平移整个 placement。</p>
+<section id="layout">
+<h2>通过例子理解 layout<a class="headerlink" href="#layout" title="Link to this heading">#</a></h2>
+<p>下面的例子展示 API 的基本形状。</p>
+<p>TMEM 中的 accumulator 可以写成 TMEM 轴上的直接 placement：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">acc</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">256</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)])</span>
+</pre></div>
+</div>
+<p>这里逻辑行映射到 <code class="docutils literal notranslate"><span class="pre">TLane</span></code>，逻辑列映射到 <code class="docutils literal notranslate"><span class="pre">TCol</span></code>。在 <a class="reference internal" href="../chapter_tmem/index.html#chap-tmem"><span class="std std-ref">特殊内存：TMEM</span></a> 中，这些硬件坐标
+称为 Lane 和 Col。在 TIRx layout 记法中，这些硬件轴写作 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 和 <code class="docutils literal notranslate"><span class="pre">TCol</span></code>。</p>
+<p>block-scaled MMA 的 scale-factor layout 使用 replication：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">scale_factor_layout</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">[(</span><span class="mi">32</span><span class="p">,</span> <span class="n">sf_per_mma</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]</span> <span class="o">+</span> <span class="n">R</span><span class="p">[</span><span class="mi">4</span> <span class="p">:</span> <span class="mi">32</span><span class="nd">@TLane</span><span class="p">]</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>shard 在 TMEM 中放置一个 32 行 group。replica 以 32 lane 的 stride 把该 group
+重复四次，因此这个 32 行 group 在完整 128-lane TMEM 空间中都可见。</p>
+<p>Tensor Core register fragment 可以分布到 lane 和 warp 上：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">frag</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">[(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">4</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@warpid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>同一个物理轴可以出现多次。在这个例子中，两个不同 iter 都会贡献到 <code class="docutils literal notranslate"><span class="pre">laneid</span></code>。没有显式轴的
+stride 会使用默认 memory axis <code class="docutils literal notranslate"><span class="pre">m</span></code>。</p>
+<p>在真实 kernel 中，常见硬件 layout 通常来自构造器：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">acc</span> <span class="o">=</span> <span class="n">tmem_datapath_layout</span><span class="p">(</span><span class="s2">&quot;D&quot;</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">256</span><span class="p">)</span>
+
+<span class="n">ld</span> <span class="o">=</span> <span class="n">tcgen05_atom_layout</span><span class="p">(</span><span class="s2">&quot;32x32b&quot;</span><span class="p">,</span> <span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">64</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>这些构造器返回普通 <code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 对象。它们只是便利函数，不是另一套机制。你可以检查返回的
+layout、把它与其他 layout 组合，或者在 shape 不常见时手写底层的 <code class="docutils literal notranslate"><span class="pre">S[...]</span></code> 和 <code class="docutils literal notranslate"><span class="pre">R[...]</span></code> 形式。</p>
+</section>
+<section id="demo">
+<h2>交互式 Demo<a class="headerlink" href="#demo" title="Link to this heading">#</a></h2>
+<p>在讲机制之前，先有一个具体对象可以操作会很有帮助。下面的 demo 允许你选择 preset
+layout、编辑 logical shape 和 <code class="docutils literal notranslate"><span class="pre">S</span></code> 或 <code class="docutils literal notranslate"><span class="pre">R</span></code> 项、选择 dtype 和 swizzle mode，并点击一个元素
+查看哪个或哪些物理坐标拥有它。</p>
+<p>
+  <a class="reference external" href="../_static/tirx-layout-demo/index.html"
+     target="_blank" rel="noopener"
+     style="display:inline-block; padding:10px 18px; background:#3b82f6;
+     color:#fff !important; font-weight:700; border-radius:8px;
+     text-decoration:none;">▶ 全屏打开 demo ↗</a>
+</p>
+<iframe id="tirx-layout-demo-frame" src="../_static/tirx-layout-demo/index.html?notitle"
+        style="width:100%; height:1040px; border:1px solid #dfe1e6;
+        border-radius:10px; margin:10px 0 6px; display:block;"
+        title="TIRx interactive layout demo" loading="lazy"></iframe>
+<script>
+// The demo (viz-base.js) posts its content height; size the iframe to fit so
+// there is no inner scrollbar. This demo is responsive (fills the width), so
+// only the height follows content.
+(function () {
+  var f = document.getElementById('tirx-layout-demo-frame');
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.type !== 'demoHeight' || !d.height) return;
+    if (f && e.source === f.contentWindow) f.style.height = d.height + 'px';
+  });
+})();
+</script><p>这个 demo 很有用，因为 API 的大部分内容只是 demo 所展示过程的精确定义。一个逻辑元素进入
+layout。layout 会 flatten 它，把它拆分到各个 iter 上，在命名轴上累加坐标，然后在需要时
+应用 replication。</p>
+</section>
+<section id="tilelayout">
+<h2>TileLayout<a class="headerlink" href="#tilelayout" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 是主要的 affine layout 对象。它通常使用和正文相同的记法书写：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[</span><span class="n">shape</span> <span class="p">:</span> <span class="n">strides</span><span class="p">])</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">S</span></code> 项是 shard spec。你可以把它读作：取一个这种 shape 的逻辑 tile，并用这些命名轴上的
+stride 放置它。</p>
+<p>当一个值需要出现在多个位置时，shard spec 会用 replica spec 扩展：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[</span><span class="n">shape</span> <span class="p">:</span> <span class="n">strides</span><span class="p">]</span> <span class="o">+</span> <span class="n">R</span><span class="p">[</span><span class="n">replica_shape</span> <span class="p">:</span> <span class="n">replica_stride</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>也可以添加可选 offset：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[</span><span class="n">shape</span> <span class="p">:</span> <span class="n">strides</span><span class="p">]</span> <span class="o">+</span> <span class="n">R</span><span class="p">[</span><span class="n">replica_shape</span> <span class="p">:</span> <span class="n">replica_stride</span><span class="p">]</span> <span class="o">+</span> <span class="n">offset</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>在表层之下，这些部分由 iter 表示。iter 是一个三元组：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(extent, stride, axis)
+</pre></div>
+</div>
+<p>它描述命名轴上的一次 strided walk。extent 表示该 iter 有多少个位置。stride 表示每一步移动多远。
+axis 表示被改变的是哪个硬件坐标。</p>
+<p>layout 有三个部分。</p>
+<section id="shard">
+<h3>Shard<a class="headerlink" href="#shard" title="Link to this heading">#</a></h3>
+<p>shard，或 <code class="docutils literal notranslate"><span class="pre">D</span></code>，是由 <code class="docutils literal notranslate"><span class="pre">S[...]</span></code> 构造的部分。它把逻辑索引分区到一个或多个 iter 上，并产生
+base physical coordinate。</p>
+<p>For example:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">S</span><span class="p">[(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">4</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@warpid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+</pre></div>
+</div>
+<p>有四个 shard iter。它们的 extent 分别是 <code class="docutils literal notranslate"><span class="pre">8</span></code>、<code class="docutils literal notranslate"><span class="pre">2</span></code>、<code class="docutils literal notranslate"><span class="pre">4</span></code> 和 <code class="docutils literal notranslate"><span class="pre">2</span></code>。它们的 stride 把数据放在
+<code class="docutils literal notranslate"><span class="pre">laneid</span></code>、<code class="docutils literal notranslate"><span class="pre">warpid</span></code>、再次放在 <code class="docutils literal notranslate"><span class="pre">laneid</span></code>，以及默认 memory axis <code class="docutils literal notranslate"><span class="pre">m</span></code> 上。</p>
+<p>这推广了普通的 shape-and-stride 规则。区别在于，stride 附加到命名硬件轴上，而不是附加到单个
+flat address 上。</p>
+</section>
+<section id="replica">
+<h3>Replica<a class="headerlink" href="#replica" title="Link to this heading">#</a></h3>
+<p>replica，或 <code class="docutils literal notranslate"><span class="pre">R</span></code>，描述同一个逻辑元素的额外物理副本。replica iter 独立于逻辑索引。它们枚举
+hardware space 中的额外 offset。</p>
+<p>For example:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">R</span><span class="p">[</span><span class="mi">2</span> <span class="p">:</span> <span class="mi">4</span><span class="nd">@warpid</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>会在 <code class="docutils literal notranslate"><span class="pre">warpid</span></code> 轴上创建两个相隔四个 warp 的副本。</p>
+<p>replication 不是为了方便而设计的小技巧。它描述真实硬件行为。有些数据会在 warp、lane 或内存区域之间
+broadcast。logical-to-physical mapping 很自然地支持这一点，因为一个逻辑元素可以映射到一组物理坐标。</p>
+</section>
+<section id="offset">
+<h3>Offset<a class="headerlink" href="#offset" title="Link to this heading">#</a></h3>
+<p>offset，或 <code class="docutils literal notranslate"><span class="pre">O</span></code>，是加到每个结果上的固定坐标。</p>
+<p>For example:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="mi">5</span><span class="nd">@warpid</span>
+</pre></div>
+</div>
+<p>会在 <code class="docutils literal notranslate"><span class="pre">warpid</span></code> 轴上把整个 placement 平移 5。</p>
+<p>offset 用于把 tile 放在选定的 base coordinate 上、为独占使用保留区域，或描述同一资源中从另一个 tile
+之后开始的 tile。</p>
+</section>
+<section id="id1">
+<h3>组合各个部分<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<p>layout 会按顺序应用这三个部分。</p>
+<p>首先，shard 计算 base coordinate。然后，replica 把这个坐标扇出为零个或多个额外副本。最后，
+offset 平移每个坐标。</p>
+<p>对于逻辑坐标 <code class="docutils literal notranslate"><span class="pre">x</span></code>，结果是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>L(x) = { D(x) + r + O | r in R }
+</pre></div>
+</div>
+<p>如果没有 replica，<code class="docutils literal notranslate"><span class="pre">R</span></code> 只包含零 offset，因此结果是单元素集合。如果有 replica，结果会为每个
+replica 位置包含一个坐标。</p>
+<p>在 TIRx 语法中，一个完整 layout 可以写成这样：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">layout</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">[(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">4</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@warpid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="o">+</span> <span class="n">R</span><span class="p">[</span><span class="mi">2</span> <span class="p">:</span> <span class="mi">4</span><span class="nd">@warpid</span><span class="p">]</span>
+    <span class="o">+</span> <span class="mi">5</span><span class="nd">@warpid</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>从左到右读，shard 放置逻辑 tile；replica 在相隔四个 warp ID 的位置创建第二份副本；offset
+把整个 placement 平移到从 <code class="docutils literal notranslate"><span class="pre">warpid</span> <span class="pre">=</span> <span class="pre">5</span></code> 开始。</p>
+<p>如果 iter 已经构造为对象，同一个 layout 可以直接构造：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">TileLayout</span><span class="o">.</span><span class="n">from_iters</span><span class="p">(</span><span class="n">shard</span><span class="p">,</span> <span class="n">replica</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>多数用户代码会使用 <code class="docutils literal notranslate"><span class="pre">S[...]</span></code> 和 <code class="docutils literal notranslate"><span class="pre">R[...]</span></code> 记法，因为它更接近数学形式。</p>
+</section>
+</section>
+<section id="id2">
+<h2>命名轴<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<p>layout 中的轴不是匿名维度。每个轴都命名一个真实硬件坐标或 compiler-level placement coordinate。</p>
+<p>Examples include:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bx, by, bz
+cbx, cby, cbz
+tx
+warpid
+laneid
+wgid
+tid_in_wg
+wid_in_wg
+m
+P, F
+Bank
+TLane, TCol
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">bx</span></code>、<code class="docutils literal notranslate"><span class="pre">by</span></code> 和 <code class="docutils literal notranslate"><span class="pre">bz</span></code> 等 grid axis 把工作放置到 CTA 之间。<code class="docutils literal notranslate"><span class="pre">cbx</span></code>、<code class="docutils literal notranslate"><span class="pre">cby</span></code> 和 <code class="docutils literal notranslate"><span class="pre">cbz</span></code>
+等 cluster axis 把工作放置到 CTA cluster 内部。<code class="docutils literal notranslate"><span class="pre">tx</span></code>、<code class="docutils literal notranslate"><span class="pre">warpid</span></code>、<code class="docutils literal notranslate"><span class="pre">laneid</span></code>、
+<code class="docutils literal notranslate"><span class="pre">tid_in_wg</span></code> 和 <code class="docutils literal notranslate"><span class="pre">wid_in_wg</span></code> 等 thread axis 描述 CTA 或 warpgroup 内部的所有权。
+轴 <code class="docutils literal notranslate"><span class="pre">m</span></code> 是默认 linear memory axis。<code class="docutils literal notranslate"><span class="pre">P</span></code> 和 <code class="docutils literal notranslate"><span class="pre">F</span></code> 用于二维 scratchpad-style placement。
+<code class="docutils literal notranslate"><span class="pre">Bank</span></code> 命名 shared memory bank。<code class="docutils literal notranslate"><span class="pre">TLane</span></code> 和 <code class="docutils literal notranslate"><span class="pre">TCol</span></code> 是 TMEM Lane 和 Col 坐标在
+TIRx layout 中的名称。</p>
+<p>轴名是 layout 的一部分。这很重要，因为两个整数值相同的坐标可以表示不同的硬件事物。
+<code class="docutils literal notranslate"><span class="pre">1&#64;tx</span></code> 不等于 <code class="docutils literal notranslate"><span class="pre">1&#64;tid_in_wg</span></code>。<code class="docutils literal notranslate"><span class="pre">1&#64;laneid</span></code> 不等于 <code class="docutils literal notranslate"><span class="pre">1&#64;TLane</span></code>。layout 会让这些含义保持显式。</p>
+</section>
+<section id="id3">
+<h2>正向映射<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>求值 layout 的意思是取一个逻辑坐标，并计算它在物理上落到哪里。对应 API 方法是：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">layout</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="o">*</span><span class="n">coord</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>对没有 replication 的 layout，结果是一个坐标字典。有 replication 时，结果是一组坐标字典。
+坐标字典把轴名映射到整数位置，例如：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">&quot;laneid&quot;</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">&quot;warpid&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;m&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>求值规则有四步。</p>
+<p>第一步，以 row-major 顺序 flatten 逻辑坐标。对于逻辑坐标：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>x = (x0, x1, ..., xr-1)
+</pre></div>
+</div>
+<p>位于逻辑 shape：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(S0, S1, ..., Sr-1)
+</pre></div>
+</div>
+<p>中的 flat index 是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>flat = x0 * S1 * S2 * ... * Sr-1
+     + x1 * S2 * ... * Sr-1
+     + ...
+     + xr-2 * Sr-1
+     + xr-1
+</pre></div>
+</div>
+<p>第二步，把该 flat index 按 shard extent 拆分。如果 shard extent 是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(e0, e1, ..., en-1)
+</pre></div>
+</div>
+<p>则拆分会产生分量：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>c0, c1, ..., cn-1
+</pre></div>
+</div>
+<p>使用 shard extent 上相同的 row-major 顺序。</p>
+<p>第三步，使用每个分量的 stride 把它累加到对应轴上。如果 shard iter <code class="docutils literal notranslate"><span class="pre">k</span></code> 的 extent 为
+<code class="docutils literal notranslate"><span class="pre">ek</span></code>、stride 为 <code class="docutils literal notranslate"><span class="pre">sk</span></code>、axis 为 <code class="docutils literal notranslate"><span class="pre">ak</span></code>，那么分量 <code class="docutils literal notranslate"><span class="pre">ck</span></code> 贡献：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ck * sk @ ak
+</pre></div>
+</div>
+<p>同一轴上的所有贡献会相加。然后加上 offset。</p>
+<p>第四步，应用 replica iter。每个 replica iter 会贡献一个独立于逻辑坐标的额外 offset。
+如果有多个 replica iter，layout 会枚举所有组合。</p>
+<p>这个规则的一个有用结果是，layout 不需要 hard-code 输入 shape。它需要的是逻辑 tile 的元素总数
+等于 shard extent 的乘积。只要满足这一点，flatten 和 split 就定义了映射。</p>
+</section>
+<section id="tensor-core-register-tile">
+<h2>案例：Tensor Core Register Tile<a class="headerlink" href="#tensor-core-register-tile" title="Link to this heading">#</a></h2>
+<p>考虑一个逻辑 <code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">16)</span></code> tile，它分布在两个 warp 上，每个 warp 有 32 个 lane。每个 lane
+拥有一个小 register fragment。register slot 由默认 memory axis <code class="docutils literal notranslate"><span class="pre">m</span></code> 表示。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">layout</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">[(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">4</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@warpid</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@laneid</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="o">+</span> <span class="n">R</span><span class="p">[</span><span class="mi">2</span> <span class="p">:</span> <span class="mi">4</span><span class="nd">@warpid</span><span class="p">]</span>
+    <span class="o">+</span> <span class="mi">5</span><span class="nd">@warpid</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>从 <code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">16)</span></code> tile 中取一个逻辑元素 <code class="docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j)</span></code>。</p>
+<p>row-major flat index 是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>flat = 16 * i + j
+</pre></div>
+</div>
+<p>按 shard extent <code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">2,</span> <span class="pre">4,</span> <span class="pre">2)</span></code> 拆分得到：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>c0 = i
+c1 = floor(j / 8)
+c2 = floor(j / 2) mod 4
+c3 = j mod 2
+</pre></div>
+</div>
+<p>shard 贡献为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>laneid = 4 * c0 + c2
+warpid = c1
+m      = c3
+</pre></div>
+</div>
+<p>加上 offset <code class="docutils literal notranslate"><span class="pre">5&#64;warpid</span></code> 后，变为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>laneid = 4 * i + floor(j / 2) mod 4
+warpid = floor(j / 8) + 5
+m      = j mod 2
+</pre></div>
+</div>
+<p>replica 项：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">R</span><span class="p">[</span><span class="mi">2</span> <span class="p">:</span> <span class="mi">4</span><span class="nd">@warpid</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>会向 <code class="docutils literal notranslate"><span class="pre">warpid</span></code> 加上 <code class="docutils literal notranslate"><span class="pre">0</span></code> 或 <code class="docutils literal notranslate"><span class="pre">4</span></code>。因此完整映射是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>laneid = 4 * i + floor(j / 2) mod 4
+warpid = floor(j / 8) + 5 + 4 * r, where r in {0, 1}
+m      = j mod 2
+</pre></div>
+</div>
+<p>shard 把 tile 放在 warp 5 和 6 上。replica 随后把它复制到 warp 9 和 10。因此同一个逻辑元素
+会出现在两个 warp 位置。</p>
+<p>这个例子展示了为什么模型使用一组物理坐标。replication 很难自然表示为从物理坐标到逻辑坐标的函数。
+它更自然地表示为从一个逻辑坐标到多个物理坐标的函数。</p>
+</section>
+<section id="blackwell-tensor-memory">
+<h2>案例：Blackwell Tensor Memory<a class="headerlink" href="#blackwell-tensor-memory" title="Link to this heading">#</a></h2>
+<p>同一个 layout 模型也适用于 memory placement。轴不一定是 thread axis，也可以是 memory axis。</p>
+<p>TMEM 由硬件 Lane 和 Col 坐标寻址。在 TIRx layout 记法中，这些轴写作 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 和 <code class="docutils literal notranslate"><span class="pre">TCol</span></code>。</p>
+<p>考虑这个 layout：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">layout</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">[(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">112</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">112</span><span class="nd">@TCol</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>如果逻辑 tile shape 是 <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">128,</span> <span class="pre">112)</span></code>，拆分分量就是逻辑坐标本身。对元素
+<code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">l,</span> <span class="pre">c)</span></code>，映射为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TLane = l
+TCol  = 112 * a + c
+</pre></div>
+</div>
+<p>stride 为 <code class="docutils literal notranslate"><span class="pre">1&#64;TLane</span></code> 的 extent-128 iter 填满 128 条 TMEM Lane 行。stride 为
+<code class="docutils literal notranslate"><span class="pre">112&#64;TCol</span></code> 的 extent-2 iter 和 stride 为 <code class="docutils literal notranslate"><span class="pre">1&#64;TCol</span></code> 的 extent-112 iter 合起来覆盖
+224 列：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TCol in [0, 224)
+</pre></div>
+</div>
+<p>224 列跨度是有意的。TMEM layout 不必是 2 的幂。block-scaled FP8 GEMM 可能选择
+224-column accumulator，因为完整 256-column tile 会让 TMEM 容量不足以同时容纳两个
+accumulator stage 加上 scale factor。layout API 可以直接表达这种 shape。</p>
+</section>
+<section id="scale-factor-layout">
+<h2>Scale Factor Layout<a class="headerlink" href="#scale-factor-layout" title="Link to this heading">#</a></h2>
+<p>上面的 accumulator layout 是纯 placement。每个逻辑 accumulator 元素映射到一个 TMEM 坐标。
+block-scaled MMA 的 scale factor 不同，因为同一个物理 group 可能需要在多个 warp window 中可见。
+这正是 replication 发挥作用的地方。</p>
+<p>一个紧凑的 scale-factor layout 可以写成：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">scale</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span>
+    <span class="n">S</span><span class="p">[(</span><span class="mi">32</span><span class="p">,</span> <span class="n">sf_per_mma</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]</span>
+    <span class="o">+</span> <span class="n">R</span><span class="p">[</span><span class="mi">4</span> <span class="p">:</span> <span class="mi">32</span><span class="nd">@TLane</span><span class="p">]</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>shard 在 TMEM 中放置一个 32 行 scale-factor group：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TLane = r
+TCol  = s
+</pre></div>
+</div>
+<p>对应逻辑 scale 坐标 <code class="docutils literal notranslate"><span class="pre">(r,</span> <span class="pre">s)</span></code>。</p>
+<p>replica 项会创建四个相隔 32 lane 的副本：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TLane = r + 32 * q, where q in {0, 1, 2, 3}
+TCol  = s
+</pre></div>
+</div>
+<p>因此这个 32 行 group 在 TMEM lane 0 到 31、32 到 63、64 到 95，以及 96 到 127
+都可见。这就是 <code class="docutils literal notranslate"><span class="pre">warpx4</span></code> broadcast pattern（<a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">跨 GPU 代际的 Tensor Core Operand Layout</span></a>）。四个
+warp-sized TMEM lane window 中的每一个都会看到同一个 scale-factor group。</p>
+<p>在完整 block-scaled MMA layout 中，这个 atom 会与 M 行和 K scale-factor group 上的外层
+iter 组合。根据 scale-factor dtype，多个 scale factor 也可以打包进一个 32-bit <code class="docutils literal notranslate"><span class="pre">TCol</span></code>
+cell。例如，fp8 scale factor 可以把四个值打包进一个 32-bit column cell。可选的
+stride-zero reuse 和 pipeline-depth iter 随后可以描述多个 MMA 之间的 scale reuse 和
+double buffering。</p>
+<p>关键在于同一个 <code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 模型可以描述两种情况。accumulator 是 TMEM 中的单一 placement。
+scale factor 是同一 TMEM address space 中的 replicated placement。</p>
+</section>
+<section id="id4">
+<h2>现成 layout<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p>多数 kernel 不会手写每个硬件 layout。TIRx 为经常出现的 layout 提供构造器。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tmem_datapath_layout</span><span class="p">(</span><span class="n">datapath</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>返回由 <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 写入的 TMEM accumulator layout。<code class="docutils literal notranslate"><span class="pre">datapath</span></code> 参数选择 row
+placement pattern。例如，<code class="docutils literal notranslate"><span class="pre">&quot;D&quot;</span></code> 对应 <code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">=</span> <span class="pre">128</span></code> 的 identity-style placement，
+而 <code class="docutils literal notranslate"><span class="pre">&quot;F&quot;</span></code> 对应 <code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">=</span> <span class="pre">64</span></code> 的 scattered placement。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tcgen05_atom_layout</span><span class="p">(</span><span class="n">instr_shape</span><span class="p">,</span> <span class="n">tensor_shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>返回由 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 或 <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> atom 搬运的 register tile layout。instruction
+shape 的例子包括 <code class="docutils literal notranslate"><span class="pre">.32x32b</span></code>、<code class="docutils literal notranslate"><span class="pre">.16x64b</span></code>、<code class="docutils literal notranslate"><span class="pre">.16x128b</span></code> 以及相关形式。在 DSL 层面，
+这是一个 warpgroup-distributed tile。lowering 期间，它会变成四条 warp-collective
+<code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 或 <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> 指令，每个 warp 一条，每个 warp 处理自己的 32 条 TMEM lane。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">wg_local_layout</span><span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>返回一个 warpgroup-local register tile，通常在 <code class="docutils literal notranslate"><span class="pre">tid_in_wg</span></code> 上每个线程一行。</p>
+<p>这些 helper 用于避免手写常见硬件映射。它们并不隐藏模型。每个 helper 都返回一个普通
+<code class="docutils literal notranslate"><span class="pre">TileLayout</span></code>，由上面描述的同一组 <code class="docutils literal notranslate"><span class="pre">S</span></code> 和 <code class="docutils literal notranslate"><span class="pre">R</span></code> 部分构成。</p>
+</section>
+<section id="swizzlelayout-composelayout">
+<h2>SwizzleLayout 与 ComposeLayout<a class="headerlink" href="#swizzlelayout-composelayout" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 是 affine 的。它可以表达命名轴上的 stride、replication 和 offset。对很多
+placement 来说这已经足够，包括 thread fragment、TMEM tile 和紧凑 scale-factor layout。</p>
+<p>shared memory swizzle 需要其他东西。用于避免 bank conflict 的 swizzle 不是 affine stride
+pattern，而是 linear shared-memory address 上的 XOR-based permutation。</p>
+<p>因此 TIRx 把 swizzling 保持为单独的 layout 对象：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">SwizzleLayout</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>并将它与 tile layout 组合：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ComposeLayout</span><span class="p">(</span><span class="n">swizzle</span><span class="p">,</span> <span class="n">tile</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>tile layout 先产生一个 linear memory address。swizzle 随后对该地址做 permutation。
+把这两层分开，比把 XOR permutation 强行塞进 affine layout 模型更清晰。</p>
+</section>
+<section id="swizzle">
+<h2>为什么需要 Swizzle<a class="headerlink" href="#swizzle" title="Link to this heading">#</a></h2>
+<p>shared memory 分为 32 个 bank，每个 bank word 保存 4 byte。当一次访问中的多个 lane
+触碰同一个 bank 中的不同地址时，这次访问会因 bank conflict 被串行化。</p>
+<p>普通 row-major tile 可以从结构上产生这种 conflict。考虑一个 row-major layout 的 <code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">64)</span></code>
+float16 tile：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">64</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">64</span><span class="nd">@m</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@m</span><span class="p">)])</span>
+</pre></div>
+</div>
+<p>逻辑元素 <code class="docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j)</span></code> 的 linear element address 为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>m = 64 * i + j
+</pre></div>
+</div>
+<p>每行有 64 个 float16 值，也就是 128 byte。这正好是一整条 shared memory bank line。
+如果一个 warp 沿着固定 <code class="docutils literal notranslate"><span class="pre">j</span></code> 的列向下读，每跨一行都会前进完整的 128-byte line。
+bank index 会重复，因此跨行 column read 会塌缩到同一个 bank 上。</p>
+<p>swizzle 通过让低地址 bit 依赖更高的 row bit 来改变这一点。原本会反复落在同一个 bank
+上的列会被散布到不同 bank 上。</p>
+</section>
+<section id="id5">
+<h2>Swizzle 变换<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">SwizzleLayout</span></code> 由三个整数参数控制：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>per_element = M
+swizzle_len = B
+atom_len    = S
+</pre></div>
+</div>
+<p>输入是 linear element address <code class="docutils literal notranslate"><span class="pre">m</span></code>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">m</span></code> 的低 <code class="docutils literal notranslate"><span class="pre">M</span></code> bit 保持不变。这会保留一个小的连续元素 group。更高 bit 会向下移动到一个临时值中：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>x = m &gt;&gt; M
+</pre></div>
+</div>
+<p>然后，把 <code class="docutils literal notranslate"><span class="pre">x</span></code> 中位置 <code class="docutils literal notranslate"><span class="pre">[S,</span> <span class="pre">S</span> <span class="pre">+</span> <span class="pre">B)</span></code> 的 bit group XOR 到 <code class="docutils literal notranslate"><span class="pre">x</span></code> 的 <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">B)</span></code> bit group 中。
+swizzled address 则通过把保持不变的低 <code class="docutils literal notranslate"><span class="pre">M</span></code> bit 放回去形成。</p>
+<p>等价地：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>mask = (1 &lt;&lt; B) - 1
+
+low  = m &amp; ((1 &lt;&lt; M) - 1)
+x    = m &gt;&gt; M
+x2   = x ^ ((x &gt;&gt; S) &amp; mask)
+
+addr = (x2 &lt;&lt; M) | low
+</pre></div>
+</div>
+<p>为了让 layout 形式合法，<code class="docutils literal notranslate"><span class="pre">S</span></code> 必须至少为 <code class="docutils literal notranslate"><span class="pre">B</span></code>。</p>
+<p>这个变换的重点不是改变 tile 中包含哪些逻辑元素，而是改变这些元素落在 shared memory 中的位置。
+MMA 仍然读取同一个逻辑 tile。swizzle 会让物理 bank pattern 更好。</p>
+</section>
+<section id="id6">
+<h2>选择 Swizzle 参数<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<p>在常规使用中，swizzle 参数由 dtype 和 shared-memory swizzle mode 选择。常见模式是
+32-byte、64-byte 和 128-byte swizzle。</p>
+<p>选择 <code class="docutils literal notranslate"><span class="pre">per_element</span></code> 参数是为了让一个小的 vector-sized group 保持连续。对 float16，
+一个 16-byte vector 包含 8 个元素，因此：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>M = log2(8) = 3
+</pre></div>
+</div>
+<p>使用 128-byte swizzle 时，layout 使用：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">SwizzleLayout</span><span class="p">(</span><span class="n">per_element</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">swizzle_len</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">atom_len</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>这会保持 16-byte vector group 完整，同时仍然对更大的 shared-memory address pattern
+做足够 permutation，从而打破 column bank conflict。</p>
+<p>多数代码不应该手工推导这些参数。dtype 和 descriptor mode 通常会决定它们。对程序员来说，
+重要的是 TIRx layout 中的 swizzle、TMA descriptor 和 MMA expectation 三者匹配。</p>
+<p>因此，一个 swizzled shared memory allocation 看起来像这样：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tile</span> <span class="o">=</span> <span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">64</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">64</span><span class="nd">@m</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@m</span><span class="p">)])</span>
+<span class="n">swizzle</span> <span class="o">=</span> <span class="n">SwizzleLayout</span><span class="p">(</span><span class="n">per_element</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">swizzle_len</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">atom_len</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+
+<span class="n">layout</span> <span class="o">=</span> <span class="n">ComposeLayout</span><span class="p">(</span><span class="n">swizzle</span><span class="p">,</span> <span class="n">tile</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>附加到 shared memory buffer 上的是这个 composed layout。</p>
+</section>
+<section id="bank-line">
+<h2>元素的 Bank 和 Line<a class="headerlink" href="#bank-line" title="Link to this heading">#</a></h2>
+<p>要看 swizzle 是否有帮助，可以把 swizzled element address 转换回 shared memory bank。</p>
+<p>令 <code class="docutils literal notranslate"><span class="pre">addr</span></code> 为 swizzled element address，<code class="docutils literal notranslate"><span class="pre">b</span></code> 为元素大小（byte）。byte address 是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>byte = addr * b
+</pre></div>
+</div>
+<p>bank 是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bank = floor(byte / 4) mod 32
+</pre></div>
+</div>
+<p>128-byte bank line 是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>line = floor(byte / 128)
+</pre></div>
+</div>
+<p>对 float16，<code class="docutils literal notranslate"><span class="pre">b</span> <span class="pre">=</span> <span class="pre">2</span></code>，因此 bank 公式变为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bank = floor(addr / 2) mod 32
+</pre></div>
+</div>
+<p>下面的 worked example 会使用这个公式。</p>
+</section>
+<section id="float16-tile-128b-swizzle">
+<h2>示例：<code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">64)</span></code> float16 Tile 上的 128B Swizzle<a class="headerlink" href="#float16-tile-128b-swizzle" title="Link to this heading">#</a></h2>
+<p>回到 row-major float16 tile：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>m = 64 * i + j
+</pre></div>
+</div>
+<p>使用：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">SwizzleLayout</span><span class="p">(</span><span class="n">per_element</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">swizzle_len</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">atom_len</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>变换变为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>x    = m &gt;&gt; 3
+addr = ((x ^ ((x &gt;&gt; 3) &amp; 7)) &lt;&lt; 3) | (m &amp; 7)
+</pre></div>
+</div>
+<p>由于：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>m = 64 * i + j
+</pre></div>
+</div>
+<p>可以写成：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>q = floor(j / 8)
+r = j mod 8
+</pre></div>
+</div>
+<p>swizzled address 为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>addr = 64 * i + 8 * (q xor i) + r
+</pre></div>
+</div>
+<p>现在看列 <code class="docutils literal notranslate"><span class="pre">j</span> <span class="pre">=</span> <span class="pre">0</span></code>。此时 <code class="docutils literal notranslate"><span class="pre">q</span> <span class="pre">=</span> <span class="pre">0</span></code> 且 <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">=</span> <span class="pre">0</span></code>，因此：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>addr = 72 * i
+</pre></div>
+</div>
+<p>对 float16，bank 是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bank = floor(addr / 2) mod 32
+</pre></div>
+</div>
+<p>因此八行映射到：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>i = 0: bank 0
+i = 1: bank 4
+i = 2: bank 8
+i = 3: bank 12
+i = 4: bank 16
+i = 5: bank 20
+i = 6: bank 24
+i = 7: bank 28
+</pre></div>
+</div>
+<p>现在这一列会触碰八个不同 bank。conflict 消失了。</p>
+<p>如果没有 swizzling，同一列的地址为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>m = 64 * i
+</pre></div>
+</div>
+<p>因此：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bank = floor(64 * i / 2) mod 32 = 0
+</pre></div>
+</div>
+<p>每一行都落在 bank 0 上，因此访问会被串行化。swizzle 只改变物理 placement，但这已经足以把
+column access 变成 conflict-free access。</p>
+<p>这个保证依赖于按设计方式使用 swizzle。dtype、swizzle width 和 access shape 必须匹配
+TMA 与 MMA descriptor mode。128-byte float16 swizzle 是围绕相关的 16-byte row chunk
+和 Tensor Core access pattern 设计的。它并不承诺任意 shared memory access 都会变成
+conflict free。本章开头的 demo 可以直观看到这一点：选择 dtype 和 swizzle mode，观察一列
+在没有 swizzle 时塌缩到一个 bank 上，而应用匹配 swizzle 后会散布到 bank view 中。</p>
+</section>
+<section id="id7">
+<h2>设计理由<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<p>layout API 遵循三个设计选择。</p>
+<p>第一，它支持一般 shape。硬件 tile 并不总是 2 的幂。global tensor、shared memory stage、
+TMEM accumulator 和 scale-factor buffer 的 shape 往往来自容量限制或算法选择。layout 模型把这些
+shape 视为正常情况。</p>
+<p>第二，映射方向是从逻辑坐标到物理坐标。这个方向很重要，因为 replication 很常见。一个逻辑元素
+可能位于多个物理位置。logical-to-physical map 可以直接把它表示为一组坐标。</p>
+<p>第三，硬件轴是显式的。layout 不使用匿名维度，也不依赖后续上下文来解释它们。<code class="docutils literal notranslate"><span class="pre">tx</span></code>、
+<code class="docutils literal notranslate"><span class="pre">tid_in_wg</span></code>、<code class="docutils literal notranslate"><span class="pre">laneid</span></code>、<code class="docutils literal notranslate"><span class="pre">warpid</span></code>、<code class="docutils literal notranslate"><span class="pre">TLane</span></code> 和 <code class="docutils literal notranslate"><span class="pre">TCol</span></code> 之间的区别写在 layout 本身里。</p>
+<p>合法性和可行性检查并不只由 layout 对象负责。layout 可以说明数据放在哪里。更高层的
+tile primitive 会决定给定操作能否合法且高效地使用这种 placement。这种分离让 layout API
+保持小巧，同时仍然给编译器足够信息来 dispatch 真实硬件操作。</p>
+</section>
+</section>
+
+
+                </article>
+              
+
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="../chapter_intro_tirx/index.html"
+       title="上一页">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">上一页</p>
+        <p class="prev-next-title">TIRx 简介</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../chapter_gemm_basics/index.html"
+       title="下一页">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">下一页</p>
+        <p class="prev-next-title">构建分块 GEMM</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item"><div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> 目录
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#layout">通过例子理解 layout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#demo">交互式 Demo</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tilelayout">TileLayout</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#shard">Shard</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#replica">Replica</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#offset">Offset</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">组合各个部分</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">命名轴</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">正向映射</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tensor-core-register-tile">案例：Tensor Core Register Tile</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blackwell-tensor-memory">案例：Blackwell Tensor Memory</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#scale-factor-layout">Scale Factor Layout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">现成 layout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#swizzlelayout-composelayout">SwizzleLayout 与 ComposeLayout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#swizzle">为什么需要 Swizzle</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">Swizzle 变换</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">选择 Swizzle 参数</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bank-line">元素的 Bank 和 Line</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#float16-tile-128b-swizzle">示例：<code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">64)</span></code> float16 Tile 上的 128B Swizzle</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">设计理由</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+<div class="bd-footer-content__inner container">
+  
+  <div class="footer-item">
+    
+<p class="component-author">
+作者： MLC Community
+</p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+
+  <p class="copyright">
+    
+      © Copyright 2026, MLC Community.
+      <br/>
+    
+  </p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+</div>
+          </footer>
+        
+
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+  </footer>
+  </body>
+</html>

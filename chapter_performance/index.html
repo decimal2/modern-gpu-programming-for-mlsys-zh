@@ -1,0 +1,600 @@
+
+<!DOCTYPE html>
+
+
+<html lang="zh-CN" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>是什么让 Kernel 变快 &#8212; 面向 MLSys 的现代 GPU 编程</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5a4e551b" />
+    <link rel="stylesheet" type="text/css" href="../_static/demo-embed.css?v=654c0d46" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=f281be69"></script>
+    <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
+    <script src="../_static/translations.js?v=beaddf03"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'chapter_performance/index';</script>
+    <script src="../_static/demo-embed.js?v=a8fcca60"></script>
+    <link rel="icon" href="../_static/mlc-favicon.ico"/>
+    <link rel="index" title="索引" href="../genindex.html" />
+    <link rel="search" title="搜索" href="../search.html" />
+    <link rel="next" title="数据布局及其记法" href="../chapter_data_layout/index.html" />
+    <link rel="prev" title="GPU 执行模型" href="../chapter_background/index.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:version" content="" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search..."
+         aria-label="Search..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+    
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+  
+  
+</a></div>
+        <div class="sidebar-primary-item">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">搜索</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button></div>
+        <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
+    <div class="bd-toc-item navbar-nav active">
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU 执行模型</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">是什么让 Kernel 变快</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">数据布局及其记法</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">异步数据移动：TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">特殊内存：TMEM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_flash_attention/index.html">Flash Attention 4</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">参考</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+</ul>
+</details></li>
+</ul>
+
+    </div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+
+<div class="sbt-scroll-pixel-helper"></div>
+
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item"><button class="sidebar-toggle primary-toggle btn btn-sm" title="Toggle primary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <span class="fa-solid fa-bars"></span>
+</button></div>
+      
+    </div>
+  
+  
+    <div class="header-article-items__end">
+      
+        <div class="header-article-item">
+
+<div class="article-header-buttons">
+
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <i class="fa-solid fa-magnifying-glass fa-lg"></i>
+</button>
+<button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</button>
+</div></div>
+      
+    </div>
+  
+</div>
+</div>
+              
+              
+
+<div id="jb-print-docs-body" class="onlyprint">
+    <h1>是什么让 Kernel 变快</h1>
+    <!-- Table of contents -->
+    <div id="print-main-content">
+        <div id="jb-print-toc">
+            
+            <div>
+                <h2> 目录 </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#roofline">Roofline 模型</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">常见工作负载的算术强度</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#elementwise-reduction">Elementwise 和 Reduction</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gemm">GEMM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#attention">Attention</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">当算术强度很低时</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">优化阶梯</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#overlap">Overlap 是主要杠杆</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#occupancy">Occupancy 和资源压力</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">这对后续内容的价值</a></li>
+</ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="kernel">
+<span id="chap-performance"></span><h1>是什么让 Kernel 变快<a class="headerlink" href="#kernel" title="Link to this heading">#</a></h1>
+<div class="overview admonition">
+<p class="admonition-title">概览</p>
+<ul class="simple">
+<li><p>roofline 模型为 kernel 给出性能上限。这个上限由内存带宽或计算吞吐决定。</p></li>
+<li><p>算术强度（arithmetic intensity）决定适用哪一个上限。它表示每移动一个字节所完成的有用算术工作量。</p></li>
+<li><p>低算术强度意味着 kernel 受内存限制。主要出路是移动更少字节、更多重用数据、融合操作，或使用更小的 dtype。</p></li>
+<li><p>高算术强度意味着 kernel 可能受计算限制。此时主要任务是让 Tensor Cores 保持忙碌。</p></li>
+<li><p>在现代 GPU kernel 中，主要杠杆是 overlap。只要依赖图允许，TMA、Tensor Cores、epilogue 和 store 就应同时运行。</p></li>
+</ul>
+</div>
+<p>kernel 的快慢只在相对于某个上限时才有意义。像 330 TFLOP/s 这样的数字本身看起来很大，但如果放在一个 dense fp16 或 bf16 Tensor Core 工作大约能维持 2 PFLOP/s 的 GPU 上，它的含义就完全不同。没有上限，就很难判断一个 kernel 是已经接近硬件极限，还是仍让芯片的大部分处于空闲。</p>
+<p>roofline 模型给出了这个上限。它把 kernel 分成两类基本活动：移动字节和执行算术。如果 kernel 不能足够快地移动数据，内存带宽会设定限制。如果 kernel 有足够的数据重用和足够多的算术工作，计算吞吐会设定限制。</p>
+<p>本章中的数字以 NVIDIA B200 作为贯穿示例。沿用 <a class="reference internal" href="../chapter_background/index.html#chap-background"><span class="std std-ref">GPU 执行模型</span></a> 中的约定，我们使用整数化的上限进行推理：dense fp16 或 bf16 Tensor Core 吞吐约为 2 PFLOP/s，HBM3e 带宽约为 8 TB/s。精确值取决于具体设备、时钟、功耗限制和测量设置，因此应把它们理解为数量级限制，而不是 datasheet 常量。</p>
+<section id="roofline">
+<h2>Roofline 模型<a class="headerlink" href="#roofline" title="Link to this heading">#</a></h2>
+<p>每个 kernel 都会移动数据并执行算术。roofline 模型用这两条路径中较慢的一条来约束 kernel。</p>
+<p>计算上限是硬件的最大算术吞吐。对于 B200 上的 Tensor Core GEMM，相关上限是 Tensor Core 吞吐。对于标量或 elementwise kernel，相关上限可能是 CUDA core 吞吐或另一个功能单元。</p>
+<p>内存上限是带宽乘以算术强度。如果一个 kernel 对每个移动字节只做很少算术，内存带宽会限制性能。如果它对每个字节做很多操作，内存就不太可能成为限制因素。</p>
+<p>基本的 roofline 界限是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>attainable FLOP/s &lt;= min(peak FLOP/s, memory bandwidth * arithmetic intensity)
+</pre></div>
+</div>
+<p>算术强度是：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>arithmetic intensity = useful FLOPs / bytes moved
+</pre></div>
+</div>
+<p>必须指定内存层级。对于 HBM roofline，字节数是 HBM 字节。对于 L2 roofline，它们是 L2 字节。对于 SMEM roofline，它们是 shared memory 字节。在本章中，默认 roofline 是 HBM roofline。</p>
+<p>在 roofline 图上，x 轴是算术强度，以 FLOP per byte 为单位。y 轴是可达到的性能。内存屋顶是一条斜线：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>performance = bandwidth * arithmetic intensity
+</pre></div>
+</div>
+<p>计算屋顶是一条水平线：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>performance = peak FLOP/s
+</pre></div>
+</div>
+<p>两者在 ridge point 相交：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ridge point = peak FLOP/s / bandwidth
+</pre></div>
+</div>
+<p>对于这里使用的 B200 整数化数字：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ridge point ≈ 2000 TFLOP/s / 8 TB/s
+            ≈ 250 FLOP/byte
+</pre></div>
+</div>
+<p>算术强度低于这个值的 kernel，在 HBM roofline 下受内存限制。它无法达到 Tensor Core 峰值吞吐，因为它无法每秒交付足够多字节来供给那么多算术。</p>
+<p>算术强度高于这个值的 kernel 可能受计算限制。此时，内存流量不再是一阶限制。剩下的工作是把计算单元驱动得足够好，以接近水平屋顶。</p>
+<p>roofline 模型有用的部分不是图本身。有用的是它告诉程序员哪个资源正在成为约束。受内存限制的 kernel 不会因为数学指令稍微更好就变快。受计算限制的 kernel 也不会因为省掉几个无关紧要的字节就变快。第一步是知道 kernel 位于 ridge 的哪一侧。</p>
+<p><img alt="带有示例工作负载的 B200 roofline，展示内存屋顶、计算屋顶和 ridge point" src="../_images/roofline.png" /></p>
+</section>
+<section id="id1">
+<h2>常见工作负载的算术强度<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<p>算术强度在成为实现细节之前，通常先是一个算法属性。通常在编写 kernel 之前就能做出粗略估计。</p>
+<section id="elementwise-reduction">
+<h3>Elementwise 和 Reduction<a class="headerlink" href="#elementwise-reduction" title="Link to this heading">#</a></h3>
+<p>GELU 等 elementwise kernel，以及 RMSNorm 等 reduction 风格 kernel，会读写大张量，但每个元素只执行少量 FLOP。</p>
+<p>它们的算术强度很低。它们位于 ridge point 的很左侧。这类 kernel 的最佳版本通常尝试接近内存带宽屋顶，而不是 Tensor Core 计算屋顶。</p>
+<p>对于这些 kernel，重要的问题是机械性的：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>load 和 store 是否合并访问？
+字节是否只移动了一次？
+这个操作能否与 producer 或 consumer 融合？
+dtype 能否更小？
+TMA 或 vectorized access 能否帮上忙？
+</pre></div>
+</div>
+<p>如果没有重用，也没有融合机会，内存屋顶就是实际上限。</p>
+</section>
+<section id="gemm">
+<h3>GEMM<a class="headerlink" href="#gemm" title="Link to this heading">#</a></h3>
+<p>GEMM 是相反的情况。它的算术强度会随问题规模增长，因为每个加载的 tile 都能被许多 multiply-accumulate 操作重用。</p>
+<p>对于 <code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">=</span> <span class="pre">N</span> <span class="pre">=</span> <span class="pre">K</span></code> 的方阵 fp16 matmul，理想算术强度近似为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>AI ≈ 2N^3 / (3 * 2N^2)
+   = N / 3 FLOP/byte
+</pre></div>
+</div>
+<p>这个估计假设 A 和 B 各读一次，C 写一次，beta 为零，片上重用完美，并且没有额外 metadata、padding 或冗余流量。真实 kernel 移动的数据会比这个理想模型更多。但这个估计仍然有用。</p>
+<p>当 <code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">=</span> <span class="pre">4096</span></code> 时：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>AI ≈ 4096 / 3
+   ≈ 1365 FLOP/byte
+</pre></div>
+</div>
+<p>这远在 B200 大约 250 FLOP/byte 的 ridge point 右侧。因此，在 HBM roofline 下，大型 GEMM 受计算限制。目标不只是减少 HBM 流量。目标是使用 Tensor Cores，让它们保持有数据可算，并把数据移动与计算 overlap，使计算屋顶变得可达。</p>
+<p>这就是为什么朴素 GEMM 即使有很高算术强度也可能很慢。算法允许高性能，但实现可能让 Tensor Cores 空闲。</p>
+</section>
+<section id="attention">
+<h3>Attention<a class="headerlink" href="#attention" title="Link to this heading">#</a></h3>
+<p>Attention 介于这两个极端之间。它的算术强度取决于序列长度、head dimension、tiling、masking，以及是否 materialize 中间张量。</p>
+<p>标准 attention 中的关键问题是 score matrix。如果 kernel 把 score matrix 写入 HBM，稍后又读回，它就会让一个大型中间结果穿过内存。Flash Attention（<a class="reference internal" href="../chapter_flash_attention/index.html#chap-flash-attention"><span class="std std-ref">Flash Attention 4</span></a>）通过把相关 tile 保留在片上，并避免这次 HBM 往返来提高算术强度。</p>
+<p>因此，attention 优化部分是 roofline 问题，部分是调度问题。算法被改变，使更少字节进入 HBM。随后调度 kernel，使剩余的数据移动和计算发生 overlap。</p>
+</section>
+</section>
+<section id="id2">
+<h2>当算术强度很低时<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<p>如果 kernel 位于 ridge 左侧，它受内存限制。Tensor Cores 或 CUDA cores 可能空闲，因为瓶颈是字节，而不是算术指令。</p>
+<p>有两种应对方式。</p>
+<p>第一种方式是提高算术强度。这是杠杆更大的路径，因为它可以把 kernel 推向受计算限制的区域。</p>
+<p>最重要的技术是 fusion。低算术强度的一个常见来源，是把中间张量写入 HBM，然后在下一个操作中马上读回。融合 producer 和 consumer 可以把这个中间结果保留在寄存器、SMEM 或 TMEM 中。HBM 往返消失了。</p>
+<p>示例包括：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>GEMM plus elementwise epilogue
+normalization folded into a neighboring op
+attention computed without materializing the full score matrix
+</pre></div>
+</div>
+<p>第二种技术是为重用做 blocking。如果一个 tile 加载一次，并在被驱逐前使用多次，每个字节就支撑了更多算术工作。GEMM 的高算术强度正是来自这种重用。其他工作负载只要存在对 tile 的重复使用，也可以采用同样思想。</p>
+<p>第三种技术是减少每个值的字节数。从 fp32 转为 fp16、fp8 或 fp4 会减少流量并提高每字节 FLOP。当格式需要 metadata、scale factor 或额外转换工作时，实际收益会小于原始 dtype 比例。Block-scaled fp8 和 fp4 就是例子。即便如此，更小的 dtype 通常仍是把 kernel 在 roofline 上向右移动的最直接方式之一。</p>
+<p>第二种应对方式是接受内存屋顶，并尝试达到它。有些 kernel 没有足够工作可融合，也没有足够重用可利用。纯 copy、简单 elementwise 操作，或对大张量的 single-pass reduction，可能从根本上就是受内存限制。</p>
+<p>在这种情况下，目标不是突破屋顶。目标是饱和它。</p>
+<p>这意味着：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>move each byte once
+avoid redundant reads
+use coalesced or vectorized accesses
+use TMA for regular bulk tiles
+keep enough memory requests in flight
+use smaller storage dtypes when the algorithm allows it
+</pre></div>
+</div>
+<p>一旦受内存限制的 kernel 达到内存屋顶，进一步的计算优化就不会有帮助。想更快的唯一办法是改变算法，使其移动更少字节。</p>
+</section>
+<section id="id3">
+<h2>优化阶梯<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>roofline 说明了什么是可能的。它没有说明达到这个限制有多容易。</p>
+<p>大型 fp16 GEMM 在理论上可能受计算限制。这只意味着 HBM 屋顶不是主要限制。它并不意味着任何实现都能达到 Tensor Core 屋顶。缩小差距需要正确的指令、layout、staging、synchronization 和 scheduling。</p>
+<p>第三部分的 GEMM kernel 在 B200 上以一系列步骤展示了这一点（<a class="reference internal" href="../chapter_gemm_advanced/index.html#chap-gemm-advanced"><span class="std std-ref">用 Warp Specialization 和 Clusters 扩展 GEMM</span></a>）。每一步保持相同的基本算法，但改变 tile 的计算或调度方式。</p>
+<p>GEMM 阶梯中第一个大型实测跃升，是从 thread-copy tiled 路径迁移到 TMA-backed 路径。TMA 把规则的 GMEM -&gt; SMEM tile 移动从 CTA thread 中卸载出来，让 kernel 通过硬件管理的 bulk copy 供给 Tensor Cores。</p>
+<p>在第一次跃升之后，主要改进来自 overlap 和 scheduling。TMA 把未来 tile 带入 shared memory。<code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 异步运行。epilogue 排空之前的结果。Software pipelining 和 warp specialization 安排这些组成部分，使硬件引擎同时处于活动状态。</p>
+<p>也没有规则要求每个中间步骤本身都必须更快。warp specialization 这样的步骤可能暂时把资源花在一种结构上，而这种结构不会立即改善数字。如果它启用了更简单结构无法表达的后续 overlap，它仍然可能是正确步骤。</p>
+<p><img alt="B200 上的 GEMM 优化旅程：从同步 tiled baseline 到 TMA、warp specialization、CTA cluster 和 multi-consumer execution 的实测点" src="../_images/gemm_perf.png" /></p>
+</section>
+<section id="overlap">
+<h2>Overlap 是主要杠杆<a class="headerlink" href="#overlap" title="Link to this heading">#</a></h2>
+<p>一旦 GEMM 受计算限制且已经使用 Tensor Cores，剩余差距通常来自空闲时间。</p>
+<p>一个简单 kernel 可能这样做：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>load tile k
+compute tile k
+store tile k
+load tile k + 1
+compute tile k + 1
+store tile k + 1
+</pre></div>
+</div>
+<p>这种调度会让硬件空闲。load 运行时，Tensor Core 等待。Tensor Core 运行时，copy engine 可能空闲。store 排空时，两者都可能在等待。</p>
+<p>流水化 kernel 会尝试把独立阶段放在一起运行：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>load tile k + 1
+compute tile k
+store tile k - 1
+</pre></div>
+</div>
+<p>这是本书后续使用的 Blackwell kernel 结构背后的核心思想。TMA 处理异步数据移动。<code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 处理异步 Tensor Core 工作。epilogue 和 store 处理输出侧。<code class="docutils literal notranslate"><span class="pre">mbarrier</span></code> 对象连接各阶段，使每个 consumer 只在真正需要其数据时等待。</p>
+<p>重点不是移除依赖。重点是围绕依赖进行调度。tile <code class="docutils literal notranslate"><span class="pre">k</span></code> 的 MMA 直到 tile <code class="docutils literal notranslate"><span class="pre">k</span></code> 加载完成才能开始。tile <code class="docutils literal notranslate"><span class="pre">k</span></code> 的 epilogue 直到 tile <code class="docutils literal notranslate"><span class="pre">k</span></code> 的 MMA 完成才能读取 accumulator。但 tile <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">+</span> <span class="pre">1</span></code> 的 load 通常可以在 tile <code class="docutils literal notranslate"><span class="pre">k</span></code> 的 MMA 进行时运行，tile <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">-</span> <span class="pre">1</span></code> 的 store 通常也能同时排空。</p>
+<p>这就是后续许多章节聚焦异步机制的原因：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TMA for global memory to shared memory movement
+mbarriers for load completion and resource handoff
+tcgen05 for asynchronous Tensor Core compute
+TMEM for long-lived accumulators
+warp specialization to separate producer and consumer roles
+clusters for larger cooperative tiles and multicast
+</pre></div>
+</div>
+<p>它们是不同机制，但服务同一个调度目标：让有用工作同时在多条硬件路径上运行。</p>
+</section>
+<section id="occupancy">
+<h2>Occupancy 和资源压力<a class="headerlink" href="#occupancy" title="Link to this heading">#</a></h2>
+<p>overlap 不是唯一的延迟隐藏机制。更老也更通用的机制是 occupancy。</p>
+<p>occupancy 是 SM 上驻留的工作量。如果一个 warp stall，调度器可以运行另一个 ready 的 warp。它通过保持一池可用的独立 warp 来隐藏延迟。</p>
+<p>occupancy 受每个 SM 的资源限制。主要限制包括寄存器、shared memory、warp slot 和 CTA slot。一个 kernel 如果每个 thread 使用很多寄存器，或每个 CTA 使用大量 shared memory，就可能因为只有少数 CTA 或 warp 能放入 SM 而具有低 occupancy。</p>
+<p>许多现代 Tensor Core kernel 会有意以降低 occupancy 的方式消耗资源。多阶段 shared memory 流水线消耗 SMEM。大型 register fragment 消耗寄存器。TMEM 分配消耗 Tensor Memory 容量。warp specialization 可能为 producer 或 consumer 角色保留整个 warp。</p>
+<p>这种交换是有意为之。这些 kernel 不是通过让许多无关 warp 驻留来隐藏延迟，而是在较少驻留 CTA 内通过显式 overlap 隐藏延迟。低 occupancy kernel 只要它的流水线能让 TMA、Tensor Cores 和 store 保持忙碌，仍然可以很快。</p>
+<p>两种方法没有哪一种总是更好。有些 kernel 需要高 occupancy，因为它们有不规则内存访问或有限的显式 overlap。另一些 kernel 需要深度 staging 和 specialization，因为这是高效供给 Tensor Core 的唯一办法。正确的问题不是 occupancy 是否高。正确的问题是活跃硬件单元是否保持忙碌。</p>
+</section>
+<section id="id4">
+<h2>这对后续内容的价值<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p>本书剩余部分会反复回到同一套诊断：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>这个 kernel 位于哪条 roof 之下？
+哪个资源正在成为瓶颈？
+哪项改变能让 kernel 更接近那条 roof？
+</pre></div>
+</div>
+<p>对于受内存限制的 kernel，答案通常是更少字节和更好的带宽利用。这意味着 fusion、coalescing、vectorized access、适用时使用 TMA，以及更小 dtype。</p>
+<p>对于受计算限制的 GEMM，答案是先使用 Tensor Cores，然后做 overlap。kernel 必须 stage operand，发出异步 MMA 工作，让流水线保持充满，并在不阻塞计算路径的情况下排空结果。</p>
+<p>对于 Flash Attention，第一步是通过把 score 和 probability tile 保留在片上来提高算术强度。之后，它使用与 GEMM 相同的 overlap 工具：tiled data movement、shared memory staging、异步计算，以及谨慎的资源交接。</p>
+<p>这给优化提供了一套实用流程。估计算术强度。定位 roof。判断 kernel 是受内存限制还是受计算限制。然后优化真正设定上限的资源。</p>
+<p>如果没有这一步，kernel 优化就会变成猜测。有了它，每个改动都有理由：要么提高算术强度，要么让内存路径更接近带宽峰值，要么减少计算屋顶之下的空闲时间。</p>
+</section>
+</section>
+
+
+                </article>
+              
+
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="../chapter_background/index.html"
+       title="上一页">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">上一页</p>
+        <p class="prev-next-title">GPU 执行模型</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../chapter_data_layout/index.html"
+       title="下一页">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">下一页</p>
+        <p class="prev-next-title">数据布局及其记法</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item"><div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> 目录
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#roofline">Roofline 模型</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">常见工作负载的算术强度</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#elementwise-reduction">Elementwise 和 Reduction</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gemm">GEMM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#attention">Attention</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">当算术强度很低时</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">优化阶梯</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#overlap">Overlap 是主要杠杆</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#occupancy">Occupancy 和资源压力</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">这对后续内容的价值</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+<div class="bd-footer-content__inner container">
+  
+  <div class="footer-item">
+    
+<p class="component-author">
+作者： MLC Community
+</p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+
+  <p class="copyright">
+    
+      © Copyright 2026, MLC Community.
+      <br/>
+    
+  </p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+</div>
+          </footer>
+        
+
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+  </footer>
+  </body>
+</html>
