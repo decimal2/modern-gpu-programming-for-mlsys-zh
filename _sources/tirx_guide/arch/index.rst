@@ -17,10 +17,13 @@
 
 .. _chap_arch:
 
-编译器内部机制
-==============
+Compiler Internals
+==================
 
-面向贡献者的 TIRx 编译器内部机制。
+This section explains how the TIRx compiler lowers an authored module into a
+CPU-side launcher and GPU device code. It follows the compilation pipeline from
+high-level TIRx constructs through host/device separation and CUDA code
+generation.
 
 .. toctree::
    :maxdepth: 1

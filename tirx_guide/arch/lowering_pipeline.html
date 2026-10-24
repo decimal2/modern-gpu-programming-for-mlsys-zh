@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 
 
-<html lang="zh-CN" data-content_root="../../" >
+<html lang="en" data-content_root="../../" >
 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>TIRx lowering 管线 &#8212; 面向 MLSys 的现代 GPU 编程</title>
+    <title>TIRx Lowering Pipeline &#8212; Modern GPU Programming For MLSys</title>
   
   
   
@@ -27,52 +27,58 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="../../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="../../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../../_static/styles/sphinx-book-theme.css?v=4418a689" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=5a4e551b" />
     <link rel="stylesheet" type="text/css" href="../../_static/demo-embed.css?v=654c0d46" />
   
   <!-- So that users can add custom icons -->
-  <script src="../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../../_static/documentation_options.js?v=e645c8fa"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
-    <script src="../../_static/translations.js?v=beaddf03"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'tirx_guide/arch/lowering_pipeline';</script>
-    <script src="../../_static/demo-embed.js?v=a8fcca60"></script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../../_static/demo-embed.js?v=2d63667d"></script>
     <link rel="icon" href="../../_static/mlc-favicon.ico"/>
-    <link rel="index" title="索引" href="../../genindex.html" />
-    <link rel="search" title="搜索" href="../../search.html" />
-    <link rel="next" title="TIRx 语言参考" href="../language_reference/index.html" />
-    <link rel="prev" title="编译器内部机制" href="index.html" />
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Debugging Warp-Specialized Kernels" href="../../appendix/debugging_warp_specialized.html" />
+    <link rel="prev" title="Compiler Internals" href="index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
   </head>
+  <body data-default-mode="">
   
   
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
 
-  
-  
-  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
-    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
-
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -94,11 +100,11 @@
   </dialog>
 
   <div class="pst-async-banner-revealer d-none">
-  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
     </header>
   
 
@@ -137,63 +143,64 @@
       
     
     
-    <img src="../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
-    <img src="../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="Modern GPU Programming For MLSys - Home"/>
+    <img src="../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="Modern GPU Programming For MLSys - Home"/>
   
   
 </a></div>
         <div class="sidebar-primary-item">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
- <span class="search-button__default-text">搜索</span>
+ <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_data_layout/index.html">数据布局及其记法</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_tmem/index.html">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_data_layout/index.html">Data Layout and Its Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_layout_generations/index.html">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_tmem/index.html">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_gemm_basics/index.html">Building a Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_gemm_async/index.html">Pipelining GEMM with TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../../chapter_flash_attention/index.html">Flash Attention 4</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../appendix/index.html">参考</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1 current active has-children"><a class="reference internal" href="index.html">编译器内部机制</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
-<li class="toctree-l2 current active"><a class="current reference internal" href="#">TIRx lowering 管线</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendix/index.html">Overview</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../language_reference/index.html">TIRx Language Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/parser_utils.html">Parser utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/data_types.html">Data types and expressions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/buffers.html">Buffers and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/control_flow.html">Control flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsics</a></li>
 </ul>
 </details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/parser_utils.html">Parser 工具</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/data_types.html">数据类型与表达式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/buffers.html">Buffer 与内存</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/control_flow.html">控制流</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendix/benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="index.html">Compiler Internals</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2 current active"><a class="current reference internal" href="#">TIRx Lowering Pipeline</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendix/debugging_warp_specialized.html">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 
     </div>
@@ -242,14 +249,118 @@
 <div class="article-header-buttons">
 
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/blob/main/./tirx_guide/arch/lowering_pipeline.rst?plain=1" target="_blank"
+   class="btn btn-sm btn-source-file-button dropdown-item"
+   title="Show source"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-code"></i>
+  </span>
+<span class="btn__text-container">Show source</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/edit/main/./tirx_guide/arch/lowering_pipeline.rst" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/issues/new?title=Issue%20on%20page%20%2Ftirx_guide/arch/lowering_pipeline.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="window.location.href='../../zh/tirx_guide/arch/lowering_pipeline.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="切换到中文版"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
 </button>
 
 
-<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
 <button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
@@ -265,21 +376,22 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>TIRx lowering 管线</h1>
+    <h1>TIRx Lowering Pipeline</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
             
             <div>
-                <h2> 目录 </h2>
+                <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">它所处的位置</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pass">Pass 列表</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lowertirx">LowerTIRx 内部</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">示例</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">自行复现</a></li>
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-overall-compilation-path">The overall compilation path</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pass-order-inside-tirx-pipeline">Pass order inside <code class="docutils literal notranslate"><span class="pre">tirx_pipeline</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#host-and-device-finalization">Host and device finalization</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inside-lowertirx">Inside <code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compiling-a-simple-kernel-to-cuda">Compiling a Simple Kernel to CUDA</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspecting-intermediate-ir-and-generated-code">Inspecting intermediate IR and generated code</a></li>
 </ul>
             </nav>
         </div>
@@ -291,195 +403,300 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section id="tirx-lowering">
-<h1>TIRx lowering 管线<a class="headerlink" href="#tirx-lowering" title="Link to this heading">#</a></h1>
-<p><code class="docutils literal notranslate"><span class="pre">tvm.compile(mod,</span> <span class="pre">target,</span> <span class="pre">tir_pipeline=&quot;tirx&quot;)</span></code> 会将写好的 TIRx module
-送入 <strong>tirx pipeline</strong>：这是一组有序的 TIR pass，会把你写下的高级构造
-（tile primitive、带 <code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 类型的 buffer、execution-scope id）
-转换为拆分后的 <strong>host</strong> + <strong>device</strong> 函数，随后 CUDA backend 会把 device
-函数渲染成源码。该管线定义在
-<code class="docutils literal notranslate"><span class="pre">python/tvm/tirx/compilation_pipeline.py``（``tirx_pipeline</span></code>）中；本页按顺序介绍这些 pass。</p>
-<section id="id1">
-<h2>它所处的位置<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">tvm.compile</span></code> 首先绑定 target，运行 <strong>tirx pipeline**（下面这些 module 级
-pass），然后分别对 host 和 device 函数应用 **finalization</strong> pass，最后把每个
-device 函数交给 CUDA code generator：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>authored TIRx  ──BindTarget──▶  tirx_pipeline  ──▶  host func  ──host finalize──▶  C/LLVM
-                                      │
-                                      └──────────▶  device func ──device finalize──▶  CUDA
+  <section id="tirx-lowering-pipeline">
+<h1>TIRx Lowering Pipeline<a class="headerlink" href="#tirx-lowering-pipeline" title="Link to this heading">#</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">tvm.compile(mod,</span> <span class="pre">target,</span> <span class="pre">tir_pipeline=&quot;tirx&quot;)</span></code> takes a TIRx module and
+eventually produces two pieces of code: a CPU-side launcher that prepares the
+arguments and launches a GPU kernel, and the GPU kernel that performs the
+computation. The compiler reaches that result through an ordered series of
+passes. Each pass performs a particular transformation, validation, or
+annotation on the IR.</p>
+<p>The exact pass order is defined in Apache TVM’s <a class="reference external" href="https://github.com/apache/tvm/blob/v0.26.0/python/tvm/tirx/compilation_pipeline.py">python/tvm/tirx/compilation_pipeline.py</a>.</p>
+<section id="the-overall-compilation-path">
+<h2>The overall compilation path<a class="headerlink" href="#the-overall-compilation-path" title="Link to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">target</span></code> identifies the hardware and code-generation backend. The example
+below uses CUDA for the device and LLVM for the host. <code class="docutils literal notranslate"><span class="pre">tvm.compile</span></code> first
+attaches that target information to the module and then runs the module-level
+<strong>tirx pipeline</strong>. Once the pipeline has separated the CPU-side host function
+from the GPU-side device function, each follows a target-specific finalization
+path before code generation:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>authored TIRx
+      │ BindTarget
+      ▼
+tirx_pipeline
+(SplitHostDevice creates the two paths)
+      ├── host PrimFunc   ──host finalization──▶ C/LLVM
+      └── device PrimFunc ─device finalization─▶ CUDA
 </pre></div>
 </div>
+<p>A <code class="docutils literal notranslate"><span class="pre">PrimFunc</span></code> is TIR’s representation of a function. The host PrimFunc above is
+the CPU-side launcher, while the device PrimFunc is the GPU kernel.
+<code class="docutils literal notranslate"><span class="pre">Finalization</span></code> refers to the last target-specific transformations performed
+before code generation.</p>
 </section>
-<section id="pass">
-<h2>Pass 列表<a class="headerlink" href="#pass" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">tirx_pipeline</span></code> module pass 会按下面的精确顺序应用 pass（其中少数受
-<code class="docutils literal notranslate"><span class="pre">PassContext</span></code> 配置控制）：</p>
+<section id="pass-order-inside-tirx-pipeline">
+<h2>Pass order inside <code class="docutils literal notranslate"><span class="pre">tirx_pipeline</span></code><a class="headerlink" href="#pass-order-inside-tirx-pipeline" title="Link to this heading">#</a></h2>
+<p>The table lists the 19 pipeline steps in execution order. An ABI is the calling
+convention between functions; the ABI passes below adapt ordinary TIR functions
+to forms that the runtime can invoke. <code class="docutils literal notranslate"><span class="pre">PassContext</span></code> holds compiler options:
+common-subexpression elimination can be disabled, and it also controls aspects
+of vectorization and unrolling.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 6.0%" />
-<col style="width: 32.0%" />
-<col style="width: 62.0%" />
+<col style="width: 24.0%" />
+<col style="width: 24.0%" />
+<col style="width: 46.0%" />
 </colgroup>
 <thead>
 <tr class="row-odd"><th class="head"><p>#</p></th>
+<th class="head"><p>Category</p></th>
 <th class="head"><p>Pass</p></th>
-<th class="head"><p>作用</p></th>
+<th class="head"><p>What it does</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>1</p></td>
+<td><p>TIRx lowering</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code></p></td>
-<td><p>核心 lowering，见下文 <a class="reference internal" href="#lowertirx">LowerTIRx 内部</a></p></td>
+<td><p>the core lowering — see <a class="reference internal" href="#inside-lowertirx">Inside LowerTIRx</a> below</p></td>
 </tr>
 <tr class="row-odd"><td><p>2</p></td>
+<td><p>TIR normalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">UnifyThreadBinding</span></code></p></td>
-<td><p>合并等价的 thread-axis 绑定，使每个 <code class="docutils literal notranslate"><span class="pre">threadIdx</span></code> / <code class="docutils literal notranslate"><span class="pre">blockIdx</span></code>
-轴只声明一次</p></td>
+<td><p>merges equivalent thread-axis bindings so each <code class="docutils literal notranslate"><span class="pre">threadIdx</span></code> / <code class="docutils literal notranslate"><span class="pre">blockIdx</span></code>
+axis is declared once</p></td>
 </tr>
 <tr class="row-even"><td><p>3</p></td>
+<td><p>TIR normalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">StmtSimplify</span></code></p></td>
-<td><p>statement 级算术化简（arith analyzer）</p></td>
+<td><p>simplifies arithmetic expressions in the IR</p></td>
 </tr>
 <tr class="row-odd"><td><p>4</p></td>
+<td><p>TIR normalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">LowerTIRxOpaque</span></code></p></td>
-<td><p>将剩余的 opaque TIRx 构造 lowering 为普通 TIR</p></td>
+<td><p>converts thread-binding loops, eliminates unannotated unit loops, and
+normalizes loop pragmas</p></td>
 </tr>
 <tr class="row-even"><td><p>5</p></td>
+<td><p>TIR normalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">FlattenBuffer</span></code></p></td>
-<td><p>将多维 <code class="docutils literal notranslate"><span class="pre">BufferLoad</span></code> / <code class="docutils literal notranslate"><span class="pre">BufferStore</span></code> flatten 为一维</p></td>
+<td><p>flattens the remaining multi-dimensional TIR <code class="docutils literal notranslate"><span class="pre">BufferLoad</span></code> /
+<code class="docutils literal notranslate"><span class="pre">BufferStore</span></code> accesses to 1-D</p></td>
 </tr>
 <tr class="row-odd"><td><p>6</p></td>
+<td><p>Compute legalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">BF16ComputeLegalize</span></code></p></td>
-<td><p>将 <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code> 计算改写为合法形式（向上转换到 f32）</p></td>
+<td><p>when the target lacks native <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code> compute, promotes operations to
+<code class="docutils literal notranslate"><span class="pre">float32</span></code> and rewrites them into a legal form</p></td>
 </tr>
 <tr class="row-even"><td><p>7</p></td>
+<td><p>TIR normalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">NarrowDataType(32)</span></code></p></td>
-<td><p>在可证明安全时，把索引/循环 <code class="docutils literal notranslate"><span class="pre">PrimExpr</span></code> dtype 收窄到 32-bit</p></td>
+<td><p>narrows index expressions and loop variables to 32 bits where provably safe</p></td>
 </tr>
 <tr class="row-odd"><td><p>8</p></td>
+<td><p>Loop lowering</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">VectorizeLoop</span></code></p></td>
-<td><p>将 <code class="docutils literal notranslate"><span class="pre">T.vectorized</span></code> 循环转换为 vector op（若设置
-<code class="docutils literal notranslate"><span class="pre">tir.disable_vectorize</span></code> 则跳过）</p></td>
+<td><p>lowers <code class="docutils literal notranslate"><span class="pre">T.vectorized</span></code> loops to vector operations; when
+<code class="docutils literal notranslate"><span class="pre">tir.disable_vectorize</span></code> is set, it instead scalarizes those loops</p></td>
 </tr>
 <tr class="row-even"><td><p>9</p></td>
+<td><p>Loop lowering</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">UnrollLoop</span></code></p></td>
-<td><p>展开标记为 <code class="docutils literal notranslate"><span class="pre">T.unroll</span></code> 的循环（以及小的常量循环）</p></td>
+<td><p>unrolls loops marked <code class="docutils literal notranslate"><span class="pre">T.unroll</span></code>; ordinary constant loops are
+auto-unrolled only when the corresponding config or pragma enables it</p></td>
 </tr>
 <tr class="row-odd"><td><p>10</p></td>
+<td><p>TIR normalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">StmtSimplify</span></code></p></td>
-<td><p>在 vectorize/unroll 暴露常量后再次化简</p></td>
+<td><p>simplifies again after vectorization and unrolling expose more constants</p></td>
 </tr>
 <tr class="row-even"><td><p>11</p></td>
+<td><p>TIR normalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CommonSubexprElim</span></code></p></td>
-<td><p>将重复子表达式提升为临时变量（若设置 <code class="docutils literal notranslate"><span class="pre">tir.disable_cse_tir</span></code> 则跳过）</p></td>
+<td><p>hoists repeated subexpressions into temporaries (skipped if
+<code class="docutils literal notranslate"><span class="pre">tir.disable_cse_tir</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p>12</p></td>
+<td><p>Compute legalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">FP8ComputeLegalize</span></code></p></td>
-<td><p>将 <code class="docutils literal notranslate"><span class="pre">float8</span></code> 计算改写为合法形式</p></td>
+<td><p>when the target lacks native <code class="docutils literal notranslate"><span class="pre">float8</span></code> compute, promotes operations to a
+supported type (<code class="docutils literal notranslate"><span class="pre">float32</span></code> by default)</p></td>
 </tr>
 <tr class="row-even"><td><p>13</p></td>
+<td><p>Validation and ABI</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">VerifyMemory</span></code></p></td>
-<td><p>检查 host 侧代码没有直接解引用 device memory（安全关卡）</p></td>
+<td><p>ensures that host-side code does not directly dereference device memory</p></td>
 </tr>
 <tr class="row-odd"><td><p>14</p></td>
+<td><p>Validation and ABI</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AnnotateEntryFunc</span></code></p></td>
-<td><p>将唯一的 PrimFunc 标记为 module 入口点</p></td>
+<td><p>marks the sole function, or the sole externally visible PrimFunc in a
+multi-function module, as the entry point</p></td>
 </tr>
 <tr class="row-even"><td><p>15</p></td>
+<td><p>Validation and ABI</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SplitHostDevice</span></code></p></td>
-<td><p>在 <code class="docutils literal notranslate"><span class="pre">launch_thread</span></code> 边界处把每个 kernel 拆分为 <strong>host</strong> 函数和
-<strong>device</strong> 函数</p></td>
+<td><p>identifies device regions, splits host and device PrimFuncs, and lowers
+host-to-device calls to the kernel-launch ABI</p></td>
 </tr>
 <tr class="row-odd"><td><p>16</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MakePackedAPI</span></code></p></td>
-<td><p>将 host 函数改写为 packed-func ABI（TVM 调用的 launcher）</p></td>
+<td><p>Validation and ABI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LowerIket</span></code></p></td>
+<td><p>removes NVIDIA IKET annotations in normal builds, or lowers them for
+tracing when IKET is enabled</p></td>
 </tr>
 <tr class="row-even"><td><p>17</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">FP8StorageLegalize</span></code></p></td>
-<td><p>合法化 <code class="docutils literal notranslate"><span class="pre">float8</span></code> storage（打包到支持的容器类型中）</p></td>
+<td><p>Validation and ABI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MakePackedAPI</span></code></p></td>
+<td><p>rewrites the host function to the packed-function ABI used by the TVM runtime</p></td>
 </tr>
 <tr class="row-odd"><td><p>18</p></td>
+<td><p>Storage legalization</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">FP8StorageLegalize</span></code></p></td>
+<td><p>when the target lacks native <code class="docutils literal notranslate"><span class="pre">float8</span></code> storage, uses <code class="docutils literal notranslate"><span class="pre">uint8</span></code> containers</p></td>
+</tr>
+<tr class="row-even"><td><p>19</p></td>
+<td><p>Storage legalization</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">BF16StorageLegalize</span></code></p></td>
-<td><p>合法化 <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code> storage</p></td>
+<td><p>when the target lacks native <code class="docutils literal notranslate"><span class="pre">bfloat16</span></code> storage, uses <code class="docutils literal notranslate"><span class="pre">uint16</span></code> containers</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>随后 <strong>Finalization</strong> 会按函数类型运行：</p>
+</section>
+<section id="host-and-device-finalization">
+<h2>Host and device finalization<a class="headerlink" href="#host-and-device-finalization" title="Link to this heading">#</a></h2>
+<p>The 19 listed steps form <code class="docutils literal notranslate"><span class="pre">tirx_pipeline</span></code>. After that module-level pipeline,
+<code class="docutils literal notranslate"><span class="pre">tvm.compile</span></code> runs a different finalization sequence for each function kind:</p>
 <ul class="simple">
-<li><p><strong>host</strong>：<code class="docutils literal notranslate"><span class="pre">LowerTVMBuiltin``（lower</span> <span class="pre">``tvm_*</span></code> builtin）、<code class="docutils literal notranslate"><span class="pre">LowerIntrin</span></code>
-（target-specific intrinsic）</p></li>
-<li><p><strong>device</strong>：<code class="docutils literal notranslate"><span class="pre">LowerWarpMemory``（warp-scoped</span> <span class="pre">buffer</span> <span class="pre">→</span> <span class="pre">shuffle）、``StmtSimplify</span></code>、
-<code class="docutils literal notranslate"><span class="pre">LowerIntrin</span></code></p></li>
+<li><p><strong>host</strong>: <code class="docutils literal notranslate"><span class="pre">LowerTVMBuiltin</span></code> (lowers <code class="docutils literal notranslate"><span class="pre">tvm_*</span></code> builtins), <code class="docutils literal notranslate"><span class="pre">LowerIntrin</span></code>
+(lowers target-specific intrinsics)</p></li>
+<li><p><strong>device</strong>: <code class="docutils literal notranslate"><span class="pre">LowerWarpMemory</span></code> (lowers warp-scoped buffers to shuffles),
+<code class="docutils literal notranslate"><span class="pre">StmtSimplify</span></code>, <code class="docutils literal notranslate"><span class="pre">LowerIntrin</span></code></p></li>
 </ul>
 </section>
-<section id="lowertirx">
-<h2>LowerTIRx 内部<a class="headerlink" href="#lowertirx" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code> 本身也是一个小的序列（<code class="docutils literal notranslate"><span class="pre">src/tirx/transform/lower_tirx.cc</span></code>）：</p>
+<section id="inside-lowertirx">
+<h2>Inside <code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code><a class="headerlink" href="#inside-lowertirx" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code> has two main jobs: choosing concrete implementations for tile-level
+operations, and turning logical data layouts into physical memory indices. Its
+core transformation is the following two-pass sequence, defined in Apache TVM’s
+<a class="reference external" href="https://github.com/apache/tvm/blob/v0.26.0/src/tirx/transform/lower_tirx.cc">src/tirx/transform/lower_tirx.cc</a>:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>LowerTIRx = Sequential([ TilePrimitiveDispatch, LowerTIRxCleanup ])
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><strong>``TilePrimitiveDispatch``</strong> 将每个 <code class="docutils literal notranslate"><span class="pre">TilePrimitiveCall``（``copy</span></code>、
-<code class="docutils literal notranslate"><span class="pre">gemm</span></code>、<code class="docutils literal notranslate"><span class="pre">reduction</span></code> 等）替换为其选中 backend dispatch 生成的主体，
-也就是完成变体选择和 codegen。</p></li>
-<li><p><strong>``LowerTIRxCleanup``</strong> 运行 <code class="docutils literal notranslate"><span class="pre">LayoutApplier</span></code>：它把每个
-<code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 类型的 buffer 访问解析为具体的物理地址算术
-（<code class="docutils literal notranslate"><span class="pre">addr</span> <span class="pre">=</span> <span class="pre">data</span> <span class="pre">+</span> <span class="pre">elem_offset</span> <span class="pre">+</span> <span class="pre">layout.apply(coord)</span></code>），flatten buffer，并
-lower execution-scope id（<code class="docutils literal notranslate"><span class="pre">T.cta_id</span></code> / <code class="docutils literal notranslate"><span class="pre">T.thread_id</span></code> / … →
-<code class="docutils literal notranslate"><span class="pre">blockIdx</span></code> / <code class="docutils literal notranslate"><span class="pre">threadIdx</span></code> via <code class="docutils literal notranslate"><span class="pre">launch_thread</span></code>).</p></li>
+<li><p><strong>``TilePrimitiveDispatch``</strong> chooses concrete implementations for tile
+operations. TIRx represents operations such as <code class="docutils literal notranslate"><span class="pre">copy</span></code>, <code class="docutils literal notranslate"><span class="pre">gemm</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">reduction</span></code> as <code class="docutils literal notranslate"><span class="pre">TilePrimitiveCall</span></code> nodes; this pass selects a backend
+implementation for each one. It also turns abstract execution-scope
+identifiers such as <code class="docutils literal notranslate"><span class="pre">T.cta_id</span></code> and <code class="docutils literal notranslate"><span class="pre">T.thread_id</span></code> into kernel-launch
+parameters and thread bindings.</p></li>
+<li><p><strong>``LowerTIRxCleanup``</strong> maps logical coordinates to physical indices. It
+applies supported logical layouts to buffer accesses so later passes can work
+directly with concrete index expressions.</p></li>
 </ul>
-<p>因此在 <code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code> 之后，module 就是普通 TIR：没有 tile primitive，没有
-<code class="docutils literal notranslate"><span class="pre">TileLayout</span></code> 间接层，scope id 已解析到 thread axis。</p>
+<p>After <code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code>, tile operations have been replaced by their selected
+implementations, logical layouts have become physical indices, and abstract
+identifiers such as <code class="docutils literal notranslate"><span class="pre">T.cta_id</span></code> and <code class="docutils literal notranslate"><span class="pre">T.thread_id</span></code> have become thread
+bindings. Thread-binding loops and TIRx-specific loop annotations may still
+remain; <code class="docutils literal notranslate"><span class="pre">LowerTIRxOpaque</span></code> normalizes those structures before
+<code class="docutils literal notranslate"><span class="pre">tirx.transform.FlattenBuffer</span></code> flattens ordinary TIR buffer accesses.</p>
 </section>
-<section id="id2">
-<h2>示例<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>来看一个一行的 scale kernel：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@T</span><span class="o">.</span><span class="n">prim_func</span>
+<section id="compiling-a-simple-kernel-to-cuda">
+<h2>Compiling a Simple Kernel to CUDA<a class="headerlink" href="#compiling-a-simple-kernel-to-cuda" title="Link to this heading">#</a></h2>
+<p>The following scale kernel illustrates two transformations: how <code class="docutils literal notranslate"><span class="pre">T.cta_id</span></code>
+and <code class="docutils literal notranslate"><span class="pre">T.thread_id</span></code> become concrete thread identifiers, and how one TIRx
+function is split into a CPU-side launcher and a GPU kernel. The kernel processes
+1,024 elements using 4 CUDA thread blocks (CTAs), with 256 threads per CTA.</p>
+<p><strong>1. TIRx source uses abstract thread identifiers.</strong></p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">tvm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tvm.script</span><span class="w"> </span><span class="kn">import</span> <span class="n">tirx</span> <span class="k">as</span> <span class="n">T</span>
+
+<span class="nd">@T</span><span class="o">.</span><span class="n">prim_func</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">scale</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">handle</span><span class="p">,</span> <span class="n">B_ptr</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">handle</span><span class="p">):</span>
-    <span class="n">A</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">256</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>
-    <span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">B_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">256</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>
-    <span class="n">T</span><span class="o">.</span><span class="n">device_entry</span><span class="p">();</span> <span class="n">bx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id</span><span class="p">([</span><span class="mi">1</span><span class="p">]);</span> <span class="n">tx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">thread_id</span><span class="p">([</span><span class="mi">256</span><span class="p">])</span>
-    <span class="n">B</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">A</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">*</span> <span class="n">T</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
+    <span class="n">A</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">1024</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">)</span>
+    <span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">B_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">1024</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">)</span>
+    <span class="n">T</span><span class="o">.</span><span class="n">device_entry</span><span class="p">()</span>
+    <span class="n">bx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id</span><span class="p">([</span><span class="mi">4</span><span class="p">])</span>
+    <span class="n">tx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">thread_id</span><span class="p">([</span><span class="mi">256</span><span class="p">])</span>
+    <span class="n">B</span><span class="p">[</span><span class="n">bx</span> <span class="o">*</span> <span class="mi">256</span> <span class="o">+</span> <span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">A</span><span class="p">[</span><span class="n">bx</span> <span class="o">*</span> <span class="mi">256</span> <span class="o">+</span> <span class="n">tx</span><span class="p">]</span> <span class="o">*</span> <span class="n">T</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><strong>经过 ``LowerTIRx`` 后</strong>，scope id 变为真实的 thread axis，layout 也已应用
-（<code class="docutils literal notranslate"><span class="pre">A_1</span></code> / <code class="docutils literal notranslate"><span class="pre">B_1</span></code> 是 flatten 后的一维 view）：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">T</span><span class="o">.</span><span class="n">launch_thread</span><span class="p">(</span><span class="s2">&quot;blockIdx.x&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">as</span> <span class="n">blockIdx_x</span><span class="p">:</span>
-    <span class="n">threadIdx_x</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">launch_thread</span><span class="p">(</span><span class="s2">&quot;threadIdx.x&quot;</span><span class="p">,</span> <span class="mi">256</span><span class="p">)</span>
-    <span class="n">bx</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">let</span> <span class="o">=</span> <span class="n">blockIdx_x</span>
-    <span class="n">tx</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">let</span> <span class="o">=</span> <span class="n">threadIdx_x</span>
-    <span class="n">B_1</span><span class="p">[</span><span class="n">threadIdx_x</span><span class="p">]</span> <span class="o">=</span> <span class="n">A_1</span><span class="p">[</span><span class="n">threadIdx_x</span><span class="p">]</span> <span class="o">*</span> <span class="n">T</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
+<p><code class="docutils literal notranslate"><span class="pre">T.device_entry()</span></code> marks the entry into GPU code. <code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code> uses the
+marker to establish the corresponding thread bindings; the later
+<code class="docutils literal notranslate"><span class="pre">SplitHostDevice</span></code> pass extracts the resulting device region into a separate
+kernel. <code class="docutils literal notranslate"><span class="pre">T.cta_id([4])</span></code> specifies 4 CTAs along x, while
+<code class="docutils literal notranslate"><span class="pre">T.thread_id([256])</span></code> specifies 256 threads per CTA. At this point, <code class="docutils literal notranslate"><span class="pre">bx</span></code> and
+<code class="docutils literal notranslate"><span class="pre">tx</span></code> are still abstract TIRx identifiers.</p>
+<p><strong>2. ``LowerTIRx`` lowers the abstract identifiers to TIR thread bindings.</strong> It
+binds <code class="docutils literal notranslate"><span class="pre">bx</span></code> to <code class="docutils literal notranslate"><span class="pre">blockIdx.x</span></code> and <code class="docutils literal notranslate"><span class="pre">tx</span></code> to <code class="docutils literal notranslate"><span class="pre">threadIdx.x</span></code>. Omitting buffer
+declarations, the core computation is equivalent to:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">T</span><span class="o">.</span><span class="n">launch_thread</span><span class="p">(</span><span class="s2">"blockIdx.x"</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span> <span class="k">as</span> <span class="n">bx</span><span class="p">:</span>
+    <span class="n">tx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">launch_thread</span><span class="p">(</span><span class="s2">"threadIdx.x"</span><span class="p">,</span> <span class="mi">256</span><span class="p">)</span>
+    <span class="n">B</span><span class="p">[</span><span class="n">bx</span> <span class="o">*</span> <span class="mi">256</span> <span class="o">+</span> <span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">A</span><span class="p">[</span><span class="n">bx</span> <span class="o">*</span> <span class="mi">256</span> <span class="o">+</span> <span class="n">tx</span><span class="p">]</span> <span class="o">*</span> <span class="n">T</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><strong>经过 ``SplitHostDevice`` + ``MakePackedAPI`` 后</strong>，一个函数变成了两个：
-一个 host launcher 和一个 device kernel：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@I</span><span class="o">.</span><span class="n">ir_module</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">Module</span><span class="p">:</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="o">...</span><span class="p">):</span>          <span class="c1"># host: packed-API launcher (computes the grid/block, launches)</span>
-        <span class="o">...</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">scale_kernel</span><span class="p">(</span><span class="o">...</span><span class="p">):</span>  <span class="c1"># device: the __global__ body, run on the GPU</span>
+<p>This is still TIR, not CUDA source code. The excerpt retains only the important
+mapping; the next section shows how to print the complete compiler output.</p>
+<p><strong>3. Later passes split host/device code and generate CUDA.</strong> The compiler starts
+with one TIRx function. After <code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code> establishes thread bindings and a
+device region, <code class="docutils literal notranslate"><span class="pre">SplitHostDevice</span></code> produces two TIR functions (PrimFuncs):</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>host launcher (generated from scale)
+  `-- launch scale_kernel with gridDim.x = 4 and blockDim.x = 256
+
+device scale_kernel
+  `-- each GPU thread multiplies one input element by 2
 </pre></div>
 </div>
-<p>随后 CUDA backend 会把 <code class="docutils literal notranslate"><span class="pre">scale_kernel</span></code> 渲染为 <code class="docutils literal notranslate"><span class="pre">__global__</span></code> 函数
-(<code class="docutils literal notranslate"><span class="pre">B_ptr[threadIdx.x]</span> <span class="pre">=</span> <span class="pre">A_ptr[threadIdx.x]</span> <span class="pre">*</span> <span class="pre">2.0f</span></code>).</p>
+<p>The host function retains the kernel-launch logic, while the device function
+retains the elementwise computation. <code class="docutils literal notranslate"><span class="pre">MakePackedAPI</span></code> then adapts the host
+function to the uniform calling convention used by the TVM runtime. The device
+function proceeds to the CUDA backend, which generates code equivalent to:</p>
+<div class="highlight-cuda notranslate"><div class="highlight"><pre><span></span><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">scale_kernel</span><span class="p">(</span><span class="kt">float</span><span class="o">*</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="o">*</span><span class="w"> </span><span class="n">B</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">256</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+<span class="w">    </span><span class="n">B</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">A</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2.0f</span><span class="p">;</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>In short, TIRx describes the thread organization and computation,
+<code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code> turns abstract identifiers into TIR thread bindings,
+<code class="docutils literal notranslate"><span class="pre">SplitHostDevice</span></code> separates CPU-side launch logic from GPU-side computation,
+and the CUDA backend finally emits CUDA source code.</p>
+<p>No bounds check is needed here because <code class="docutils literal notranslate"><span class="pre">4</span> <span class="pre">*</span> <span class="pre">256</span></code> is exactly 1,024. For a
+general length <code class="docutils literal notranslate"><span class="pre">N</span></code>, choose the CTA count with ceiling division and guard the
+kernel body with <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">&lt;</span> <span class="pre">N</span></code>.</p>
 </section>
-<section id="id3">
-<h2>自行复现<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>你可以手动运行管线的任意前缀来检查某个阶段；这些文档里的 IR 片段就是这样生成的：</p>
+<section id="inspecting-intermediate-ir-and-generated-code">
+<h2>Inspecting intermediate IR and generated code<a class="headerlink" href="#inspecting-intermediate-ir-and-generated-code" title="Link to this heading">#</a></h2>
+<p>To inspect an intermediate IR, run only the first few passes and stop before the
+rest of the pipeline. The following code first places <code class="docutils literal notranslate"><span class="pre">scale</span></code> in an
+<code class="docutils literal notranslate"><span class="pre">IRModule</span></code> under the global name <code class="docutils literal notranslate"><span class="pre">main</span></code>. The CUDA target selects the GPU
+backend, while <code class="docutils literal notranslate"><span class="pre">with_host(&quot;llvm&quot;)</span></code> selects LLVM for the CPU-side launcher.
+<code class="docutils literal notranslate"><span class="pre">BindTarget</span></code> attaches both choices to the module, after which we run only
+<code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tvm.tirx</span><span class="w"> </span><span class="kn">import</span> <span class="n">transform</span> <span class="k">as</span> <span class="n">TT</span>
 
-<span class="n">target</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">Target</span><span class="p">(</span><span class="s2">&quot;cuda&quot;</span><span class="p">)</span>
-<span class="n">mod</span> <span class="o">=</span> <span class="n">TT</span><span class="o">.</span><span class="n">BindTarget</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">with_host</span><span class="p">(</span><span class="s2">&quot;llvm&quot;</span><span class="p">))(</span><span class="n">tvm</span><span class="o">.</span><span class="n">IRModule</span><span class="p">({</span><span class="s2">&quot;main&quot;</span><span class="p">:</span> <span class="n">scale</span><span class="p">}))</span>
-<span class="n">mod</span> <span class="o">=</span> <span class="n">TT</span><span class="o">.</span><span class="n">LowerTIRx</span><span class="p">()(</span><span class="n">mod</span><span class="p">)</span>         <span class="c1"># tile primitives dispatched, layouts applied</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">mod</span><span class="o">.</span><span class="n">script</span><span class="p">())</span>               <span class="c1"># inspect the lowered TIRx IR</span>
+<span class="n">target</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">Target</span><span class="p">(</span><span class="s2">"cuda"</span><span class="p">)</span><span class="o">.</span><span class="n">with_host</span><span class="p">(</span><span class="s2">"llvm"</span><span class="p">)</span>
+<span class="n">mod</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">IRModule</span><span class="p">({</span><span class="s2">"main"</span><span class="p">:</span> <span class="n">scale</span><span class="p">})</span>
+<span class="n">mod</span> <span class="o">=</span> <span class="n">TT</span><span class="o">.</span><span class="n">BindTarget</span><span class="p">(</span><span class="n">target</span><span class="p">)(</span><span class="n">mod</span><span class="p">)</span>
+<span class="n">mod</span> <span class="o">=</span> <span class="n">TT</span><span class="o">.</span><span class="n">LowerTIRx</span><span class="p">()(</span><span class="n">mod</span><span class="p">)</span>         <span class="c1"># run LowerTIRx to lower abstract thread IDs</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">mod</span><span class="o">.</span><span class="n">script</span><span class="p">())</span>               <span class="c1"># inspect the IR after LowerTIRx</span>
 </pre></div>
 </div>
-<p>或者编译整个 module 并读取生成的 CUDA：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">exe</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">tvm</span><span class="o">.</span><span class="n">IRModule</span><span class="p">({</span><span class="s2">&quot;main&quot;</span><span class="p">:</span> <span class="n">scale</span><span class="p">}),</span> <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">tir_pipeline</span><span class="o">=</span><span class="s2">&quot;tirx&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">exe</span><span class="o">.</span><span class="n">mod</span><span class="o">.</span><span class="n">imports</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">inspect_source</span><span class="p">())</span>
+<p>The output should contain thread bindings for <code class="docutils literal notranslate"><span class="pre">blockIdx.x</span></code> and <code class="docutils literal notranslate"><span class="pre">threadIdx.x</span></code>;
+the original <code class="docutils literal notranslate"><span class="pre">T.cta_id</span></code> and <code class="docutils literal notranslate"><span class="pre">T.thread_id</span></code> calls should be gone.</p>
+<p>To inspect the final CUDA, run the complete pipeline. The host module in this
+example imports exactly one device module, so <code class="docutils literal notranslate"><span class="pre">imports[0]</span></code> is the generated
+CUDA module, and <code class="docutils literal notranslate"><span class="pre">inspect_source()</span></code> returns its source code:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">exe</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">tvm</span><span class="o">.</span><span class="n">IRModule</span><span class="p">({</span><span class="s2">"main"</span><span class="p">:</span> <span class="n">scale</span><span class="p">}),</span> <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">tir_pipeline</span><span class="o">=</span><span class="s2">"tirx"</span><span class="p">)</span>
+<span class="n">cuda_mod</span> <span class="o">=</span> <span class="n">exe</span><span class="o">.</span><span class="n">mod</span><span class="o">.</span><span class="n">imports</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cuda_mod</span><span class="o">.</span><span class="n">inspect_source</span><span class="p">())</span>
 </pre></div>
 </div>
+<p>The generated code should contain <code class="docutils literal notranslate"><span class="pre">blockIdx.x</span></code>, <code class="docutils literal notranslate"><span class="pre">threadIdx.x</span></code>, and the
+elementwise multiplication that doubles each input value.</p>
 </section>
 </section>
 
@@ -496,19 +713,19 @@ lower execution-scope id（<code class="docutils literal notranslate"><span clas
 <div class="prev-next-area">
     <a class="left-prev"
        href="index.html"
-       title="上一页">
+       title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">上一页</p>
-        <p class="prev-next-title">编译器内部机制</p>
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Compiler Internals</p>
       </div>
     </a>
     <a class="right-next"
-       href="../language_reference/index.html"
-       title="下一页">
+       href="../../appendix/debugging_warp_specialized.html"
+       title="next page">
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">下一页</p>
-        <p class="prev-next-title">TIRx 语言参考</p>
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Debugging Warp-Specialized Kernels</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -526,15 +743,16 @@ lower execution-scope id（<code class="docutils literal notranslate"><span clas
   <div class="sidebar-secondary-item"><div
     id="pst-page-navigation-heading-2"
     class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> 目录
+    <i class="fa-solid fa-list"></i> Contents
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">它所处的位置</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pass">Pass 列表</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lowertirx">LowerTIRx 内部</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">示例</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">自行复现</a></li>
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-overall-compilation-path">The overall compilation path</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pass-order-inside-tirx-pipeline">Pass order inside <code class="docutils literal notranslate"><span class="pre">tirx_pipeline</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#host-and-device-finalization">Host and device finalization</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inside-lowertirx">Inside <code class="docutils literal notranslate"><span class="pre">LowerTIRx</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compiling-a-simple-kernel-to-cuda">Compiling a Simple Kernel to CUDA</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspecting-intermediate-ir-and-generated-code">Inspecting intermediate IR and generated code</a></li>
 </ul>
   </nav></div>
 
@@ -549,7 +767,7 @@ lower execution-scope id（<code class="docutils literal notranslate"><span clas
   <div class="footer-item">
     
 <p class="component-author">
-作者： MLC Community
+By MLC Community
 </p>
 
   </div>
@@ -583,8 +801,8 @@ lower execution-scope id（<code class="docutils literal notranslate"><span clas
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>

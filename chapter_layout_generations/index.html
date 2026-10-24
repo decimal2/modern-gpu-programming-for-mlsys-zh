@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 
 
-<html lang="zh-CN" data-content_root="../" >
+<html lang="en" data-content_root="../" >
 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>跨 GPU 代际的 Tensor Core Operand Layout &#8212; 面向 MLSys 的现代 GPU 编程</title>
+    <title>The Evolution of Tensor Core Data Layouts &#8212; Modern GPU Programming For MLSys</title>
   
   
   
@@ -27,52 +27,60 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=4418a689" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5a4e551b" />
     <link rel="stylesheet" type="text/css" href="../_static/demo-embed.css?v=654c0d46" />
   
   <!-- So that users can add custom icons -->
-  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../_static/documentation_options.js?v=e645c8fa"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
-    <script src="../_static/translations.js?v=beaddf03"></script>
+    <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'chapter_layout_generations/index';</script>
-    <script src="../_static/demo-embed.js?v=a8fcca60"></script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../_static/demo-embed.js?v=2d63667d"></script>
     <link rel="icon" href="../_static/mlc-favicon.ico"/>
-    <link rel="index" title="索引" href="../genindex.html" />
-    <link rel="search" title="搜索" href="../search.html" />
-    <link rel="next" title="异步数据移动：TMA" href="../chapter_tma/index.html" />
-    <link rel="prev" title="数据布局及其记法" href="../chapter_data_layout/index.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Async Data Movement: TMA" href="../chapter_tma/index.html" />
+    <link rel="prev" title="Data Layout and Its Notation" href="../chapter_data_layout/index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
   </head>
+  <body data-default-mode="">
   
   
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
 
-  
-  
-  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
-    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
-
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -94,11 +102,11 @@
   </dialog>
 
   <div class="pst-async-banner-revealer d-none">
-  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
     </header>
   
 
@@ -137,63 +145,64 @@
       
     
     
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="Modern GPU Programming For MLSys - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="Modern GPU Programming For MLSys - Home"/>
   
   
 </a></div>
         <div class="sidebar-primary-item">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
- <span class="search-button__default-text">搜索</span>
+ <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">数据布局及其记法</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">Data Layout and Its Notation</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">Building a Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">Pipelining GEMM with TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../chapter_flash_attention/index.html">Flash Attention 4</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">参考</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">Overview</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx Language Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">Data types and expressions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffers and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">Control flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsics</a></li>
 </ul>
 </details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">Compiler Internals</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx Lowering Pipeline</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 
     </div>
@@ -242,14 +251,118 @@
 <div class="article-header-buttons">
 
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/blob/main/./chapter_layout_generations/index.md?plain=1" target="_blank"
+   class="btn btn-sm btn-source-file-button dropdown-item"
+   title="Show source"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-code"></i>
+  </span>
+<span class="btn__text-container">Show source</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/edit/main/./chapter_layout_generations/index.md" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/issues/new?title=Issue%20on%20page%20%2Fchapter_layout_generations/index.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="window.location.href='../zh/chapter_layout_generations/index.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="切换到中文版"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
 </button>
 
 
-<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
 <button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
@@ -265,29 +378,38 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>跨 GPU 代际的 Tensor Core Operand Layout</h1>
+    <h1>The Evolution of Tensor Core Data Layouts</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
             
             <div>
-                <h2> 目录 </h2>
+                <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">两个从未消失的约束</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-warp-lane-register-fragment">Ampere：跨 Warp Lane 的 Register Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-tensor-core">Ampere Tensor Core 期望什么</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ldmatrix-shared-memory-register-fragment"><code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code>：从 Shared Memory 到 Register Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-fragment">写回 Ampere Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-swizzle">Ampere 上的 Swizzle</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper-wgmmashared-memory-descriptor-swizzle-format">Hopper：<code class="docutils literal notranslate"><span class="pre">wgmma</span></code>、Shared Memory Descriptor 和 Swizzle Format</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper-tensor-core">Hopper Tensor Core 期望什么</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper">Hopper 输出仍使用寄存器</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blackwell-tcgen05-tmem">Blackwell：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 和 TMEM</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tmem-scale-factor-layout">TMEM 中的 Scale Factor Layout</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fragment">一个反复出现的 Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">主线</a></li>
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-memory-access-requirements-to-keep-in-mind">Two Memory-Access Requirements to Keep in Mind</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-operands-and-accumulators-in-registers">Ampere: Operands and Accumulators in Registers</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#a-concrete-fragment-mapping">A Concrete Fragment Mapping</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ldmatrix-building-a-fragment-from-shared-memory"><code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code>: Building a Fragment from Shared Memory</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#writing-back-and-swizzling-shared-memory">Writing Back and Swizzling Shared Memory</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper-reading-directly-from-shared-memory">Hopper: Reading Directly from Shared Memory</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#wgmma-four-warps-cooperate-on-one-mma">WGMMA: Four Warps Cooperate on One MMA</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-a-matrix-descriptor-locates-a-tile">How a Matrix Descriptor Locates a Tile</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#accumulators-remain-in-registers">Accumulators Remain in Registers</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blackwell-moving-accumulators-into-tmem">Blackwell: Moving Accumulators into TMEM</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#accumulators-in-tmem">Accumulators in TMEM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scale-factors-for-block-scaled-mma">Scale Factors for Block-Scaled MMA</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-tcgen05-cp-writes-tmem">How <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> Writes TMEM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#word-level-replication-for-scale-vec">Word-Level Replication for <code class="docutils literal notranslate"><span class="pre">scale_vec</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#per-thread-register-fragments-across-generations">Per-Thread Register Fragments Across Generations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparing-the-three-data-paths">Comparing the Three Data Paths</a></li>
 </ul>
             </nav>
         </div>
@@ -299,206 +421,289 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="gpu-tensor-core-operand-layout">
-<span id="chap-layout-generations"></span><h1>跨 GPU 代际的 Tensor Core Operand Layout<a class="headerlink" href="#gpu-tensor-core-operand-layout" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="the-evolution-of-tensor-core-data-layouts">
+<span id="chap-layout-generations"></span><h1>The Evolution of Tensor Core Data Layouts<a class="headerlink" href="#the-evolution-of-tensor-core-data-layouts" title="Link to this heading">#</a></h1>
 <div class="overview admonition">
-<p class="admonition-title">概览</p>
+<p class="admonition-title">Overview</p>
 <ul class="simple">
-<li><p>在 Ampere、Hopper 和 Blackwell 上，Tensor Core 仍执行同一个高层操作：<code class="docutils literal notranslate"><span class="pre">D</span> <span class="pre">=</span> <span class="pre">A</span> <span class="pre">B</span> <span class="pre">+</span> <span class="pre">C</span></code>。</p></li>
-<li><p>代际之间变化的是 operand 如何到达 Tensor Core、支持哪些 tile shape 和 dtype，以及 accumulator 位于何处。</p></li>
-<li><p>Ampere 使用 warp 级 register fragment。Shared memory tile 通过 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 加载到 fragment 中，accumulator 留在寄存器里。</p></li>
-<li><p>Hopper 允许 <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 通过 matrix descriptor 直接从 shared memory 读取 operand。descriptor 指明 Tensor Core 期望的 shared-memory swizzle format。</p></li>
-<li><p>Blackwell 保留 shared-memory operand 路径，但把 accumulator 移入 TMEM。Block-scaled MMA 还通过 TMEM stage 它的 scale factor。</p></li>
-<li><p>两个内存约束跨所有代际都存在：global memory coalescing 和 shared memory bank conflict。</p></li>
+<li><p>On Ampere, <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> reads A, B, and C from registers distributed across the threads in a warp, and D remains in registers.</p></li>
+<li><p>On Hopper, <code class="docutils literal notranslate"><span class="pre">wgmma.mma_async</span></code> can read inputs directly from shared memory through matrix descriptors. The accumulator, however, remains distributed across per-thread registers.</p></li>
+<li><p>On Blackwell, <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> moves the accumulator into TMEM. The scale factors used by block-scaled MMA also live in TMEM.</p></li>
 </ul>
 </div>
-<p>从远处看，Tensor Core 操作很稳定。它把 A 和 B 的 tile 相乘，加上 accumulator C，并产生 D。自 Volta 以来，这种形式一直相同。</p>
-<p>围绕这个操作的细节并没有固定不变。在某一代上很快的 kernel，到下一代可能变慢。使用错误 layout 的 kernel 也可能算出错误答案，即使逻辑数学仍然写作 <code class="docutils literal notranslate"><span class="pre">D</span> <span class="pre">=</span> <span class="pre">A</span> <span class="pre">B</span> <span class="pre">+</span> <span class="pre">C</span></code>。原因是 Tensor Core 消耗的不是抽象矩阵。它消耗的是具有非常具体硬件 layout 的 operand。</p>
-<p>本章沿着三代 GPU 追踪这个 layout contract。Ampere 通过 warp 级 register fragment 暴露 Tensor Core。Hopper 把输入 operand 移到 shared memory descriptor。Blackwell 保留 shared memory operand，但把 accumulator 移入 TMEM。操作仍然是 matrix-multiply-accumulate，但进入和离开 Tensor Core 的路径每一代都在变化。</p>
-<p><a class="reference internal" href="../chapter_data_layout/index.html#chap-data-layout"><span class="std std-ref">Data Layout</span></a> 章节中的 layout 记法，是我们用来描述这些 contract 的语言。Blackwell TMEM 的细节会在 <a class="reference internal" href="../chapter_tmem/index.html#chap-tmem"><span class="std std-ref">特殊内存：TMEM</span></a> 单独介绍。</p>
-<section id="id1">
-<h2>两个从未消失的约束<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>在 Tensor Core 参与之前，两个普通内存约束就已经塑造了 GPU kernel 的 layout。</p>
-<p>第一个是 global memory coalescing。当一个 warp 的 32 个 lane 发出 global memory load 时，内存系统希望地址落入少量连续且对齐的 memory segment。如果地址分散，warp load 就会变成多次 memory transaction。同样的逻辑数据移动会消耗更多带宽和更多时间。</p>
-<p>第二个是 shared memory bank conflict。Shared memory 被划分为 32 个 bank。如果一个 warp 中的 lane 访问映射到同一个 bank 的不同地址，这些访问就无法同时服务。硬件会把它们串行化。因此，一个作为扁平 shared memory array 看起来无害的 layout，可能因为它的 bank pattern 而变慢。</p>
-<p>Swizzling 是修复 shared memory 侧问题的常用方法。逻辑 tile 保持不变，但物理地址映射被置换，使访问 pattern 分散到各个 bank，而不是堆叠到某一个 bank 上。</p>
-<p>这两个约束即使对从不使用 Tensor Cores 的 kernel 也适用。Tensor Core kernel 会增加第三个约束：operand 必须按 Tensor Core 指令本身期望的 layout 排列。本章剩余部分讨论这个第三个约束如何随 Ampere、Hopper 和 Blackwell 变化。</p>
+<p>Mathematically, all three generations perform the same matrix multiply-accumulate:</p>
+<div class="math notranslate nohighlight">
+\[
+D = AB + C
+\]</div>
+<p>A and B are the multiplicands, C is the incoming accumulator, and D is the result. The equation says nothing about where these matrices live or in what order the Tensor Core reads their elements.</p>
+<p>This chapter fills in that missing physical picture. Tensor Core instructions interpret registers, shared memory addresses, and TMEM coordinates according to fixed hardware rules. Put one element in the wrong place, and the instruction will treat it as a different matrix element and produce the wrong result.</p>
+<p>We will follow the data path through Ampere, Hopper, and Blackwell, asking the same three questions each time: Where does the MMA read its inputs? Where does it keep the accumulator? How does the kernel describe the layout expected by the instruction? We will use the notation introduced in <a class="reference internal" href="../chapter_data_layout/index.html#chap-data-layout"><span class="std std-ref">Data Layout</span></a> to write the concrete mappings.</p>
+<section id="two-memory-access-requirements-to-keep-in-mind">
+<h2>Two Memory-Access Requirements to Keep in Mind<a class="headerlink" href="#two-memory-access-requirements-to-keep-in-mind" title="Link to this heading">#</a></h2>
+<p>Before looking at Tensor Core instructions, recall two other requirements that already constrain a GPU layout. Global memory addresses issued by a warp should combine into a small number of contiguous, aligned memory transactions. Shared memory addresses should spread across banks to avoid bank conflicts.</p>
+<p>A practical Tensor Core layout must satisfy all three constraints: global memory accesses should coalesce, shared memory accesses should avoid conflicts, and every matrix element should occupy the position required by the MMA instruction. The first two were covered earlier. This chapter focuses on the third.</p>
 </section>
-<section id="ampere-warp-lane-register-fragment">
-<h2>Ampere：跨 Warp Lane 的 Register Fragment<a class="headerlink" href="#ampere-warp-lane-register-fragment" title="Link to this heading">#</a></h2>
-<p>在 Ampere 级 GPU 上，主要 Tensor Core 指令是 warp 级 <code class="docutils literal notranslate"><span class="pre">mma.sync.aligned.m16n8k*</span></code> 系列。重要事实是该指令读写数据的位置：寄存器。</p>
-<p>A、B 以及 C 或 D accumulator 都是分布在一个 warp 的 32 个 lane 上的每线程 register fragment。Shared memory 只是 staging area。在 MMA 运行之前，operand tile 必须从 shared memory 移动到该指令所期望的精确 register fragment layout。</p>
-<p>数据路径如下：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>SMEM to registers with ldmatrix
-registers to registers with mma.sync
-registers back to SMEM with ordinary stores
+<section id="ampere-operands-and-accumulators-in-registers">
+<h2>Ampere: Operands and Accumulators in Registers<a class="headerlink" href="#ampere-operands-and-accumulators-in-registers" title="Link to this heading">#</a></h2>
+<p>Start with Ampere. Its main Tensor Core interface is the <code class="docutils literal notranslate"><span class="pre">mma.sync.aligned.m16n8k*</span></code> family. <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> takes A, B, and C from registers and writes D back to registers.</p>
+<p>A warp executes <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> collectively. PTX specifies how the A, B, and C/D tiles are distributed across the registers of its 32 threads. Each thread holds only part of a tile; that thread-local portion is its register fragment. Taken together, the 32 fragments represent the complete matrix tile.</p>
+<p>Before issuing the MMA, an Ampere kernel will usually stage A and B in shared memory and then use <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> to place the elements in the correct thread registers:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>SMEM --ldmatrix--&gt; registers
+registers --mma.sync--&gt; registers
+registers --ordinary store--&gt; SMEM or GMEM
 </pre></div>
 </div>
-<p>Ampere layout 的大部分故事都来自这条路径。kernel 必须以一种能高效加载的形式把 tile 存入 shared memory，然后使用 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 生成 <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> 所需的 register fragment。</p>
+<p>At the moment <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> executes, only the register contents matter. The path above is the common high-performance route, but ordinary loads and register operations can prepare the same fragments.</p>
+<section id="a-concrete-fragment-mapping">
+<h3>A Concrete Fragment Mapping<a class="headerlink" href="#a-concrete-fragment-mapping" title="Link to this heading">#</a></h3>
+<p>Consider <code class="docutils literal notranslate"><span class="pre">mma.sync.aligned.m16n8k16</span></code>. Let A be row-major and B be column-major, with <code class="docutils literal notranslate"><span class="pre">fp16</span></code> or <code class="docutils literal notranslate"><span class="pre">bf16</span></code> inputs and <code class="docutils literal notranslate"><span class="pre">fp32</span></code> accumulation. The warp computes:</p>
+<div class="math notranslate nohighlight">
+\[
+D_{16\times8}=A_{16\times16}B_{16\times8}+C_{16\times8}.
+\]</div>
+<p>A thread’s lane ID determines which elements of A, B, C, and D it holds. We will begin with the C/D accumulator, where the pattern is easiest to see.</p>
+<p>The figure below shows how the complete <code class="docutils literal notranslate"><span class="pre">16x8</span></code> C/D tile is distributed across 32 lanes. Each cell names the lane that holds that element. Matching fills connect the two rows assigned to one four-lane group, while the black borders mark lane 5’s four elements.</p>
+<p><img alt="C/D register-fragment mapping for mma.sync.m16n8k16; every four lanes form a group, and each lane holds one adjacent column pair in two rows" src="../_images/mma_m16n8k16_fragment_en.svg" /></p>
+<p>Read the figure in two steps:</p>
+<ol class="arabic simple">
+<li><p>The 32 lanes form eight groups of four. Group <span class="math notranslate nohighlight">\(g\)</span> owns rows <span class="math notranslate nohighlight">\(g\)</span> and <span class="math notranslate nohighlight">\(g+8\)</span>.</p></li>
+<li><p>The four lanes in that group split the eight columns. Position <span class="math notranslate nohighlight">\(t\)</span> owns columns <span class="math notranslate nohighlight">\(2t\)</span> and <span class="math notranslate nohighlight">\(2t+1\)</span> in both rows.</p></li>
+</ol>
+<p>For lane ID <span class="math notranslate nohighlight">\(l\)</span>, its group and its position within that group are:</p>
+<div class="math notranslate nohighlight">
+\[
+g=l\mathbin{//}4,\qquad t=l\bmod 4.
+\]</div>
+<p>Each lane therefore holds four <code class="docutils literal notranslate"><span class="pre">fp32</span></code> accumulator values at:</p>
+<div class="math notranslate nohighlight">
+\[
+(g,2t),\qquad
+(g,2t+1),\qquad
+(g+8,2t),\qquad
+(g+8,2t+1).
+\]</div>
+<p>The figure highlights lane 5. For this lane:</p>
+<div class="math notranslate nohighlight">
+\[
+g=5\mathbin{//}4=1,\qquad t=5\bmod4=1,
+\]</div>
+<p>so it holds the following four C/D elements:</p>
+<div class="math notranslate nohighlight">
+\[
+(1,2),\quad(1,3),\quad(9,2),\quad(9,3).
+\]</div>
+<p>The A fragment uses the same <span class="math notranslate nohighlight">\(g\)</span> and <span class="math notranslate nohighlight">\(t\)</span>, but its coordinates are <span class="math notranslate nohighlight">\((m,k)\)</span>. Each lane holds eight <code class="docutils literal notranslate"><span class="pre">fp16</span></code> or <code class="docutils literal notranslate"><span class="pre">bf16</span></code> elements, with two adjacent elements packed into each 32-bit register:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}
+\begin{aligned}
+\text{register 0}:&amp;\ (g,\ 2t+\{0,1\}),\\
+\text{register 1}:&amp;\ (g+8,\ 2t+\{0,1\}),\\
+\text{register 2}:&amp;\ (g,\ 2t+\{8,9\}),\\
+\text{register 3}:&amp;\ (g+8,\ 2t+\{8,9\}).
+\end{aligned}
+\end{split}\]</div>
+<p>At each of the two M coordinates, <span class="math notranslate nohighlight">\(m=g\)</span> and <span class="math notranslate nohighlight">\(m=g+8\)</span>, the lane owns one adjacent pair in the lower half of K and another in the upper half.</p>
+<p>The B fragment uses <span class="math notranslate nohighlight">\((k,n)\)</span> coordinates. Each lane holds four <code class="docutils literal notranslate"><span class="pre">fp16</span></code> or <code class="docutils literal notranslate"><span class="pre">bf16</span></code> elements, again with two elements packed into each 32-bit register:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}
+\begin{aligned}
+\text{register 0}:&amp;\ (2t+\{0,1\},\ g),\\
+\text{register 1}:&amp;\ (2t+\{8,9\},\ g).
+\end{aligned}
+\end{split}\]</div>
+<p>For B, <span class="math notranslate nohighlight">\(g\)</span> determines the <span class="math notranslate nohighlight">\(n\)</span> coordinate, while <span class="math notranslate nohighlight">\(t\)</span> and the register number together determine <span class="math notranslate nohighlight">\(k\)</span>.</p>
+<p>We can now express the same mapping with the layout notation from the previous chapter. The first eight rows of C/D form an <code class="docutils literal notranslate"><span class="pre">8x8</span></code> local pattern:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(8, 4, 2) : (4@laneid, 1@laneid, 1@reg)]
+</pre></div>
+</div>
+<p>The three coordinates are:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(row, column_pair, element_in_pair)
+</pre></div>
+</div>
+<p>Adjacent columns form one <code class="docutils literal notranslate"><span class="pre">column_pair</span></code>, and <code class="docutils literal notranslate"><span class="pre">element_in_pair</span></code> selects one of the two columns. A matrix coordinate <code class="docutils literal notranslate"><span class="pre">(row,</span> <span class="pre">col)</span></code> therefore becomes:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(row, col // 2, col % 2)
+</pre></div>
+</div>
+<p>The first two coordinates determine the lane ID, and the last determines the fragment slot within that lane:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lane_id = row * 4 + col // 2
+slot    = col % 2
+</pre></div>
+</div>
+<p>Return to the two elements <code class="docutils literal notranslate"><span class="pre">(1,2)</span></code> and <code class="docutils literal notranslate"><span class="pre">(1,3)</span></code> held by lane 5. Their atom coordinates are <code class="docutils literal notranslate"><span class="pre">(1,1,0)</span></code> and <code class="docutils literal notranslate"><span class="pre">(1,1,1)</span></code>. Both map to lane <code class="docutils literal notranslate"><span class="pre">1*4+1=5</span></code>; the final coordinate selects slot 0 or slot 1.</p>
+<p>The complete C/D fragment contains two of these local patterns along M. The <code class="docutils literal notranslate"><span class="pre">8x8</span></code> atom is a convenient way to describe the layout; the hardware still executes one full <code class="docutils literal notranslate"><span class="pre">mma.m16n8k16</span></code> instruction.</p>
 </section>
-<section id="ampere-tensor-core">
-<h2>Ampere Tensor Core 期望什么<a class="headerlink" href="#ampere-tensor-core" title="Link to this heading">#</a></h2>
-<p>Ampere Tensor Core 读取由 8 by 8 subtile 单元构成的 register fragment。这些单元是 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 加载、MMA 消耗的单位。</p>
-<p>以 <code class="docutils literal notranslate"><span class="pre">mma.m16n8k16</span></code>、fp16 或 bf16 输入、fp32 accumulation 为具体例子。accumulator tile 的 shape 是 <code class="docutils literal notranslate"><span class="pre">16</span> <span class="pre">by</span> <span class="pre">8</span></code>。它以固定 pattern 分布在 32 个 lane 上。</p>
-<p>对于 C 或 D accumulator，lane <code class="docutils literal notranslate"><span class="pre">l</span></code> 持有以下行：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>l / 4
-l / 4 + 8
-</pre></div>
-</div>
-<p>以及以下列：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>2 * (l % 4)
-2 * (l % 4) + 1
-</pre></div>
-</div>
-<p>因此，每个 lane 拥有四个 fp32 accumulator value：来自两个 8-row half 的两行，与两个相邻列交叉组合。四个连续 lane 覆盖一行的八列。</p>
-<p>A operand 使用相同的 M 侧 row carve。K 维度分布在 <code class="docutils literal notranslate"><span class="pre">l</span> <span class="pre">%</span> <span class="pre">4</span></code> 以及该 lane 持有的寄存器上。对于 fp16 或 bf16，每个 32-bit register pack 两个 K value。</p>
-<p>B operand 使用匹配的 K placement，并把 N 侧分散到 lane group 和寄存器上。</p>
-<p>精确细节会随 instruction shape 和 dtype 变化，但原则固定。Tensor Core 期望一个特定的 per-lane register fragment。如果值不在这些寄存器的这个 pattern 中，该指令就会相乘错误元素。</p>
-<p>在 layout 记法中，m8n8 fragment 就是那种用命名 lane axis 书写的 pattern，例如：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(8, 4, 2) : (4@laneid, 1@laneid, 1@m)]
-</pre></div>
-</div>
-<p>两个 <code class="docutils literal notranslate"><span class="pre">laneid</span></code> iter 一起描述行和列片段如何跨 lane 分散，而最后的 <code class="docutils literal notranslate"><span class="pre">m</span></code> component 描述每个 lane 的 register slot。</p>
-</section>
-<section id="ldmatrix-shared-memory-register-fragment">
-<h2><code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code>：从 Shared Memory 到 Register Fragment<a class="headerlink" href="#ldmatrix-shared-memory-register-fragment" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 是 Ampere 上连接 shared memory 和 Tensor Core register fragment 的指令。它是 warp-collective load。一条指令会把一个或多个 8 by 8 16-bit matrix 从 shared memory 移到 <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> 期望的 distributed register layout 中。</p>
-<p>指令形式是：</p>
+<section id="ldmatrix-building-a-fragment-from-shared-memory">
+<h3><code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code>: Building a Fragment from Shared Memory<a class="headerlink" href="#ldmatrix-building-a-fragment-from-shared-memory" title="Link to this heading">#</a></h3>
+<p>We now know the register fragment expected by <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code>. How do we move an A or B tile from shared memory into exactly those thread registers? Ampere provides <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> for that job. Here are its <code class="docutils literal notranslate"><span class="pre">.m8n8.b16</span></code> forms:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ldmatrix.sync.aligned.m8n8.x1.shared.b16
 ldmatrix.sync.aligned.m8n8.x2.shared.b16
 ldmatrix.sync.aligned.m8n8.x4.shared.b16
 </pre></div>
 </div>
-<p>并可带一个可选的 <code class="docutils literal notranslate"><span class="pre">.trans</span></code> qualifier。</p>
-<p><code class="docutils literal notranslate"><span class="pre">.x1</span></code>、<code class="docutils literal notranslate"><span class="pre">.x2</span></code> 和 <code class="docutils literal notranslate"><span class="pre">.x4</span></code> 形式分别加载一个、两个或四个 8 by 8 matrix。row base address 由 lane 提供。对于 matrix <code class="docutils literal notranslate"><span class="pre">m</span></code> 和 row <code class="docutils literal notranslate"><span class="pre">r</span></code>，base address 来自 lane <code class="docutils literal notranslate"><span class="pre">m</span> <span class="pre">*</span> <span class="pre">8</span> <span class="pre">+</span> <span class="pre">r</span></code>。这意味着 <code class="docutils literal notranslate"><span class="pre">.x1</span></code> 使用 lane 0 到 7 作为 row address，<code class="docutils literal notranslate"><span class="pre">.x2</span></code> 使用 lane 0 到 15，<code class="docutils literal notranslate"><span class="pre">.x4</span></code> 使用 lane 0 到 31。</p>
-<p>结果直接落入 MMA fragment。对于基本的 8 by 8 情况，lane <code class="docutils literal notranslate"><span class="pre">l</span></code> 接收 Tensor Core 所期望的 row 和 column pair。普通的 per-lane <code class="docutils literal notranslate"><span class="pre">ld.shared</span></code> 指令循环必须手动复现这种 scatter。<code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 则把 shared-memory-to-fragment 重排作为一条 warp-collective 指令完成。</p>
-<p><code class="docutils literal notranslate"><span class="pre">.trans</span></code> 形式会在加载时 transpose 每个 8 by 8 matrix。当 operand 以与 MMA 指令期望相反的方向存储时，会使用它。</p>
-<p><img alt="ldmatrix 把一个 8x8 shared memory tile 加载到 warp register fragment 中；Ampere 上的反方向使用普通 store，专用 stmatrix 指令会在 Hopper 之后出现" src="../_images/ldstmatrix.svg" /></p>
-</section>
-<section id="ampere-fragment">
-<h2>写回 Ampere Fragment<a class="headerlink" href="#ampere-fragment" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> 完成后，accumulator 仍然是 register fragment。epilogue 必须把这个 fragment 移出。</p>
-<p>在 Ampere 上，没有专门的 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 反向指令。kernel 使用普通 per-thread store，有时会在 store 前使用 warp shuffle 或本地重排，把 accumulator 以有用 layout 写入 shared memory 或 global memory。</p>
-<p>这让 Ampere 模型保持简单，但也把大量 layout 工作暴露给 kernel。输入侧使用 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 创建 fragment。计算指令读写 register fragment。输出侧由这些 fragment 的普通 store 处理。</p>
-</section>
-<section id="ampere-swizzle">
-<h2>Ampere 上的 Swizzle<a class="headerlink" href="#ampere-swizzle" title="Link to this heading">#</a></h2>
-<p>Ampere kernel 已经需要 shared memory swizzle。原因是 shared memory tile 通常以一种访问 pattern 写入，又以另一种访问 pattern 读取。</p>
-<p>假设一个 tile 沿行从 global memory 填充。row-major layout 会让这个写入 coalesced 且 bank friendly。但 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 稍后可能以一种实际上沿列或跨 8 by 8 subtile 行走的 pattern 读取该 tile。使用普通 row-major layout 时，这些 read 可能堆叠到同一个 shared memory bank 上。</p>
-<p>对于一个简单的 <code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">64)</span></code> float16 tile，一行是：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>64 * 2 bytes = 128 bytes
+<p>The whole warp executes the instruction together. The <code class="docutils literal notranslate"><span class="pre">.x1</span></code>, <code class="docutils literal notranslate"><span class="pre">.x2</span></code>, and <code class="docutils literal notranslate"><span class="pre">.x4</span></code> variants load one, two, or four <code class="docutils literal notranslate"><span class="pre">8x8</span></code> matrices. For row <code class="docutils literal notranslate"><span class="pre">r</span></code> of matrix <code class="docutils literal notranslate"><span class="pre">m</span></code>, lane <code class="docutils literal notranslate"><span class="pre">m*8+r</span></code> supplies the row’s base address. Thus <code class="docutils literal notranslate"><span class="pre">.x1</span></code> takes addresses from lanes 0-7, <code class="docutils literal notranslate"><span class="pre">.x2</span></code> from lanes 0-15, and <code class="docutils literal notranslate"><span class="pre">.x4</span></code> from all 32 lanes.</p>
+<p>The figure below shows <code class="docutils literal notranslate"><span class="pre">.x1</span></code>. Threads T0-T7 on the left supply the eight row addresses, but supplying an address and receiving data are separate roles: the 64 loaded elements are distributed across all 32 threads. Lane <span class="math notranslate nohighlight">\(l\)</span> receives:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>row  = l // 4
+cols = 2 * (l % 4), 2 * (l % 4) + 1
 </pre></div>
 </div>
-<p>这正好是一整条 shared memory bank line。沿固定 column 向下走时，每行前进 128 bytes，所以 bank index 重复。八行可能塌缩到同一个 bank 上，产生 8-way conflict。</p>
-<p>改成普通 column-major layout 并不能解决整个问题。它通常只是把 conflict 移到另一个访问上。row write 会变差，而 column-style read 会变好。</p>
-<p>XOR swizzle 通过让 physical column 依赖 row 来修复这一点。一个简单版本是：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>physical_col = logical_col xor row
+<p>For example, the eight elements in row 0 go to lanes 0-3. Lane 0 receives columns 0-1, lane 1 receives columns 2-3, and so on. The two <code class="docutils literal notranslate"><span class="pre">fp16</span></code> elements received by each lane are packed into one 32-bit register. The left side of the figure shows which lanes supply addresses; the right side shows which lanes hold the data after the load. The reverse arrow is <code class="docutils literal notranslate"><span class="pre">stmatrix</span></code>, introduced on Hopper (<code class="docutils literal notranslate"><span class="pre">sm_90</span></code>) to store a register fragment back to shared memory.</p>
+<p>The optional <code class="docutils literal notranslate"><span class="pre">.trans</span></code> qualifier loads each <code class="docutils literal notranslate"><span class="pre">8x8</span></code> matrix in column-major format. A kernel can also build a fragment with ordinary loads and register operations, but then it must implement this cross-lane distribution itself.</p>
+<p><img alt="ldmatrix loads an 8x8 shared memory tile into a warp register fragment; the reverse stmatrix path is available on Hopper sm_90 and later architectures" src="../_images/ldstmatrix.svg" /></p>
+</section>
+<section id="writing-back-and-swizzling-shared-memory">
+<h3>Writing Back and Swizzling Shared Memory<a class="headerlink" href="#writing-back-and-swizzling-shared-memory" title="Link to this heading">#</a></h3>
+<p>After <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code>, C/D remains a register fragment. On Ampere, the epilogue normally uses ordinary per-thread stores to write the result to shared memory or global memory, with warp shuffles or local rearrangement when needed.</p>
+<p>The input path presents another layout problem: ordinary stores favor consecutive elements along a row, while <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> later reads across rows. One shared-memory layout has to serve both patterns. For an <code class="docutils literal notranslate"><span class="pre">(8,64)</span></code> <code class="docutils literal notranslate"><span class="pre">float16</span></code> tile, each row occupies exactly 128 bytes. With the usual 4-byte bank granularity, eight elements in a fixed column can all map to the same bank because the row stride is 128 bytes, producing an eight-way conflict.</p>
+<p>Ampere kernels commonly change the physical shared-memory placement with hand-written XOR address calculations. This preserves efficient contiguous row accesses while spreading cross-row reads across banks. The previous chapter developed this idea in detail; the figure below shows the contrast again.</p>
+<p><img alt="In a plain row-major tile, row writes spread across banks while a column read collides on one bank; XOR swizzling scatters the column read without giving up coalesced row writes" src="../_images/swizzle_conflict.svg" /></p>
+</section>
+</section>
+<section id="hopper-reading-directly-from-shared-memory">
+<h2>Hopper: Reading Directly from Shared Memory<a class="headerlink" href="#hopper-reading-directly-from-shared-memory" title="Link to this heading">#</a></h2>
+<section id="wgmma-four-warps-cooperate-on-one-mma">
+<h3>WGMMA: Four Warps Cooperate on One MMA<a class="headerlink" href="#wgmma-four-warps-cooperate-on-one-mma" title="Link to this heading">#</a></h3>
+<p>Hopper widens the MMA from one warp to one warpgroup. A warpgroup consists of four consecutive warps, or 128 threads, that execute <code class="docutils literal notranslate"><span class="pre">wgmma.mma_async</span></code> together.</p>
+<p>The more important change is the input path. B comes from shared memory through a matrix descriptor. A may also come from shared memory, or it may come from registers. These two forms are commonly called SS and RS:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>SS: A from SMEM, B from SMEM -&gt; wgmma -&gt; register accumulator
+RS: A from registers, B from SMEM -&gt; wgmma -&gt; register accumulator
 </pre></div>
 </div>
-<p>逻辑 tile 保持不变。shared memory 中的物理放置被置换，使 row-style write 和 Tensor Core read pattern 都能避免 bank conflict。</p>
-<p>在 Ampere 上，这种 swizzle 通常通过手写 shared memory index math 表达。后续代际会让它成为硬件引擎使用的 descriptor format 的一部分。</p>
-<p><img alt="在普通 row-major tile 上，row write 分散到多个 bank，而 column read 会在一个 bank 上冲突；XOR swizzle 在不放弃 coalesced row write 的情况下把 column read 分散到多个 bank" src="../_images/swizzle_conflict.svg" /></p>
+<p>For a shared-memory operand, the kernel no longer uses <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> to build an A or B register fragment. WGMMA reads the data directly, but it still needs to know where the matrix begins, how far to move between data groups, and which shared-memory swizzle is in use. A matrix descriptor carries that information.</p>
 </section>
-<section id="hopper-wgmmashared-memory-descriptor-swizzle-format">
-<h2>Hopper：<code class="docutils literal notranslate"><span class="pre">wgmma</span></code>、Shared Memory Descriptor 和 Swizzle Format<a class="headerlink" href="#hopper-wgmmashared-memory-descriptor-swizzle-format" title="Link to this heading">#</a></h2>
-<p>Hopper 改变了 Tensor Core 路径的输入侧。它不再要求每个 operand 都用 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 加载到寄存器中，Hopper <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 可以直接从 shared memory 读取 operand。</p>
-<p>B operand 从 shared memory matrix descriptor 读取。A operand 可以从 shared memory descriptor 读取，也可以从寄存器读取，对应 <code class="docutils literal notranslate"><span class="pre">.ss</span></code> 和 <code class="docutils literal notranslate"><span class="pre">.rs</span></code> 形式。</p>
-<p>这移除了 SMEM-sourced operand 的显式 <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 步骤。但它没有移除 layout 要求。Tensor Core 仍然期望 operand 按精确的 shared memory format 存储。区别在于，该 format 现在通过 matrix descriptor 描述给硬件。</p>
+<section id="how-a-matrix-descriptor-locates-a-tile">
+<h3>How a Matrix Descriptor Locates a Tile<a class="headerlink" href="#how-a-matrix-descriptor-locates-a-tile" title="Link to this heading">#</a></h3>
+<p>A matrix descriptor is a 64-bit value held in a register. Think of it as an addressing recipe for WGMMA: the matrix data remains in shared memory, while the descriptor tells the instruction how to find and traverse the tile.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>What it describes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">matrix</span> <span class="pre">start</span> <span class="pre">address</span></code></p></td>
+<td><p>The beginning of the matrix in shared memory</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">leading</span> <span class="pre">dimension</span> <span class="pre">byte</span> <span class="pre">offset</span></code> (<code class="docutils literal notranslate"><span class="pre">ldo</span></code>)</p></td>
+<td><p>The byte offset used to reach the next group along the leading dimension</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stride</span> <span class="pre">dimension</span> <span class="pre">byte</span> <span class="pre">offset</span></code> (<code class="docutils literal notranslate"><span class="pre">sdo</span></code>)</p></td>
+<td><p>The byte offset used to reach the next group along the stride dimension</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">matrix</span> <span class="pre">base</span> <span class="pre">offset</span></code></p></td>
+<td><p>The matrix start within the repeating swizzle pattern</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">swizzle</span> <span class="pre">mode</span></code></p></td>
+<td><p>No swizzle, or 32-byte, 64-byte, or 128-byte swizzling</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>WGMMA starts at <code class="docutils literal notranslate"><span class="pre">matrix</span> <span class="pre">start</span> <span class="pre">address</span></code>, then uses <code class="docutils literal notranslate"><span class="pre">ldo</span></code> and <code class="docutils literal notranslate"><span class="pre">sdo</span></code> to reach later data groups. All three address fields are encoded in units of 16 bytes. The major mode and swizzle mode determine which matrix direction corresponds to the leading and stride dimensions.</p>
+<p>For a swizzled K-major layout, <code class="docutils literal notranslate"><span class="pre">ldo</span></code> uses the fixed encoding 1, while <code class="docutils literal notranslate"><span class="pre">sdo</span></code> gives the byte offset from one eight-row group to the next. The <code class="docutils literal notranslate"><span class="pre">swizzle</span> <span class="pre">mode</span></code> determines the atom shape and the XOR permutation within each atom. <code class="docutils literal notranslate"><span class="pre">matrix</span> <span class="pre">base</span> <span class="pre">offset</span></code> locates the matrix start within that repeating pattern; it is zero when the start is aligned to the pattern boundary.</p>
+<p>The figure makes this concrete. The A operand uses a K-major layout with 128-byte swizzling. K runs horizontally, M runs vertically, and each colored block is an atom with eight 128-byte rows. The black dot at the upper left marks <code class="docutils literal notranslate"><span class="pre">start_address</span></code>. K follows the fixed atom layout, so <code class="docutils literal notranslate"><span class="pre">ldo</span></code> is encoded as 1. Moving down by eight rows uses <code class="docutils literal notranslate"><span class="pre">sdo</span></code> to reach the next group. Once the descriptor identifies the target atom, the swizzle mode determines the byte position within it.</p>
+<p><img alt="For a K-major 128-byte swizzle, the matrix descriptor uses the start address and  to locate an eight-row group; the fixed atom layout and XOR swizzle then determine the byte position" src="../_images/wgmma_descriptor_kmajor.svg" /></p>
+<p>This is why the descriptor must agree with the bytes in shared memory. If TMA writes a tile with 128-byte swizzling, the WGMMA descriptor must interpret the tile with the same 128-byte swizzle. TMA and WGMMA use separate descriptors for separate instructions, but both must describe the same physical arrangement.</p>
 </section>
-<section id="hopper-tensor-core">
-<h2>Hopper Tensor Core 期望什么<a class="headerlink" href="#hopper-tensor-core" title="Link to this heading">#</a></h2>
-<p>Hopper shared memory matrix descriptor 是对 shared memory 中 matrix tile 的紧凑描述。它告诉 <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 如何把逻辑 operand 坐标转换成 shared memory address。</p>
-<p>descriptor 包含如下字段：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>start address
-leading dimension offset
-stride dimension offset
-swizzle mode
-base offset
+<section id="accumulators-remain-in-registers">
+<h3>Accumulators Remain in Registers<a class="headerlink" href="#accumulators-remain-in-registers" title="Link to this heading">#</a></h3>
+<p>WGMMA reads shared-memory inputs directly, but C/D is still distributed across the registers of the threads in the warpgroup. The epilogue consumes these register fragments. The instruction shape and accumulation type determine how many accumulator values each thread holds.</p>
+<p>A Hopper kernel therefore works with two layout representations at once. Matrix descriptors describe A and B in shared memory; per-thread register fragments describe register-sourced A and the C/D accumulator. B always uses the shared-memory path, while A may use either path.</p>
+</section>
+</section>
+<section id="blackwell-moving-accumulators-into-tmem">
+<h2>Blackwell: Moving Accumulators into TMEM<a class="headerlink" href="#blackwell-moving-accumulators-into-tmem" title="Link to this heading">#</a></h2>
+<section id="accumulators-in-tmem">
+<h3>Accumulators in TMEM<a class="headerlink" href="#accumulators-in-tmem" title="Link to this heading">#</a></h3>
+<p>Blackwell keeps Hopper’s descriptor-based input path. <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> uses descriptors to find A and B in shared memory and read them in the required layout. Some modes also allow A to come from TMEM.</p>
+<p>The major change is where the accumulator lives. Hopper keeps C/D in the registers of the participating threads; Blackwell places it in Tensor Memory, or TMEM. When the epilogue needs the result, <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> loads the data into registers:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>A/B in SMEM --tcgen05.mma--&gt; C/D in TMEM
+C/D in TMEM --tcgen05.ld--&gt; register fragment --store--&gt; GMEM
 </pre></div>
 </div>
-<p>具体解释取决于 operand major mode。对于 K-major tile，一个 stride 沿 K 前进，另一个沿 M 前进。对于 MN-major tile，角色会交换。</p>
-<p>swizzle mode 是 shared memory descriptor format 之一，例如：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>SWIZZLE_NONE
-SWIZZLE_32B
-SWIZZLE_64B
-SWIZZLE_128B
-</pre></div>
-</div>
-<p>swizzle mode 决定两件事。它决定 descriptor 使用的 atom shape，也决定该 atom 内应用的 XOR permutation。例如，128-byte swizzle mode 把 operand 看成由 8-row by 128-byte atom 组成的 grid，并在每个 atom 内应用 swizzle。</p>
-<p>kernel 仍然必须正确放置字节。TMA 通常填充 shared memory tile，而 TMA descriptor 必须使用之后 <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> descriptor 所指明的同一个 swizzle format。如果 TMA 写入一个 128-byte swizzled tile，<code class="docutils literal notranslate"><span class="pre">wgmma</span></code> descriptor 就必须把它作为 128-byte swizzled tile 读取。如果 descriptor 和数据不一致，Tensor Core 会读取被打乱的 operand。</p>
-<p>这是相较 Ampere 的主要变化。swizzle 不再只是隐藏在手写 shared memory indexing 中。Hopper 让它成为一等 descriptor format。写入 tile 的 TMA load 和读取 tile 的 <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 指令都可以指明同一种 format。</p>
-<p><img alt="Hopper shared memory matrix descriptor 把 operand 坐标映射到 swizzled shared memory atom：descriptor stride 选择 atom，swizzle 选择 atom 内的 byte position" src="../_images/smem_descriptor.svg" /></p>
+<p><code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> executes asynchronously. After issuing the instruction, the kernel must wait for the MMA to complete before the epilogue reads the result with <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code>. The load is asynchronous as well, so the epilogue must execute <code class="docutils literal notranslate"><span class="pre">tcgen05.wait::ld</span></code> before using the destination registers. The write and read layouts have to match: whatever TMEM lane and column coordinates receive an element from <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> must provide that element to the corresponding thread register during <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code>.</p>
 </section>
-<section id="hopper">
-<h2>Hopper 输出仍使用寄存器<a class="headerlink" href="#hopper" title="Link to this heading">#</a></h2>
-<p>Hopper 改变了输入路径，但 accumulator 仍然位于寄存器中。</p>
-<p>一条 <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 指令把 accumulator 写入 per-thread register fragment。精确 fragment 大小和寄存器数量取决于 instruction shape，例如 <code class="docutils literal notranslate"><span class="pre">m64nNk16</span></code>，其中 N 会改变 accumulator register 数量。但基本思想与 Ampere 相同：epilogue 消耗一个 register fragment。</p>
-<p>因此 Hopper 具有混合 layout 模型。输入 operand 可以直接来自 shared memory descriptor，swizzle 由硬件描述。输出 accumulator 仍是 register layout 问题。</p>
-<p>Blackwell 改变的是输出侧。</p>
-</section>
-<section id="blackwell-tcgen05-tmem">
-<h2>Blackwell：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 和 TMEM<a class="headerlink" href="#blackwell-tcgen05-tmem" title="Link to this heading">#</a></h2>
-<p>Blackwell 保留了 data operand 的 shared memory descriptor 思路。A 和 B 仍在 shared memory 中按 Tensor Core 期望的 layout 准备。某些模式也可以从 TMEM 读取 A operand。</p>
-<p>主要变化是 accumulator。<code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 把它的 accumulator 写入 Tensor Memory，也就是 TMEM，而不是把它作为 long-lived register fragment 保留。在 compute phase 期间，accumulator 留在 TMEM 中。epilogue 稍后使用 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 把它加载回寄存器。</p>
-<p>这把输出 layout 问题从寄存器移到了 TMEM。kernel 必须分配 TMEM，选择正确的 TMEM layout，等待 MMA completion，然后使用匹配的 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 路径为 epilogue 恢复 accumulator fragment。</p>
-<p><code class="docutils literal notranslate"><span class="pre">cta_group::1</span></code> 和 <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code> 如何把 accumulator 跨一个或两个 CTA 分割的细节会在 <a class="reference internal" href="../chapter_tensor_cores/index.html#chap-tensor-cores"><span class="std std-ref">Tensor Cores：tcgen05</span></a> 中介绍。与早期代际差异最大的 layout 是 block-scaled scale-factor layout。</p>
-</section>
-<section id="tmem-scale-factor-layout">
-<h2>TMEM 中的 Scale Factor Layout<a class="headerlink" href="#tmem-scale-factor-layout" title="Link to this heading">#</a></h2>
-<p>Block-scaled MMA 模式（例如 <code class="docutils literal notranslate"><span class="pre">mxfp8</span></code> 和 <code class="docutils literal notranslate"><span class="pre">nvfp4</span></code>）会增加 scale-factor operand。除了 A 和 B，MMA 还会读取：</p>
+<section id="scale-factors-for-block-scaled-mma">
+<h3>Scale Factors for Block-Scaled MMA<a class="headerlink" href="#scale-factors-for-block-scaled-mma" title="Link to this heading">#</a></h3>
+<p>The <a href="../chapter_data_layout/index.html#broadcasting-scale-factors-across-warps-in-tmem">Broadcasting Scale Factors Across Warps in TMEM</a> section in the previous chapter used <code class="docutils literal notranslate"><span class="pre">M=128</span></code> and <code class="docutils literal notranslate"><span class="pre">SFK=4</span></code> to derive the TMEM packing and <code class="docutils literal notranslate"><span class="pre">.warpx4</span></code> replication of scale factors. We now pick up that data path where it left off: how do those values enter TMEM, and how does the MMA select the bytes needed for one operation?</p>
+<p>Block-scaled MMA uses two scale-factor matrices:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>SFA(M, SFK)
 SFB(N, SFK)
 </pre></div>
 </div>
-<p>其中 <code class="docutils literal notranslate"><span class="pre">SFK</span></code> 是 K scale block 的数量。</p>
-<p>data operand A 和 B 位于 shared memory。scale factor 位于 TMEM。这给了它们一条不同的移动路径。</p>
-<p>TMA 从 global memory 加载到 shared memory。它不会直接加载到 TMEM。因此 scale factor 通常分两步移动：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>global memory to shared memory with TMA
-shared memory to TMEM with tcgen05.cp
+<p><code class="docutils literal notranslate"><span class="pre">SFA[m,sfk]</span></code> scales row <code class="docutils literal notranslate"><span class="pre">m</span></code> of A for K-scale block <code class="docutils literal notranslate"><span class="pre">sfk</span></code>. <code class="docutils literal notranslate"><span class="pre">SFB[n,sfk]</span></code> does the same for column <code class="docutils literal notranslate"><span class="pre">n</span></code> of B. We keep the logical index order introduced in the previous chapter; PTX tables write the same B-side matrix as <code class="docutils literal notranslate"><span class="pre">SFB[sfk,n]</span></code>, with shape <code class="docutils literal notranslate"><span class="pre">SFB_M</span> <span class="pre">x</span> <span class="pre">N</span></code>.</p>
+<p>TMA usually loads A and B into shared memory, where the MMA reads them directly. Scale factors need to reach TMEM, while TMA stops at shared memory, so they take one additional step through <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>A, B:     GMEM --TMA--&gt; SMEM --tcgen05.mma--&gt; Tensor Core
+SFA, SFB: GMEM --TMA--&gt; SMEM --tcgen05.cp--&gt; TMEM --tcgen05.mma--&gt; Tensor Core
 </pre></div>
 </div>
-<p>只有完成这次 copy 后，scale factor 才会位于 <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 期望读取的内存空间中。</p>
-<p>TMEM scale-factor layout 使用 TMEM 硬件坐标 Lane 和 Col。在 TIRx layout 记法中，这些轴写作 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 和 <code class="docutils literal notranslate"><span class="pre">TCol</span></code>。</p>
-<p>一个 128-row scale vector 会 compact 到一个 32-lane group 中，然后复制到 TMEM 的四个 32-lane window 上。在 layout 记法中，核心 pattern 是：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(32, sf_per_mma) : (1@TLane, 1@TCol)] + R[4 : 32@TLane]
-</pre></div>
-</div>
-<p>shard 放置基础的 32-row group：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TLane = r
-TCol  = s
-</pre></div>
-</div>
-<p>replica 项会在 lane offset 0、32、64 和 96 处添加副本：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TLane = r + 32 * q, where q in {0, 1, 2, 3}
-TCol  = s
-</pre></div>
-</div>
-<p>这就是 <code class="docutils literal notranslate"><span class="pre">warpx4</span></code> broadcast pattern。同一个紧凑 scale-factor group 在完整的 128-lane TMEM 空间中变得可见。</p>
-<p>32-bit <code class="docutils literal notranslate"><span class="pre">TCol</span></code> cell 内还有字节 packing。packing 取决于 <code class="docutils literal notranslate"><span class="pre">scale_vec</span></code> mode：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>1X: one scale value is broadcast across the 32-bit cell
-2X: two scale values are packed, each duplicated
-4X: four K-block scale values are packed
-</pre></div>
-</div>
-<p><img alt="scale_vec 字节 packing：1X 把一个 scale broadcast 到 4-byte cell；2X pack 两个 scale，且各自 duplicated；4X pack 四个 K-block scale" src="../_images/sf_scale_vec.svg" /></p>
-<p>这种 packing 在 Ampere 或 Hopper 中没有直接对应物，因为这些代际没有用于 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> block-scaled MMA 的 TMEM scale-factor operand。</p>
-<p>在 <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code> 中，scale factor 会跟随它所缩放的数据。SFA 缩放 A，因此它按 M 在两个 CTA 之间 split，匹配每个 CTA 拥有的 A row。SFB 缩放 B，而 B 由计算的两个 CTA half 共享，因此 SFB 会 multicast 到两个 CTA（<a class="reference internal" href="../chapter_tensor_cores/index.html#chap-tensor-cores"><span class="std std-ref">Tensor Cores：tcgen05</span></a>）。</p>
 </section>
-<section id="fragment">
-<h2>一个反复出现的 Fragment<a class="headerlink" href="#fragment" title="Link to this heading">#</a></h2>
-<p>虽然周围的内存路径会变化，但有一个结构不断返回：m8n8 风格的 register fragment。</p>
-<p>在 Ampere 上，<code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> 构建这个 fragment，使 <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code> 可以读取它。</p>
-<p>在 Hopper 上，<code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 把 accumulator 作为 register fragment 写出，供 epilogue 使用。</p>
-<p>在 Blackwell 上，accumulator 在 compute 期间位于 TMEM，但 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 会在 epilogue 处理和存储它之前，把它加载回 register fragment（<a class="reference internal" href="../chapter_tmem/index.html#chap-tmem"><span class="std std-ref">特殊内存：TMEM</span></a>）。</p>
-<p>所以 fragment 并没有消失。它的角色改变了。早期代际在整个 compute phase 都把 accumulator 保存在那里。Blackwell 主要在 TMEM 和 epilogue 之间的边界使用它。</p>
+<section id="how-tcgen05-cp-writes-tmem">
+<h3>How <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> Writes TMEM<a class="headerlink" href="#how-tcgen05-cp-writes-tmem" title="Link to this heading">#</a></h3>
+<p>Recall the complete layout derived in the previous chapter:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(4, 32, 4) : (4@TCol, 1@TLane, 1@TCol)]
++ R[4 : 32@TLane]
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">S[...]</span></code> maps <code class="docutils literal notranslate"><span class="pre">(Mgroup,</span> <span class="pre">lane,</span> <span class="pre">sfk)</span></code> to byte positions in TMEM. In a typed TIRx layout, <code class="docutils literal notranslate"><span class="pre">&#64;TCol</span></code> strides are measured in buffer elements. A scale factor is 8 bits here, so the logical TCol position is <code class="docutils literal notranslate"><span class="pre">4*Mgroup+sfk</span></code>; every four consecutive positions pack into one 32-bit hardware TCol cell. Equivalently, <code class="docutils literal notranslate"><span class="pre">hardware_TCol=(4*Mgroup+sfk)//4</span></code> and <code class="docutils literal notranslate"><span class="pre">byte_in_word=(4*Mgroup+sfk)%4</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">R[...]</span></code> adds four replicas along <code class="docutils literal notranslate"><span class="pre">TLane</span></code>. The <code class="docutils literal notranslate"><span class="pre">.32x128b.warpx4</span></code> form of <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> creates this layout by multicasting the same base tile into four 32-lane warp windows.</p>
 </section>
-<section id="id2">
-<h2>主线<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>在 Ampere 上，kernel 显式构建 Tensor Core register fragment。Shared memory swizzle 大多通过 index math 由 kernel 负责。</p>
-<p>在 Hopper 上，Tensor Core 可以通过 matrix descriptor 直接从 shared memory 读取 operand。Swizzle 成为 TMA 和 <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 共享的命名 descriptor format。</p>
-<p>在 Blackwell 上，输入侧仍使用 shared memory operand，但 accumulator 移到 TMEM。Block-scaled MMA 还增加了必须 stage 到 TMEM 中的 scale-factor operand。</p>
-<p>descriptor 并没有消除 layout 工作。它们只是让 contract 显式化。kernel 仍然必须确保数据移动路径、内存 layout 和 Tensor Core 指令都一致。写入 swizzled SMEM tile 的 TMA descriptor、读取该 tile 的 MMA descriptor，以及附着在 buffer 上的 layout，都必须描述同一种物理排列。</p>
-<p>如果这些部分中有任何一个不一致，硬件仍会运行。它只是会读错字节，或者以很慢的方式读取。这就是为什么 layout 不是 Tensor Core kernel 周围的装饰。它是指令接口的一部分。</p>
+<section id="word-level-replication-for-scale-vec">
+<h3>Word-Level Replication for <code class="docutils literal notranslate"><span class="pre">scale_vec</span></code><a class="headerlink" href="#word-level-replication-for-scale-vec" title="Link to this heading">#</a></h3>
+<p>Once the values are in TMEM, one more layout rule applies inside each 32-bit TMEM word. <code class="docutils literal notranslate"><span class="pre">scale_vec</span></code> determines whether each row of SFA, or each column of SFB, contains one, two, or four logical scales. Shorter scale vectors repeat within the four-byte word:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>scale_vec::1X: [SF0, SF0, SF0, SF0]
+scale_vec::2X: [SF0, SF1, SF0, SF1]
+scale_vec::4X: [SF0, SF1, SF2, SF3]
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">SFA_ID</span></code> or <code class="docutils literal notranslate"><span class="pre">SFB_ID</span></code> tells the MMA which copy to read. With 1X, the byte offset may be 0, 1, 2, or 3. With 2X, offset 0 selects the low half-word and offset 2 selects the high half-word. With 4X, all four bytes are used, so the ID must be 0.</p>
+<p>This repetition within a word is separate from <code class="docutils literal notranslate"><span class="pre">R[4</span> <span class="pre">:</span> <span class="pre">32&#64;TLane]</span></code>: the former repeats bytes inside a 32-bit word, while the latter replicates data across four TMEM lane windows. A scale’s mathematical reuse across every K element in its block is a third, separate idea.</p>
+<p><img alt=" packing: 1X repeats one scale across four bytes, 2X repeats a pair of scales, and 4X stores four distinct K-block scales" src="../_images/sf_scale_vec.svg" /></p>
+</section>
+</section>
+<section id="per-thread-register-fragments-across-generations">
+<h2>Per-Thread Register Fragments Across Generations<a class="headerlink" href="#per-thread-register-fragments-across-generations" title="Link to this heading">#</a></h2>
+<p>Across all three generations, matrix data passes through register fragments distributed across threads. The exact fragment shape and mapping depend on the instruction.</p>
+<p>On Ampere, <code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code> loads shared-memory data and builds the register fragment consumed by <code class="docutils literal notranslate"><span class="pre">mma.sync</span></code>.</p>
+<p>On Hopper, <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> writes its accumulator into register fragments for the epilogue.</p>
+<p>On Blackwell, the accumulator stays in TMEM during the compute phase. Before the epilogue begins, <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> loads the result into register fragments.</p>
+<p>The role of the register fragment therefore changes across generations. Ampere and Hopper use it to hold the accumulator during computation. Blackwell uses it mainly at the boundary between TMEM and the epilogue. The m8n8-style atom shown earlier is one common example; <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> also provide several other data-movement shapes.</p>
+</section>
+<section id="comparing-the-three-data-paths">
+<h2>Comparing the Three Data Paths<a class="headerlink" href="#comparing-the-three-data-paths" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Architecture</p></th>
+<th class="head"><p>Main MMA instruction</p></th>
+<th class="head"><p>Main source of A/B</p></th>
+<th class="head"><p>Accumulator location</p></th>
+<th class="head"><p>How the shared-memory layout is expressed</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Ampere</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mma.sync</span></code></p></td>
+<td><p>Registers</p></td>
+<td><p>Registers</p></td>
+<td><p>The kernel usually computes addresses and swizzles explicitly</p></td>
+</tr>
+<tr class="row-odd"><td><p>Hopper</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wgmma.mma_async</span></code></p></td>
+<td><p>A may come from registers or SMEM; B comes from SMEM</p></td>
+<td><p>Registers</p></td>
+<td><p>A matrix descriptor records strides and the swizzle mode</p></td>
+</tr>
+<tr class="row-even"><td><p>Blackwell</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></p></td>
+<td><p>Primarily SMEM; some modes take A from TMEM</p></td>
+<td><p>TMEM</p></td>
+<td><p>Descriptors cover SMEM inputs; TMEM layouts describe accumulators and scale factors</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Side by side, the progression is clear. Ampere arranges inputs as per-lane register fragments. Hopper lets the Tensor Core consume shared memory directly through descriptors. Blackwell then moves the accumulator and scale factors into TMEM.</p>
+<p>When implementing a kernel, trace the data flow one step at a time: the layout written by one instruction must be the layout read by the next. If any step interprets the physical arrangement differently, the Tensor Core may consume the wrong elements. Even when the result remains correct, a mismatched access pattern can still waste performance.</p>
 </section>
 </section>
 
@@ -515,19 +720,19 @@ TCol  = s
 <div class="prev-next-area">
     <a class="left-prev"
        href="../chapter_data_layout/index.html"
-       title="上一页">
+       title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">上一页</p>
-        <p class="prev-next-title">数据布局及其记法</p>
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Data Layout and Its Notation</p>
       </div>
     </a>
     <a class="right-next"
        href="../chapter_tma/index.html"
-       title="下一页">
+       title="next page">
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">下一页</p>
-        <p class="prev-next-title">异步数据移动：TMA</p>
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Async Data Movement: TMA</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -545,23 +750,32 @@ TCol  = s
   <div class="sidebar-secondary-item"><div
     id="pst-page-navigation-heading-2"
     class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> 目录
+    <i class="fa-solid fa-list"></i> Contents
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">两个从未消失的约束</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-warp-lane-register-fragment">Ampere：跨 Warp Lane 的 Register Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-tensor-core">Ampere Tensor Core 期望什么</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ldmatrix-shared-memory-register-fragment"><code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code>：从 Shared Memory 到 Register Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-fragment">写回 Ampere Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-swizzle">Ampere 上的 Swizzle</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper-wgmmashared-memory-descriptor-swizzle-format">Hopper：<code class="docutils literal notranslate"><span class="pre">wgmma</span></code>、Shared Memory Descriptor 和 Swizzle Format</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper-tensor-core">Hopper Tensor Core 期望什么</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper">Hopper 输出仍使用寄存器</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blackwell-tcgen05-tmem">Blackwell：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 和 TMEM</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tmem-scale-factor-layout">TMEM 中的 Scale Factor Layout</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fragment">一个反复出现的 Fragment</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">主线</a></li>
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-memory-access-requirements-to-keep-in-mind">Two Memory-Access Requirements to Keep in Mind</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ampere-operands-and-accumulators-in-registers">Ampere: Operands and Accumulators in Registers</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#a-concrete-fragment-mapping">A Concrete Fragment Mapping</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ldmatrix-building-a-fragment-from-shared-memory"><code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code>: Building a Fragment from Shared Memory</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#writing-back-and-swizzling-shared-memory">Writing Back and Swizzling Shared Memory</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hopper-reading-directly-from-shared-memory">Hopper: Reading Directly from Shared Memory</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#wgmma-four-warps-cooperate-on-one-mma">WGMMA: Four Warps Cooperate on One MMA</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-a-matrix-descriptor-locates-a-tile">How a Matrix Descriptor Locates a Tile</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#accumulators-remain-in-registers">Accumulators Remain in Registers</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blackwell-moving-accumulators-into-tmem">Blackwell: Moving Accumulators into TMEM</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#accumulators-in-tmem">Accumulators in TMEM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scale-factors-for-block-scaled-mma">Scale Factors for Block-Scaled MMA</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-tcgen05-cp-writes-tmem">How <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> Writes TMEM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#word-level-replication-for-scale-vec">Word-Level Replication for <code class="docutils literal notranslate"><span class="pre">scale_vec</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#per-thread-register-fragments-across-generations">Per-Thread Register Fragments Across Generations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparing-the-three-data-paths">Comparing the Three Data Paths</a></li>
 </ul>
   </nav></div>
 
@@ -576,7 +790,7 @@ TCol  = s
   <div class="footer-item">
     
 <p class="component-author">
-作者： MLC Community
+By MLC Community
 </p>
 
   </div>
@@ -610,8 +824,8 @@ TCol  = s
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>

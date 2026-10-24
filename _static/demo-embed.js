@@ -1,4 +1,4 @@
-// Zoomable viewer for embedded slide demos (iframes served from /demo/...).
+// Zoomable viewer for embedded slide demos (iframes served from /demo/... or /demo_zh/...).
 // The demos are designed ~1200-1300px wide and center their content, so in the
 // narrow article column they look small with margins. This wraps each demo in a
 // viewport that (a) defaults to fit-the-column-width with no extra whitespace and
@@ -121,9 +121,9 @@
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);
 
-    bar.appendChild(btn("−", "缩小", function () { z = Math.max(0.2, z / 1.2); apply(); }));
-    bar.appendChild(btn("⛶", "全屏", goFullscreen));
-    bar.appendChild(btn("+", "放大", function () { z = Math.min(6, z * 1.2); apply(); }));
+    bar.appendChild(btn("−", "Zoom out", function () { z = Math.max(0.2, z / 1.2); apply(); }));
+    bar.appendChild(btn("⛶", "Full screen", goFullscreen));
+    bar.appendChild(btn("+", "Zoom in", function () { z = Math.min(6, z * 1.2); apply(); }));
 
     function init() { recompute(true); observe(); setTimeout(function () { recompute(true); observe(); }, 400); }
     iframe.addEventListener("load", init);
@@ -142,7 +142,7 @@
   window.addEventListener("message", function (e) {
     var d = e.data;
     if (!d || d.type !== "demoHeight" || !d.height) return;
-    var frames = document.querySelectorAll('iframe[src*="/demo/"]');
+    var frames = document.querySelectorAll('iframe[src*="/demo/"], iframe[src*="/demo_zh/"]');
     for (var i = 0; i < frames.length; i++) {
       if (frames[i].contentWindow === e.source && frames[i]._setNatHeight) {
         frames[i]._setNatHeight(d.height);
@@ -152,7 +152,7 @@
   });
 
   function init() {
-    document.querySelectorAll('iframe[src*="/demo/"]').forEach(setup);
+    document.querySelectorAll('iframe[src*="/demo/"], iframe[src*="/demo_zh/"]').forEach(setup);
   }
   if (document.readyState !== "loading") init();
   else document.addEventListener("DOMContentLoaded", init);

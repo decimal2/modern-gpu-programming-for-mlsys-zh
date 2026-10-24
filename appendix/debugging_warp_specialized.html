@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 
 
-<html lang="zh-CN" data-content_root="../" >
+<html lang="en" data-content_root="../" >
 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>调试 Warp-Specialized 内核 &#8212; 面向 MLSys 的现代 GPU 编程</title>
+    <title>Debugging Warp-Specialized Kernels &#8212; Modern GPU Programming For MLSys</title>
   
   
   
@@ -27,52 +27,57 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=4418a689" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5a4e551b" />
     <link rel="stylesheet" type="text/css" href="../_static/demo-embed.css?v=654c0d46" />
   
   <!-- So that users can add custom icons -->
-  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../_static/documentation_options.js?v=e645c8fa"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
-    <script src="../_static/translations.js?v=beaddf03"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'appendix/debugging_warp_specialized';</script>
-    <script src="../_static/demo-embed.js?v=a8fcca60"></script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../_static/demo-embed.js?v=2d63667d"></script>
     <link rel="icon" href="../_static/mlc-favicon.ico"/>
-    <link rel="index" title="索引" href="../genindex.html" />
-    <link rel="search" title="搜索" href="../search.html" />
-    <link rel="next" title="编译器内部机制" href="../tirx_guide/arch/index.html" />
-    <link rel="prev" title="参考" href="index.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="prev" title="TIRx Lowering Pipeline" href="../tirx_guide/arch/lowering_pipeline.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
   </head>
+  <body data-default-mode="">
   
   
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
 
-  
-  
-  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
-    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
-
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -94,11 +99,11 @@
   </dialog>
 
   <div class="pst-async-banner-revealer d-none">
-  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
     </header>
   
 
@@ -137,63 +142,64 @@
       
     
     
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="Modern GPU Programming For MLSys - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="Modern GPU Programming For MLSys - Home"/>
   
   
 </a></div>
         <div class="sidebar-primary-item">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
- <span class="search-button__default-text">搜索</span>
+ <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">数据布局及其记法</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">Data Layout and Its Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">Building a Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">Pipelining GEMM with TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../chapter_flash_attention/index.html">Flash Attention 4</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="index.html">参考</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">Overview</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx Language Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">Data types and expressions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffers and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">Control flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsics</a></li>
 </ul>
 </details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+<li class="toctree-l1"><a class="reference internal" href="benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">Compiler Internals</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx Lowering Pipeline</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 
     </div>
@@ -242,14 +248,118 @@
 <div class="article-header-buttons">
 
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/blob/main/./appendix/debugging_warp_specialized.md?plain=1" target="_blank"
+   class="btn btn-sm btn-source-file-button dropdown-item"
+   title="Show source"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-code"></i>
+  </span>
+<span class="btn__text-container">Show source</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/edit/main/./appendix/debugging_warp_specialized.md" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/issues/new?title=Issue%20on%20page%20%2Fappendix/debugging_warp_specialized.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="window.location.href='../zh/appendix/debugging_warp_specialized.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="切换到中文版"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
 </button>
 
 
-<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
 <button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
@@ -265,29 +375,29 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>调试 Warp-Specialized 内核</h1>
+    <h1>Debugging Warp-Specialized Kernels</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
             
             <div>
-                <h2> 目录 </h2>
+                <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">调试内核之前</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">调试流程</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">可迁移的方法</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">如果编译失败</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">检查生成的代码</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-7">Step 7 参考骨架</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">现象映射</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#python">何时重启 Python</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">死锁</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#crash-context-poisoning">Crash 和 Context Poisoning</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">错误结果</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">正确但很慢</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#issue">提交高质量 Issue</a></li>
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#before-debugging-the-kernel">Before Debugging the Kernel</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#debugging-workflow">Debugging Workflow</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#map-the-data-handoffs">Map the Data Handoffs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#if-compilation-fails">If Compilation Fails</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspecting-generated-code">Inspecting Generated Code</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-7-reference-skeleton">Step 7 Reference Skeleton</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#symptom-map">Symptom Map</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#when-to-restart-python">When to Restart Python</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deadlocks">Deadlocks</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#crashes-and-context-poisoning">Crashes and Context Poisoning</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#wrong-results">Wrong Results</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correct-but-slow">Correct but Slow</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#filing-a-good-issue">Filing a Good Issue</a></li>
 </ul>
             </nav>
         </div>
@@ -299,114 +409,114 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="warp-specialized">
-<span id="chap-warp-spec-debug"></span><h1>调试 Warp-Specialized 内核<a class="headerlink" href="#warp-specialized" title="Link to this heading">#</a></h1>
-<p><a class="reference internal" href="../chapter_gemm_advanced/index.html#chap-gemm-advanced"><span class="std std-ref">用 Warp Specialization 和 Clusters 扩展 GEMM</span></a> 中的 GEMM 步骤 7-9 将 TMA load、<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> MMA 和 TMEM/SMEM writeback 重叠起来。同样的调试方法也适用于 Flash Attention 的交接：先识别各个角色，再识别每个角色拥有的存储，最后用这个模型核对生成的 CUDA。</p>
-<p>不要一开始就重写内核。先确认运行本身有效，再检查生成的 CUDA。排除环境问题和编译期问题之后，这类内核的运行时失败通常可以归结为某个交接被破坏：未初始化的 barrier、错误的 arrival count、藏在角色 guard 里的 collective、陈旧的 barrier phase，或者在 producer 的写入可见之前就复用了存储。</p>
-<section id="id1">
-<h2>调试内核之前<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>先排除运行时上下文问题：</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;import tvm, tvm.tirx; print(tvm.__file__, tvm.__version__)&quot;</span>
-python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;import torch; print(torch.cuda.get_device_name(), torch.cuda.get_device_capability())&quot;</span>
+  <section class="tex2jax_ignore mathjax_ignore" id="debugging-warp-specialized-kernels">
+<span id="chap-warp-spec-debug"></span><h1>Debugging Warp-Specialized Kernels<a class="headerlink" href="#debugging-warp-specialized-kernels" title="Link to this heading">#</a></h1>
+<p>GEMM Steps 7–9 in <a class="reference internal" href="../chapter_gemm_advanced/index.html#chap-gemm-advanced"><span class="std std-ref">Scaling GEMM with Warp Specialization and Clusters</span></a> overlap TMA load, <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> MMA, and TMEM/SMEM writeback. The same debugging method applies to the handoffs among QKᵀ MMA, softmax, PV MMA, and correction in Flash Attention: identify the roles and the storage each role owns, then verify the generated CUDA against that model.</p>
+<p>Do not start by rewriting the kernel. First verify the environment and reproduce the failure with the smallest correctness test, then inspect the generated CUDA. After environment and compile-time issues are ruled out, runtime failures in these kernels usually reduce to a broken handoff: an uninitialized barrier, the wrong arrival count, a collective hidden inside a role guard, a stale barrier phase, or storage reused before the producer has made its writes visible.</p>
+<section id="before-debugging-the-kernel">
+<h2>Before Debugging the Kernel<a class="headerlink" href="#before-debugging-the-kernel" title="Link to this heading">#</a></h2>
+<p>Rule out the runtime context first:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import tvm, tvm.tirx; print(tvm.__file__, tvm.__version__)"</span>
+python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import torch; print(torch.cuda.get_device_name(), torch.cuda.get_device_capability())"</span>
 </pre></div>
 </div>
-<p>这些内核面向 Blackwell（<code class="docutils literal notranslate"><span class="pre">sm_100a</span></code>）。如果 Python 导入的是过期的 TVM checkout，或者 GPU 不是 Blackwell 级别，请先修复这些问题，再修改内核。然后先运行内核最小的正确性检查，例如 <code class="docutils literal notranslate"><span class="pre">run_correctness()</span></code>，再看性能。</p>
+<p>These kernels target Blackwell (<code class="docutils literal notranslate"><span class="pre">sm_100a</span></code>). If Python imports a stale TVM checkout, or the GPU is not Blackwell-class, fix that before changing the kernel. Then run the kernel’s smallest correctness check, such as <code class="docutils literal notranslate"><span class="pre">run_correctness()</span></code>, before looking at performance.</p>
 </section>
-<section id="id2">
-<h2>调试流程<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<section id="debugging-workflow">
+<h2>Debugging Workflow<a class="headerlink" href="#debugging-workflow" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p>用仍然会失败的最小 shape 复现问题。如果失败是 illegal memory access，下一次运行前先重启 Python。</p></li>
-<li><p>如果编译失败，先检查已安装的 API、target、<code class="docutils literal notranslate"><span class="pre">dispatch=</span></code> 和 buffer scope，再阅读运行时同步代码。</p></li>
-<li><p>保存 <code class="docutils literal notranslate"><span class="pre">inspect_source(&quot;cuda&quot;)</span></code> 输出。重新阅读 Python 之前，先在其中搜索 role guard、<code class="docutils literal notranslate"><span class="pre">mbarrier_init</span></code>、<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code>、<code class="docutils literal notranslate"><span class="pre">cp.async.bulk.tensor</span></code> 和 <code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code>。</p></li>
-<li><p>为失败的内核路径写出 roles / storage / handoff / lifetime 表。</p></li>
-<li><p>用这张表核对生成的 CUDA：barrier init 位于角色分支之前，TMA producer、MMA issuer、writeback group 符合预期，并且 warpgroup-only 分支内没有 CTA-wide collective。</p></li>
-<li><p>将本次运行归类为 deadlock、crash、wrong result 或 correct-but-slow，然后使用下面对应的小节。</p></li>
-<li><p>每次只改一个交接点：init count、arrive/wait phase、role guard、fence、TMA store drain、TMEM alloc/dealloc 或 tile-scheduler advance。</p></li>
-<li><p>重新运行正确性检查后再测性能。</p></li>
+<li><p>Reproduce the failure at the smallest shape that still fails. If the failure is an illegal memory access, restart Python before the next run.</p></li>
+<li><p>If compilation fails, check the installed API, target, <code class="docutils literal notranslate"><span class="pre">dispatch=</span></code>, and buffer scopes before reading the runtime synchronization code.</p></li>
+<li><p>Save <code class="docutils literal notranslate"><span class="pre">inspect_source(&quot;cuda&quot;)</span></code> output. Search it for role guards, <code class="docutils literal notranslate"><span class="pre">mbarrier_init</span></code>, <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code>, <code class="docutils literal notranslate"><span class="pre">cp.async.bulk.tensor</span></code>, and <code class="docutils literal notranslate"><span class="pre">__syncthreads()</span></code> before reading the Python again.</p></li>
+<li><p>Write the roles / storage / handoff / lifetime table for the kernel path that failed.</p></li>
+<li><p>Check the generated CUDA against that table: barrier inits before role branches, expected TMA producer, MMA issuer(s), writeback group(s), and no CTA-wide collective inside a warpgroup-only branch.</p></li>
+<li><p>Classify the run as a deadlock, crash, wrong result, or correct-but-slow run, then use the matching section below.</p></li>
+<li><p>Change one handoff at a time: init count, arrive/wait phase, role guard, fence, TMA store drain, TMEM alloc/dealloc, or tile-scheduler advance.</p></li>
+<li><p>Re-run correctness before measuring performance.</p></li>
 </ol>
 </section>
-<section id="id3">
-<h2>可迁移的方法<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>对于任何异步内核，改代码之前先做一个小工作表：</p>
+<section id="map-the-data-handoffs">
+<h2>Map the Data Handoffs<a class="headerlink" href="#map-the-data-handoffs" title="Link to this heading">#</a></h2>
+<p>For any asynchronous kernel, make a small worksheet before changing code:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>项目</p></th>
-<th class="head"><p>要记录的内容</p></th>
+<tr class="row-odd"><th class="head"><p>Item</p></th>
+<th class="head"><p>What to write down</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Roles</p></td>
-<td><p>发起每个异步操作的确切 threads、warps、warpgroups 或 CTAs。</p></td>
+<td><p>The exact threads, warps, warpgroups, or CTAs that issue each async operation.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Storage</p></td>
-<td><p>每一步中每个 tile 的实际位置：GMEM、SMEM、TMEM 或寄存器。</p></td>
+<td><p>The live location of each tile at each step: GMEM, SMEM, TMEM, or registers.</p></td>
 </tr>
 <tr class="row-even"><td><p>Handoff</p></td>
-<td><p>producer、consumer、signal object、arrival count、phase，以及让数据可见的 fence 或 drain。</p></td>
+<td><p>The producer, the consumer, the signal object, the arrival count, the phase, and the fence or drain that makes the data visible.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Lifetime</p></td>
-<td><p>每个存储槽最早可以被复用、读回或释放的位置。</p></td>
+<td><p>The earliest point where each storage slot can be reused, read back, or freed.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>然后用工作表核对生成的 CUDA：</p>
+<p>Then verify the generated CUDA against the worksheet:</p>
 <ul class="simple">
-<li><p>Role guard 与 roles 表匹配。</p></li>
-<li><p>Barrier init 出现在带 guard 的角色分支之前。</p></li>
-<li><p>Collective 操作没有被 lane、warp 或 warpgroup guard 意外缩窄。</p></li>
-<li><p>Arrive/wait phase 与 handoff 表匹配。</p></li>
-<li><p>TMA store drain、TMEM dealloc 和 SMEM 复用只发生在 lifetime 表判定合法之后。</p></li>
+<li><p>Role guards match the roles table.</p></li>
+<li><p>Barrier inits appear before guarded role branches.</p></li>
+<li><p>Collective operations are not accidentally narrowed by lane, warp, or warpgroup guards.</p></li>
+<li><p>Arrive/wait phases match the handoff table.</p></li>
+<li><p>TMA store completion is awaited, TMEM is deallocated, and SMEM is reused only when the lifetime table says each action is safe.</p></li>
 </ul>
-<p>同一张工作表既可用于 TMA-&gt;MMA-&gt;writeback GEMM pipeline，也可用于 Flash Attention 中的 score/softmax/value/correction 交接。</p>
+<p>Use the same worksheet for TMA → MMA → writeback GEMM pipelines and for the handoffs among QKᵀ MMA, softmax, PV MMA, and correction in Flash Attention.</p>
 </section>
-<section id="id4">
-<h2>如果编译失败<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p>先修复编译期失败，再调试运行时同步：</p>
+<section id="if-compilation-fails">
+<h2>If Compilation Fails<a class="headerlink" href="#if-compilation-fails" title="Link to this heading">#</a></h2>
+<p>Fix compile-time failures before debugging runtime synchronization:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>现象</p></th>
-<th class="head"><p>可能区域</p></th>
-<th class="head"><p>首先检查</p></th>
+<tr class="row-odd"><th class="head"><p>Symptom</p></th>
+<th class="head"><p>Likely cause</p></th>
+<th class="head"><p>First check</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Unknown TIRx API 或 attribute error</p></td>
-<td><p>安装的 wheel 与教程代码不匹配</p></td>
-<td><p>打印 <code class="docutils literal notranslate"><span class="pre">tvm.__file__</span></code> 和 <code class="docutils literal notranslate"><span class="pre">tvm.__version__</span></code>；将 API 名称与 <a class="reference internal" href="../tirx_guide/language_reference/index.html#chap-language-reference"><span class="std std-ref">TIRx 语言参考</span></a> 对照。</p></td>
+<tr class="row-even"><td><p>Unknown TIRx API or attribute error</p></td>
+<td><p>Installed wheel does not match the tutorial code</p></td>
+<td><p>Print <code class="docutils literal notranslate"><span class="pre">tvm.__file__</span></code> and <code class="docutils literal notranslate"><span class="pre">tvm.__version__</span></code>; compare the API name with <a class="reference internal" href="../tirx_guide/language_reference/index.html#chap-language-reference"><span class="std std-ref">TIRx Language Reference</span></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p>不支持的 <code class="docutils literal notranslate"><span class="pre">dispatch=</span></code></p></td>
-<td><p>所选 target 或 primitive 不支持该路径</p></td>
-<td><p>检查 <code class="docutils literal notranslate"><span class="pre">dispatch</span></code> 参数和 target capability；本教程中的 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 路径需要 Blackwell。</p></td>
+<tr class="row-odd"><td><p>Unsupported <code class="docutils literal notranslate"><span class="pre">dispatch=</span></code></p></td>
+<td><p>The selected target or primitive does not support that path</p></td>
+<td><p>Check the <code class="docutils literal notranslate"><span class="pre">dispatch</span></code> argument and target capability; <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> paths in this tutorial require Blackwell.</p></td>
 </tr>
 <tr class="row-even"><td><p>Buffer scope mismatch</p></td>
-<td><p>某个 buffer 正通过错误的硬件路径使用</p></td>
-<td><p>检查工作表中的 storage 行：TMEM 必须通过 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 访问，TMA 操作数必须使用兼容的 GMEM/SMEM 布局。</p></td>
+<td><p>A buffer is being used through the wrong hardware path</p></td>
+<td><p>Check the storage row of the worksheet: TMEM must be accessed through <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code>, and TMA operands must use compatible GMEM/SMEM layouts.</p></td>
 </tr>
-<tr class="row-odd"><td><p>编译成功但生成的 CUDA 缺少预期路径</p></td>
-<td><p>Dispatch 没有按预期 lowering</p></td>
-<td><p>修改算法之前，先检查生成的 CUDA 中是否有 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 和 <code class="docutils literal notranslate"><span class="pre">cp.async.bulk.tensor</span></code>。</p></td>
+<tr class="row-odd"><td><p>Compile succeeds but generated CUDA lacks the expected path</p></td>
+<td><p>Dispatch did not lower the way you expected</p></td>
+<td><p>Inspect the generated CUDA for <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> and <code class="docutils literal notranslate"><span class="pre">cp.async.bulk.tensor</span></code> before changing the algorithm.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 </section>
-<section id="id5">
-<h2>检查生成的代码<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>对于任何已编译内核，都保存 CUDA，方便搜索和 diff：</p>
+<section id="inspecting-generated-code">
+<h2>Inspecting Generated Code<a class="headerlink" href="#inspecting-generated-code" title="Link to this heading">#</a></h2>
+<p>For any compiled kernel, save the CUDA so you can search and diff it:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
-<span class="n">cuda_source</span> <span class="o">=</span> <span class="n">ex</span><span class="o">.</span><span class="n">mod</span><span class="o">.</span><span class="n">imports</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">inspect_source</span><span class="p">(</span><span class="s2">&quot;cuda&quot;</span><span class="p">)</span>
-<span class="n">Path</span><span class="p">(</span><span class="s2">&quot;artifacts&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">Path</span><span class="p">(</span><span class="s2">&quot;artifacts/my_kernel.cu&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">cuda_source</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+<span class="n">cuda_source</span> <span class="o">=</span> <span class="n">ex</span><span class="o">.</span><span class="n">mod</span><span class="o">.</span><span class="n">imports</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">inspect_source</span><span class="p">(</span><span class="s2">"cuda"</span><span class="p">)</span>
+<span class="n">Path</span><span class="p">(</span><span class="s2">"artifacts"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">Path</span><span class="p">(</span><span class="s2">"artifacts/my_kernel.cu"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">cuda_source</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">cuda_source</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>生成代码会这样把 TIRx 构造映射到 CUDA：</p>
+<p>The generated code maps TIRx constructs to CUDA like this:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>TIRx</p></th>
-<th class="head"><p>生成的 CUDA</p></th>
+<th class="head"><p>Generated CUDA</p></th>
 </tr>
 </thead>
 <tbody>
@@ -434,211 +544,211 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;i
 </tbody>
 </table>
 </div>
-<p>阅读完整内核之前，先扫描这些字符串：</p>
+<p>Scan for these strings before reading the full kernel:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>生成的 CUDA</p></th>
-<th class="head"><p>检查</p></th>
+<tr class="row-odd"><th class="head"><p>Generated CUDA</p></th>
+<th class="head"><p>Check</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(threadIdx.x</span> <span class="pre">&lt;</span> <span class="pre">1)</span></code></p></td>
-<td><p>单个 CTA-thread guard，通常是 barrier initialization</p></td>
+<td><p>Single CTA-thread guard, often barrier initialization</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mbarrier_init</span></code></p></td>
-<td><p>存在 barrier initialization，且位于角色分支之前</p></td>
+<td><p>Barrier initialization exists and appears before role branches</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></p></td>
-<td><p>已生成 Tensor Core 路径</p></td>
+<td><p>The Tensor Core path was generated</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cp.async.bulk.tensor</span></code></p></td>
-<td><p>copy 已 lowering 为 TMA</p></td>
+<td><p>The copy lowered to TMA</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cta_sync();</span></code></p></td>
-<td><p>CTA-wide barrier；它不能位于 <code class="docutils literal notranslate"><span class="pre">wg_id</span></code> 分支内</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">__syncthreads();</span></code></p></td>
+<td><p>CTA-wide barrier generated from <code class="docutils literal notranslate"><span class="pre">T.cuda.cta_sync()</span></code>; it must not sit inside a <code class="docutils literal notranslate"><span class="pre">wg_id</span></code> branch</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 </section>
-<section id="step-7">
-<h2>Step 7 参考骨架<a class="headerlink" href="#step-7" title="Link to this heading">#</a></h2>
-<p>正确编译的 Step 7 内核具有如下顶层形状。下面的 guard 为了可读性使用角色名书写；在生成的 CUDA 中，请搜索上表对应的表达式。</p>
-<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="c1">// (1) Barrier inits: top level, CTA thread 0 only</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="n">mbarrier_init</span><span class="p">(</span><span class="n">tma2mma</span><span class="p">[</span><span class="mf">0..1</span><span class="p">],</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
-<span class="w">  </span><span class="n">mbarrier_init</span><span class="p">(</span><span class="n">mma2tma</span><span class="p">[</span><span class="mf">0..1</span><span class="p">],</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
-<span class="w">  </span><span class="n">mbarrier_init</span><span class="p">(</span><span class="n">mma2ld</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
-<span class="w">  </span><span class="n">mbarrier_init</span><span class="p">(</span><span class="n">ld2mma</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">);</span><span class="w">   </span><span class="c1">// arrived by all 128 WG0 threads</span>
-<span class="p">}</span>
+<section id="step-7-reference-skeleton">
+<h2>Step 7 Reference Skeleton<a class="headerlink" href="#step-7-reference-skeleton" title="Link to this heading">#</a></h2>
+<p>A correctly compiled Step 7 kernel has this top-level shape. The guards below are written with role names for readability; in generated CUDA, search for the corresponding expressions from the table above.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>// (1) Barrier inits: top level, CTA thread 0 only
+if (threadIdx.x &lt; 1) {
+  mbarrier_init(tma2mma[0..1], 1);
+  mbarrier_init(mma2tma[0..1], 1);
+  mbarrier_init(mma2ld, 1);
+  mbarrier_init(ld2mma, 128);   // arrived by all 128 WG0 threads
+}
 
-<span class="c1">// (2) TMEM alloc: WG0 warp 0, all lanes of the issuing warp</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">wg_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">warp_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">tcgen05_alloc</span><span class="p">(...,</span><span class="w"> </span><span class="mi">512</span><span class="p">);</span>
+// (2) TMEM alloc: WG0 warp 0, all lanes of the issuing warp
+if (wg_id == 0 &amp;&amp; warp_id == 0) tcgen05_alloc(..., 512);
 
-<span class="c1">// (3) Fences + cta_sync, then phase init: producer=1, consumer=0</span>
+// (3) Fences + __syncthreads, then phase init: producer=1, consumer=0
 
-<span class="c1">// (4) Warp-specialized loop</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">wg_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">warp_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">elect_sync</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* TMA  */</span><span class="w"> </span><span class="k">while</span><span class="p">(</span><span class="n">valid</span><span class="p">){</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">next_tile</span><span class="p">();</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">wg_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">warp_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">elect_sync</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* MMA  */</span><span class="w"> </span><span class="k">while</span><span class="p">(</span><span class="n">valid</span><span class="p">){</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">next_tile</span><span class="p">();</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">wg_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w">                                </span><span class="p">{</span><span class="w"> </span><span class="cm">/* WB   */</span><span class="w"> </span><span class="k">while</span><span class="p">(</span><span class="n">valid</span><span class="p">){</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">next_tile</span><span class="p">();</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+// (4) Warp-specialized loop
+if (wg_id == 1 &amp;&amp; warp_id == 3 &amp;&amp; elect_sync) { /* TMA  */ while(valid){ ... next_tile(); } }
+if (wg_id == 1 &amp;&amp; warp_id == 0 &amp;&amp; elect_sync) { /* MMA  */ while(valid){ ... next_tile(); } }
+if (wg_id == 0)                                { /* WB   */ while(valid){ ... next_tile(); } }
 
-<span class="c1">// (5) Cleanup: issuing warp, no lane guard</span>
-<span class="n">cta_sync</span><span class="p">();</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">warp_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">tcgen05_relinquish_alloc_permit</span><span class="p">();</span><span class="w"> </span><span class="n">tcgen05_dealloc</span><span class="p">(...,</span><span class="w"> </span><span class="mi">512</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+// (5) Cleanup: issuing warp, no lane guard
+__syncthreads();
+if (warp_id == 0) { tcgen05_relinquish_alloc_permit(); tcgen05_dealloc(..., 512); }
 </pre></div>
 </div>
-<p>修改算法之前先检查这些点：</p>
+<p>Check these before changing the algorithm:</p>
 <ul class="simple">
-<li><p>Barrier init 位于顶层，而不是 <code class="docutils literal notranslate"><span class="pre">wg_id</span></code> guard 内。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tcgen05_alloc</span></code> 和 <code class="docutils literal notranslate"><span class="pre">tcgen05_dealloc</span></code> 有 warp guard 但没有 lane guard；发起 warp 的所有 lane 都参与。</p></li>
-<li><p>TMA 和 MMA 循环都迭代 <code class="docutils literal notranslate"><span class="pre">K_TILES</span></code> 次。</p></li>
-<li><p>Phase init 是 producer=<code class="docutils literal notranslate"><span class="pre">1</span></code>、consumer=<code class="docutils literal notranslate"><span class="pre">0</span></code>。</p></li>
+<li><p>Barrier inits sit at top level, not inside a <code class="docutils literal notranslate"><span class="pre">wg_id</span></code> guard.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tcgen05_alloc</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05_dealloc</span></code> have a warp guard but no lane guard; all lanes of the issuing warp participate.</p></li>
+<li><p>TMA and MMA loops both iterate <code class="docutils literal notranslate"><span class="pre">K_TILES</span></code> times.</p></li>
+<li><p>Phase init is producer=<code class="docutils literal notranslate"><span class="pre">1</span></code>, consumer=<code class="docutils literal notranslate"><span class="pre">0</span></code>.</p></li>
 </ul>
 </section>
-<section id="id6">
-<h2>现象映射<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p>从现象入手，但要把它当作线索，而不是最终诊断：</p>
+<section id="symptom-map">
+<h2>Symptom Map<a class="headerlink" href="#symptom-map" title="Link to this heading">#</a></h2>
+<p>Start from the symptom, but treat it as a clue rather than a final diagnosis:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>线索</p></th>
-<th class="head"><p>可能区域</p></th>
-<th class="head"><p>首先检查</p></th>
+<tr class="row-odd"><th class="head"><p>Clue</p></th>
+<th class="head"><p>Likely cause</p></th>
+<th class="head"><p>First check</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Kernel 挂起，然后 runtime 报告 unspecified launch failure</p></td>
+<tr class="row-even"><td><p>Kernel hangs, then the runtime reports an unspecified launch failure</p></td>
 <td><p>Deadlock</p></td>
-<td><p>Barrier init 位置、arrival count、<code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code> 位置和 <code class="docutils literal notranslate"><span class="pre">next_tile()</span></code> 参与情况</p></td>
+<td><p>Barrier init placement, arrival count, <code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code> placement, and <code class="docutils literal notranslate"><span class="pre">next_tile()</span></code> participation</p></td>
 </tr>
-<tr class="row-odd"><td><p>Illegal memory access、XID，或之后无关的 CUDA 调用也失败</p></td>
+<tr class="row-odd"><td><p>Illegal memory access, XID, or later unrelated CUDA calls also fail</p></td>
 <td><p>Crash / poisoned context</p></td>
-<td><p>重启 Python，然后检查指针范围、storage lifetime 和 collective participation</p></td>
+<td><p>Restart Python, then check pointer ranges, storage lifetime, and collective participation</p></td>
 </tr>
-<tr class="row-even"><td><p>错误行以 128 行或 tile 大小的条带出现</p></td>
-<td><p>Sync race 或 tile-index mismatch</p></td>
-<td><p>Producer/consumer phase、scheduler advance，以及哪个 warpgroup 拥有每个 row stripe</p></td>
+<tr class="row-even"><td><p>Wrong rows appear in 128-row or tile-sized stripes</p></td>
+<td><p>Sync race or tile-index mismatch</p></td>
+<td><p>Producer/consumer phases, scheduler advance, and which warpgroup owns each row stripe</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NaN</span></code> 或明显无效的值</p></td>
-<td><p>Descriptor、operand setup 或未初始化 accumulation</p></td>
-<td><p>SMEM/TMEM descriptor setup、swizzle/layout 和 accumulator initialization</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NaN</span></code> or obviously invalid values</p></td>
+<td><p>Descriptor, operand setup, or uninitialized accumulation</p></td>
+<td><p>SMEM/TMEM descriptor setup, swizzle/layout, and accumulator initialization</p></td>
 </tr>
-<tr class="row-even"><td><p>有限但带模式的错误值</p></td>
-<td><p>陈旧或部分可见的数据</p></td>
-<td><p>缺少 fence、缺少 TMA store drain，或在 lifetime 表允许之前复用了 storage</p></td>
+<tr class="row-even"><td><p>Finite but patterned wrong values</p></td>
+<td><p>Stale or partially visible data</p></td>
+<td><p>Missing fence, missing TMA store drain, or storage reused before the lifetime table allows it</p></td>
 </tr>
-<tr class="row-odd"><td><p>输出正确但没有预期加速</p></td>
-<td><p>Dispatch 或资源问题</p></td>
-<td><p>生成的 CUDA 路径、pipeline depth、occupancy 和 register spill</p></td>
+<tr class="row-odd"><td><p>Correct output but no expected speedup</p></td>
+<td><p>Dispatch or resource issue</p></td>
+<td><p>Generated CUDA path, pipeline depth, occupancy, and register spill</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 </section>
-<section id="python">
-<h2>何时重启 Python<a class="headerlink" href="#python" title="Link to this heading">#</a></h2>
-<p>CUDA 错误并不总能自行清理干净。在 illegal memory access、XID 或“CUDA context poisoned”错误之后，后续无关调用（例如 <code class="docutils literal notranslate"><span class="pre">torch.randn</span></code>）可能继续失败。测试下一次修复前请重启 Python 进程，否则你可能是在调试上一次崩溃，而不是当前代码。</p>
+<section id="when-to-restart-python">
+<h2>When to Restart Python<a class="headerlink" href="#when-to-restart-python" title="Link to this heading">#</a></h2>
+<p>A CUDA error does not always clean up after itself. After an illegal memory access, XID, or “CUDA context poisoned” error, later unrelated calls such as <code class="docutils literal notranslate"><span class="pre">torch.randn</span></code> may keep failing. Restart the Python process before testing the next fix, otherwise you may be debugging the previous crash instead of the current code.</p>
 </section>
-<section id="id7">
-<h2>死锁<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
-<p>按顺序检查：</p>
+<section id="deadlocks">
+<h2>Deadlocks<a class="headerlink" href="#deadlocks" title="Link to this heading">#</a></h2>
+<p>Check these in order:</p>
 <ul>
-<li><p><strong>Arrival count 与 init count 不匹配。</strong> 常见情况：<code class="docutils literal notranslate"><span class="pre">MBarrier.init(128)</span></code>，但 <code class="docutils literal notranslate"><span class="pre">arrive</span></code> 被 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">warp_id</span> <span class="pre">==</span> <span class="pre">0:</span> <span class="pre">if</span> <span class="pre">lane_id</span> <span class="pre">==</span> <span class="pre">0:</span></code> 保护，因此只有 1 个线程 arrive，wait 永远不会返回。</p>
+<li><p><strong>Arrival count does not match init count.</strong> Common case: <code class="docutils literal notranslate"><span class="pre">MBarrier.init(128)</span></code> but <code class="docutils literal notranslate"><span class="pre">arrive</span></code> is guarded by <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">warp_id</span> <span class="pre">==</span> <span class="pre">0:</span> <span class="pre">if</span> <span class="pre">lane_id</span> <span class="pre">==</span> <span class="pre">0:</span></code>, so only 1 thread arrives and the wait never returns.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Barrier</p></th>
 <th class="head"><p>init(count)</p></th>
-<th class="head"><p>谁 arrive</p></th>
+<th class="head"><p>How completion is reported</p></th>
 <th class="head"><p>Arrivals</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TMABar</span></code> (tma-&gt;mma)</p></td>
 <td><p>1</p></td>
-<td><p>TMA engine 通过 <code class="docutils literal notranslate"><span class="pre">arrive(stage,</span> <span class="pre">bytes)</span></code></p></td>
+<td><p>The selected producer thread calls <code class="docutils literal notranslate"><span class="pre">arrive(stage,</span> <span class="pre">bytes)</span></code>; the TMA engine later completes the byte count</p></td>
 <td><p>1</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">TCGen05Bar</span></code> (mma-&gt;tma, mma-&gt;ld)</p></td>
 <td><p>1</p></td>
-<td><p>MMA warp 通过 <code class="docutils literal notranslate"><span class="pre">tcgen05.commit</span></code></p></td>
+<td><p>The selected MMA thread calls <code class="docutils literal notranslate"><span class="pre">tcgen05.commit</span></code>; hardware reports the arrival when the MMA completes</p></td>
 <td><p>1</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MBarrier</span></code> (ld-&gt;mma)</p></td>
 <td><p>128</p></td>
-<td><p>所有 WG0 线程通过 <code class="docutils literal notranslate"><span class="pre">arrive</span></code></p></td>
+<td><p>All WG0 threads via <code class="docutils literal notranslate"><span class="pre">arrive</span></code></p></td>
 <td><p>128</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 </li>
-<li><p><strong>Barrier init 嵌套在 <code class="docutils literal notranslate"><span class="pre">wg_id</span></code> guard 内。</strong> <code class="docutils literal notranslate"><span class="pre">.init()</span></code> 会 lowering 为 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">threadIdx.x</span> <span class="pre">&lt;</span> <span class="pre">1:</span></code>，也就是 CTA thread 0。CTA thread 0 位于 WG0，因此 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">wg_id</span> <span class="pre">==</span> <span class="pre">1:</span></code> 会阻止所有线程执行 init。Init 必须位于顶层；在 <code class="docutils literal notranslate"><span class="pre">inspect_source()</span></code> 中 <code class="docutils literal notranslate"><span class="pre">grep</span> <span class="pre">mbarrier_init</span></code> 来验证。</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code> 位于 warpgroup 分支内。</strong> <code class="docutils literal notranslate"><span class="pre">cta_sync</span></code> 是 <code class="docutils literal notranslate"><span class="pre">__syncthreads()</span></code>，需要所有 CTA 线程参与。放在 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">wg_id</span> <span class="pre">==</span> <span class="pre">0:</span></code> 内时，WG1 永远到不了这里。单个 warpgroup 的 barrier 请使用 <code class="docutils literal notranslate"><span class="pre">T.cuda.warpgroup_sync(10)</span></code>。</p></li>
-<li><p><strong>某些 consumer-warpgroup 线程跳过了 <code class="docutils literal notranslate"><span class="pre">tile_scheduler.next_tile()</span></code>。</strong> Scheduler 跟踪的是每线程状态；跳过它的线程可能永久循环。</p></li>
-<li><p><strong>TMA 和 MMA 对 K-tile count 的理解不一致。</strong> 如果 MMA 做的是 <code class="docutils literal notranslate"><span class="pre">K_TILES</span> <span class="pre">-</span> <span class="pre">1</span></code> 而不是 <code class="docutils literal notranslate"><span class="pre">K_TILES</span></code>，barrier phase 会漂移，第二个 outer tile 会 deadlock。</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">PipelineState</span></code> initial phase 错误。</strong> Producer 从 <code class="docutils literal notranslate"><span class="pre">phase=1</span></code> 开始，因此第一次 wait 会通过；consumer 从 <code class="docutils literal notranslate"><span class="pre">phase=0</span></code> 开始，因此第一次 wait 会阻塞。如果二者从同一个 phase 开始，第一个 handoff 可能立刻 deadlock。</p></li>
+<li><p><strong>Barrier init nested inside a <code class="docutils literal notranslate"><span class="pre">wg_id</span></code> guard.</strong> <code class="docutils literal notranslate"><span class="pre">.init()</span></code> lowers to <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">threadIdx.x</span> <span class="pre">&lt;</span> <span class="pre">1:</span></code>, meaning CTA thread 0. CTA thread 0 lives in WG0, so <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">wg_id</span> <span class="pre">==</span> <span class="pre">1:</span></code> prevents every thread from running the init. Inits must be at top level; <code class="docutils literal notranslate"><span class="pre">grep</span> <span class="pre">mbarrier_init</span></code> in <code class="docutils literal notranslate"><span class="pre">inspect_source()</span></code> to verify.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code> inside a warpgroup branch.</strong> <code class="docutils literal notranslate"><span class="pre">cta_sync</span></code> is <code class="docutils literal notranslate"><span class="pre">__syncthreads()</span></code>, which requires all CTA threads. Inside <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">wg_id</span> <span class="pre">==</span> <span class="pre">0:</span></code>, WG1 never reaches it. Use <code class="docutils literal notranslate"><span class="pre">T.cuda.warpgroup_sync(10)</span></code> for a single-warpgroup barrier.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">tile_scheduler.next_tile()</span></code> skipped by some consumer-warpgroup threads.</strong> The scheduler tracks per-thread state; threads that skip it can loop forever.</p></li>
+<li><p><strong>TMA and MMA disagree on K-tile count.</strong> If MMA does <code class="docutils literal notranslate"><span class="pre">K_TILES</span> <span class="pre">-</span> <span class="pre">1</span></code> instead of <code class="docutils literal notranslate"><span class="pre">K_TILES</span></code>, barrier phases drift and the second outer tile deadlocks.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">PipelineState</span></code> initial phase wrong.</strong> Producer starts at <code class="docutils literal notranslate"><span class="pre">phase=1</span></code> so the first wait passes; consumer starts at <code class="docutils literal notranslate"><span class="pre">phase=0</span></code> so the first wait blocks. If both start from the same phase, the first handoff can deadlock immediately.</p></li>
 </ul>
 </section>
-<section id="crash-context-poisoning">
-<h2>Crash 和 Context Poisoning<a class="headerlink" href="#crash-context-poisoning" title="Link to this heading">#</a></h2>
-<p>常见原因：</p>
+<section id="crashes-and-context-poisoning">
+<h2>Crashes and Context Poisoning<a class="headerlink" href="#crashes-and-context-poisoning" title="Link to this heading">#</a></h2>
+<p>Common causes:</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">pool.commit()</span></code> 之后还有 <code class="docutils literal notranslate"><span class="pre">pool.alloc</span></code>。</strong> Barrier wrapper 内部会调用 <code class="docutils literal notranslate"><span class="pre">alloc</span></code>。正确顺序是：<code class="docutils literal notranslate"><span class="pre">tmem_addr</span> <span class="pre">-&gt;</span> <span class="pre">barrier</span> <span class="pre">wrappers</span> <span class="pre">-&gt;</span> <span class="pre">move_base_to(1024)</span> <span class="pre">-&gt;</span> <span class="pre">Asmem</span> <span class="pre">/</span> <span class="pre">Bsmem</span> <span class="pre">/</span> <span class="pre">Dsmem</span> <span class="pre">-&gt;</span> <span class="pre">commit()</span></code>。</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> 或 <code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code> 带有 lane guard。</strong> 发起 warp 必须所有 lane 参与。<code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">lane_id</span> <span class="pre">==</span> <span class="pre">0:</span></code> 只运行一个线程，这是 undefined behavior。</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code> 之前缺少 <code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code>。</strong> writeback 仍在读取时，TMEM 已被释放。</p></li>
-<li><p><strong>GMEM 或 SMEM 越界访问。</strong> 缩小到一个 tile，检查 scheduler 的 <code class="docutils literal notranslate"><span class="pre">m_idx</span></code> / <code class="docutils literal notranslate"><span class="pre">n_idx</span></code>，并确认当前 shape 是内核 tile 或 cluster tile 的倍数。</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">pool.alloc</span></code> after <code class="docutils literal notranslate"><span class="pre">pool.commit()</span></code>.</strong> Barrier wrappers call <code class="docutils literal notranslate"><span class="pre">alloc</span></code> internally. Correct order: <code class="docutils literal notranslate"><span class="pre">tmem_addr</span> <span class="pre">-&gt;</span> <span class="pre">barrier</span> <span class="pre">wrappers</span> <span class="pre">-&gt;</span> <span class="pre">move_base_to(1024)</span> <span class="pre">-&gt;</span> <span class="pre">Asmem</span> <span class="pre">/</span> <span class="pre">Bsmem</span> <span class="pre">/</span> <span class="pre">Dsmem</span> <span class="pre">-&gt;</span> <span class="pre">commit()</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> or <code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code> with a lane guard.</strong> The issuing warp must participate with all lanes. <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">lane_id</span> <span class="pre">==</span> <span class="pre">0:</span></code> runs one thread, which is undefined behavior.</p></li>
+<li><p><strong>Missing <code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code> before <code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code>.</strong> TMEM is freed while writeback is still reading.</p></li>
+<li><p><strong>Out-of-range GMEM or SMEM access.</strong> Shrink to one tile, check the scheduler’s <code class="docutils literal notranslate"><span class="pre">m_idx</span></code> / <code class="docutils literal notranslate"><span class="pre">n_idx</span></code>, and check that the current shape is a multiple of the kernel’s tile or cluster tile.</p></li>
 </ul>
 </section>
-<section id="id8">
-<h2>错误结果<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
-<p>先按模式对错误输出分类，再做猜测。整条 row stripe 通常指向 producer/consumer phase、tile-index 或 role-ownership mismatch。<code class="docutils literal notranslate"><span class="pre">NaN</span></code> 输出通常指向 descriptor setup、operand setup 或未初始化 accumulation。有限但带模式的错误值通常意味着 consumer 读到了旧 tile、部分写入的 tile，或者 store 尚未 drain 的数据。</p>
+<section id="wrong-results">
+<h2>Wrong Results<a class="headerlink" href="#wrong-results" title="Link to this heading">#</a></h2>
+<p>Classify wrong output by pattern before guessing. Whole row stripes often point to a producer/consumer phase, tile-index, or role-ownership mismatch. <code class="docutils literal notranslate"><span class="pre">NaN</span></code> output often points to descriptor setup, operand setup, or uninitialized accumulation. Finite but patterned wrong values often mean the consumer read an old tile, a partially written tile, or data whose store had not drained yet.</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">tcgen05.commit</span></code> 位于 <code class="docutils literal notranslate"><span class="pre">elect_sync</span></code> 外。</strong> 32 个线程都会创建 commit group；其中 31 个空 group 会立即 signal mbarrier。MMA 读取 SMEM 之前，TMA 就可能覆盖它。</p></li>
-<li><p><strong>TMA store 之前缺少 <code class="docutils literal notranslate"><span class="pre">fence.proxy_async(&quot;shared::cta&quot;)</span></code>。</strong> TMA engine 可能看不到线程写入 SMEM 的数据。</p></li>
-<li><p><strong>TMA store 之后缺少 <code class="docutils literal notranslate"><span class="pre">cp_async.bulk.commit_group()</span></code> 加 <code class="docutils literal notranslate"><span class="pre">wait_group(0)</span></code>。</strong> Store drain 之前，下一个 tile 可能复用 Dsmem。</p></li>
-<li><p><strong>Persistent kernel 在 1024x1024 这样的小尺寸下间歇失败。</strong> 更大的尺寸可能用更长的 K-loop 掩盖 race。重新检查 tile 之间的 phase reset 和 TMA-store commit/wait。</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">fence.after_thread_sync()</span></code> 通常不是修复方法。</strong> MMA-completion mbarrier 已经带有 release-acquire 语义。步骤 8 和 9 只在 writeback 边上保守地添加它，位置是在 <code class="docutils literal notranslate"><span class="pre">mma2ld.wait</span></code> 之后、第一个 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 之前；不要在 TMA-to-MMA 边上常规添加。</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">tcgen05.commit</span></code> outside <code class="docutils literal notranslate"><span class="pre">elect_sync</span></code>.</strong> All 32 threads create commit groups; the 31 empty groups signal the mbarrier immediately. TMA can overwrite SMEM before MMA reads it.</p></li>
+<li><p><strong>Missing <code class="docutils literal notranslate"><span class="pre">fence.proxy_async(&quot;shared::cta&quot;)</span></code> before TMA store.</strong> The TMA engine may not see SMEM writes from threads.</p></li>
+<li><p><strong>Missing <code class="docutils literal notranslate"><span class="pre">cp_async.bulk.commit_group()</span></code> plus <code class="docutils literal notranslate"><span class="pre">wait_group(0)</span></code> after TMA store.</strong> The next tile can reuse Dsmem before the store drains.</p></li>
+<li><p><strong>Persistent kernel fails intermittently at small sizes such as 1024x1024.</strong> Larger sizes can mask the race with longer K-loops. Re-check phase reset between tiles and the TMA-store commit/wait.</p></li>
+<li><p><strong>Missing <code class="docutils literal notranslate"><span class="pre">fence.after_thread_sync()</span></code> between MMA completion and TMEM load.</strong> The <code class="docutils literal notranslate"><span class="pre">mma2ld</span></code> wait confirms that the MMA has completed, but a writeback thread still needs <code class="docutils literal notranslate"><span class="pre">T.ptx.tcgen05.fence.after_thread_sync()</span></code> before issuing <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code>. This orders the new thread’s TMEM load after the cross-thread completion notification. Steps 7–9 place the fence immediately after <code class="docutils literal notranslate"><span class="pre">mma2ld.wait</span></code>. This is a <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> ordering rule; it does not wait for a TMA load or make ordinary thread writes visible to the TMA engine. Those handoffs use their own mbarrier and proxy-fence protocols.</p></li>
 </ul>
 </section>
-<section id="id9">
-<h2>正确但很慢<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
-<p>如果输出正确但性能远低于预期，使用同样的检查循环：</p>
+<section id="correct-but-slow">
+<h2>Correct but Slow<a class="headerlink" href="#correct-but-slow" title="Link to this heading">#</a></h2>
+<p>If the output is correct but performance is far below expectation, use the same inspection loop:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>线索</p></th>
-<th class="head"><p>可能区域</p></th>
-<th class="head"><p>首先检查</p></th>
+<tr class="row-odd"><th class="head"><p>Clue</p></th>
+<th class="head"><p>Likely cause</p></th>
+<th class="head"><p>First check</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>生成的 CUDA 没有 <code class="docutils literal notranslate"><span class="pre">cp.async.bulk.tensor</span></code></p></td>
-<td><p>Copy 没有 lowering 为 TMA</p></td>
-<td><p>检查 <code class="docutils literal notranslate"><span class="pre">dispatch=&quot;tma&quot;</span></code>、target capability 和 operand layout</p></td>
+<tr class="row-even"><td><p>Generated CUDA has no <code class="docutils literal notranslate"><span class="pre">cp.async.bulk.tensor</span></code></p></td>
+<td><p>Copy did not lower to TMA</p></td>
+<td><p>Check <code class="docutils literal notranslate"><span class="pre">dispatch=&quot;tma_auto&quot;</span></code>, target capability, and operand layout</p></td>
 </tr>
-<tr class="row-odd"><td><p>生成的 CUDA 没有 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 路径</p></td>
-<td><p>MMA 没有 lowering 为 Blackwell Tensor Core 指令</p></td>
-<td><p>检查 <code class="docutils literal notranslate"><span class="pre">dispatch=&quot;tcgen05&quot;</span></code>、target capability 和 operand layout</p></td>
+<tr class="row-odd"><td><p>Generated CUDA has no <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> path</p></td>
+<td><p>MMA did not lower to Blackwell Tensor Core instructions</p></td>
+<td><p>Check <code class="docutils literal notranslate"><span class="pre">dispatch=&quot;tcgen05&quot;</span></code>, target capability, and operand layouts</p></td>
 </tr>
-<tr class="row-even"><td><p>TMA 和 MMA 没有重叠</p></td>
-<td><p>Pipeline 太浅，或 phase 将 producer/consumer 串行化</p></td>
-<td><p>检查生成 CUDA 中 wait/arrive/advance 的顺序</p></td>
+<tr class="row-even"><td><p>TMA and MMA do not overlap</p></td>
+<td><p>Pipeline too shallow or phases serialize producer/consumer</p></td>
+<td><p>Inspect the order of wait/arrive/advance in the generated CUDA</p></td>
 </tr>
-<tr class="row-odd"><td><p>小 shape 正确性良好但大 shape 性能差</p></td>
-<td><p>Register spill、occupancy 或 staging-buffer pressure</p></td>
-<td><p>检查 compiler resource report；减小 tile size、chunk writeback 或降低 pipeline depth</p></td>
+<tr class="row-odd"><td><p>Good small-shape correctness but poor large-shape speed</p></td>
+<td><p>Register spill, occupancy, or staging-buffer pressure</p></td>
+<td><p>Check the compiler resource report; reduce tile size, chunk writeback, or lower pipeline depth</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 </section>
-<section id="issue">
-<h2>提交高质量 Issue<a class="headerlink" href="#issue" title="Link to this heading">#</a></h2>
-<p>如果经过上述检查后问题仍然存在，请先缩小复现，再到 <a class="reference external" href="https://github.com/apache/tvm/issues">Apache TVM GitHub 仓库</a>提交 issue。请包含：</p>
+<section id="filing-a-good-issue">
+<h2>Filing a Good Issue<a class="headerlink" href="#filing-a-good-issue" title="Link to this heading">#</a></h2>
+<p>If the failure survives the checks above, reduce it before filing an issue on the <a class="reference external" href="https://github.com/apache/tvm/issues">Apache TVM GitHub repository</a>. Include:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">tvm.__file__</span></code> / <code class="docutils literal notranslate"><span class="pre">tvm.__version__</span></code> 输出和 GPU capability；</p></li>
-<li><p>能复现失败的最小 shape；</p></li>
-<li><p>失败属于 compile-time、deadlock、crash、wrong result 还是 correct-but-slow；</p></li>
-<li><p>最小内核或 notebook cell 及其正确性检查；</p></li>
-<li><p>保存的 <code class="docutils literal notranslate"><span class="pre">inspect_source(&quot;cuda&quot;)</span></code> 输出，或能展示可疑 guard、barrier 或 dispatch path 的最小摘录。</p></li>
+<li><p>the <code class="docutils literal notranslate"><span class="pre">tvm.__file__</span></code> / <code class="docutils literal notranslate"><span class="pre">tvm.__version__</span></code> output and GPU capability;</p></li>
+<li><p>the smallest shape that reproduces the failure;</p></li>
+<li><p>whether the failure is compile-time, deadlock, crash, wrong result, or correct-but-slow;</p></li>
+<li><p>the minimal kernel or notebook cell plus its correctness check;</p></li>
+<li><p>the saved <code class="docutils literal notranslate"><span class="pre">inspect_source(&quot;cuda&quot;)</span></code> output, or the smallest excerpt that shows the suspicious guard, barrier, or dispatch path.</p></li>
 </ul>
 </section>
 </section>
@@ -655,22 +765,13 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;i
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="index.html"
-       title="上一页">
+       href="../tirx_guide/arch/lowering_pipeline.html"
+       title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">上一页</p>
-        <p class="prev-next-title">参考</p>
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">TIRx Lowering Pipeline</p>
       </div>
-    </a>
-    <a class="right-next"
-       href="../tirx_guide/arch/index.html"
-       title="下一页">
-      <div class="prev-next-info">
-        <p class="prev-next-subtitle">下一页</p>
-        <p class="prev-next-title">编译器内部机制</p>
-      </div>
-      <i class="fa-solid fa-angle-right"></i>
     </a>
 </div>
                 </footer>
@@ -686,23 +787,23 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;i
   <div class="sidebar-secondary-item"><div
     id="pst-page-navigation-heading-2"
     class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> 目录
+    <i class="fa-solid fa-list"></i> Contents
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">调试内核之前</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">调试流程</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">可迁移的方法</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">如果编译失败</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">检查生成的代码</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-7">Step 7 参考骨架</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">现象映射</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#python">何时重启 Python</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">死锁</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#crash-context-poisoning">Crash 和 Context Poisoning</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">错误结果</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">正确但很慢</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#issue">提交高质量 Issue</a></li>
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#before-debugging-the-kernel">Before Debugging the Kernel</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#debugging-workflow">Debugging Workflow</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#map-the-data-handoffs">Map the Data Handoffs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#if-compilation-fails">If Compilation Fails</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspecting-generated-code">Inspecting Generated Code</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-7-reference-skeleton">Step 7 Reference Skeleton</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#symptom-map">Symptom Map</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#when-to-restart-python">When to Restart Python</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deadlocks">Deadlocks</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#crashes-and-context-poisoning">Crashes and Context Poisoning</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#wrong-results">Wrong Results</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correct-but-slow">Correct but Slow</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#filing-a-good-issue">Filing a Good Issue</a></li>
 </ul>
   </nav></div>
 
@@ -717,7 +818,7 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;i
   <div class="footer-item">
     
 <p class="component-author">
-作者： MLC Community
+By MLC Community
 </p>
 
   </div>
@@ -751,8 +852,8 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;i
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>

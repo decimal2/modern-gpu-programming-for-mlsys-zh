@@ -15,184 +15,299 @@
     specific language governing permissions and limitations
     under the License.
 
-TIRx lowering 管线
-===================
+TIRx Lowering Pipeline
+======================
 
-``tvm.compile(mod, target, tir_pipeline="tirx")`` 会将写好的 TIRx module
-送入 **tirx pipeline**：这是一组有序的 TIR pass，会把你写下的高级构造
-（tile primitive、带 ``TileLayout`` 类型的 buffer、execution-scope id）
-转换为拆分后的 **host** + **device** 函数，随后 CUDA backend 会把 device
-函数渲染成源码。该管线定义在
-``python/tvm/tirx/compilation_pipeline.py``（``tirx_pipeline``）中；本页按顺序介绍这些 pass。
+``tvm.compile(mod, target, tir_pipeline="tirx")`` takes a TIRx module and
+eventually produces two pieces of code: a CPU-side launcher that prepares the
+arguments and launches a GPU kernel, and the GPU kernel that performs the
+computation. The compiler reaches that result through an ordered series of
+passes. Each pass performs a particular transformation, validation, or
+annotation on the IR.
 
-它所处的位置
-------------
+The exact pass order is defined in Apache TVM's `python/tvm/tirx/compilation_pipeline.py
+<https://github.com/apache/tvm/blob/v0.26.0/python/tvm/tirx/compilation_pipeline.py>`_.
 
-``tvm.compile`` 首先绑定 target，运行 **tirx pipeline**（下面这些 module 级
-pass），然后分别对 host 和 device 函数应用 **finalization** pass，最后把每个
-device 函数交给 CUDA code generator：
+The overall compilation path
+----------------------------
+
+The ``target`` identifies the hardware and code-generation backend. The example
+below uses CUDA for the device and LLVM for the host. ``tvm.compile`` first
+attaches that target information to the module and then runs the module-level
+**tirx pipeline**. Once the pipeline has separated the CPU-side host function
+from the GPU-side device function, each follows a target-specific finalization
+path before code generation:
 
 .. code-block:: text
 
-    authored TIRx  ──BindTarget──▶  tirx_pipeline  ──▶  host func  ──host finalize──▶  C/LLVM
-                                          │
-                                          └──────────▶  device func ──device finalize──▶  CUDA
+    authored TIRx
+          │ BindTarget
+          ▼
+    tirx_pipeline
+    (SplitHostDevice creates the two paths)
+          ├── host PrimFunc   ──host finalization──▶ C/LLVM
+          └── device PrimFunc ─device finalization─▶ CUDA
 
-Pass 列表
----------
+A ``PrimFunc`` is TIR's representation of a function. The host PrimFunc above is
+the CPU-side launcher, while the device PrimFunc is the GPU kernel.
+``Finalization`` refers to the last target-specific transformations performed
+before code generation.
 
-``tirx_pipeline`` module pass 会按下面的精确顺序应用 pass（其中少数受
-``PassContext`` 配置控制）：
+Pass order inside ``tirx_pipeline``
+-----------------------------------
+
+The table lists the 19 pipeline steps in execution order. An ABI is the calling
+convention between functions; the ABI passes below adapt ordinary TIR functions
+to forms that the runtime can invoke. ``PassContext`` holds compiler options:
+common-subexpression elimination can be disabled, and it also controls aspects
+of vectorization and unrolling.
 
 .. list-table::
    :header-rows: 1
-   :widths: 6 32 62
+   :widths: 6 24 24 46
 
    * - #
+     - Category
      - Pass
-     - 作用
+     - What it does
    * - 1
+     - TIRx lowering
      - ``LowerTIRx``
-     - 核心 lowering，见下文 `LowerTIRx 内部`_
+     - the core lowering — see `Inside LowerTIRx`_ below
    * - 2
+     - TIR normalization
      - ``UnifyThreadBinding``
-     - 合并等价的 thread-axis 绑定，使每个 ``threadIdx`` / ``blockIdx``
-       轴只声明一次
+     - merges equivalent thread-axis bindings so each ``threadIdx`` / ``blockIdx``
+       axis is declared once
    * - 3
+     - TIR normalization
      - ``StmtSimplify``
-     - statement 级算术化简（arith analyzer）
+     - simplifies arithmetic expressions in the IR
    * - 4
+     - TIR normalization
      - ``LowerTIRxOpaque``
-     - 将剩余的 opaque TIRx 构造 lowering 为普通 TIR
+     - converts thread-binding loops, eliminates unannotated unit loops, and
+       normalizes loop pragmas
    * - 5
+     - TIR normalization
      - ``FlattenBuffer``
-     - 将多维 ``BufferLoad`` / ``BufferStore`` flatten 为一维
+     - flattens the remaining multi-dimensional TIR ``BufferLoad`` /
+       ``BufferStore`` accesses to 1-D
    * - 6
+     - Compute legalization
      - ``BF16ComputeLegalize``
-     - 将 ``bfloat16`` 计算改写为合法形式（向上转换到 f32）
+     - when the target lacks native ``bfloat16`` compute, promotes operations to
+       ``float32`` and rewrites them into a legal form
    * - 7
+     - TIR normalization
      - ``NarrowDataType(32)``
-     - 在可证明安全时，把索引/循环 ``PrimExpr`` dtype 收窄到 32-bit
+     - narrows index expressions and loop variables to 32 bits where provably safe
    * - 8
+     - Loop lowering
      - ``VectorizeLoop``
-     - 将 ``T.vectorized`` 循环转换为 vector op（若设置
-       ``tir.disable_vectorize`` 则跳过）
+     - lowers ``T.vectorized`` loops to vector operations; when
+       ``tir.disable_vectorize`` is set, it instead scalarizes those loops
    * - 9
+     - Loop lowering
      - ``UnrollLoop``
-     - 展开标记为 ``T.unroll`` 的循环（以及小的常量循环）
+     - unrolls loops marked ``T.unroll``; ordinary constant loops are
+       auto-unrolled only when the corresponding config or pragma enables it
    * - 10
+     - TIR normalization
      - ``StmtSimplify``
-     - 在 vectorize/unroll 暴露常量后再次化简
+     - simplifies again after vectorization and unrolling expose more constants
    * - 11
+     - TIR normalization
      - ``CommonSubexprElim``
-     - 将重复子表达式提升为临时变量（若设置 ``tir.disable_cse_tir`` 则跳过）
+     - hoists repeated subexpressions into temporaries (skipped if
+       ``tir.disable_cse_tir``)
    * - 12
+     - Compute legalization
      - ``FP8ComputeLegalize``
-     - 将 ``float8`` 计算改写为合法形式
+     - when the target lacks native ``float8`` compute, promotes operations to a
+       supported type (``float32`` by default)
    * - 13
+     - Validation and ABI
      - ``VerifyMemory``
-     - 检查 host 侧代码没有直接解引用 device memory（安全关卡）
+     - ensures that host-side code does not directly dereference device memory
    * - 14
+     - Validation and ABI
      - ``AnnotateEntryFunc``
-     - 将唯一的 PrimFunc 标记为 module 入口点
+     - marks the sole function, or the sole externally visible PrimFunc in a
+       multi-function module, as the entry point
    * - 15
+     - Validation and ABI
      - ``SplitHostDevice``
-     - 在 ``launch_thread`` 边界处把每个 kernel 拆分为 **host** 函数和
-       **device** 函数
+     - identifies device regions, splits host and device PrimFuncs, and lowers
+       host-to-device calls to the kernel-launch ABI
    * - 16
-     - ``MakePackedAPI``
-     - 将 host 函数改写为 packed-func ABI（TVM 调用的 launcher）
+     - Validation and ABI
+     - ``LowerIket``
+     - removes NVIDIA IKET annotations in normal builds, or lowers them for
+       tracing when IKET is enabled
    * - 17
-     - ``FP8StorageLegalize``
-     - 合法化 ``float8`` storage（打包到支持的容器类型中）
+     - Validation and ABI
+     - ``MakePackedAPI``
+     - rewrites the host function to the packed-function ABI used by the TVM runtime
    * - 18
+     - Storage legalization
+     - ``FP8StorageLegalize``
+     - when the target lacks native ``float8`` storage, uses ``uint8`` containers
+   * - 19
+     - Storage legalization
      - ``BF16StorageLegalize``
-     - 合法化 ``bfloat16`` storage
+     - when the target lacks native ``bfloat16`` storage, uses ``uint16`` containers
 
-随后 **Finalization** 会按函数类型运行：
+Host and device finalization
+----------------------------
 
-- **host**：``LowerTVMBuiltin``（lower ``tvm_*`` builtin）、``LowerIntrin``
-  （target-specific intrinsic）
-- **device**：``LowerWarpMemory``（warp-scoped buffer → shuffle）、``StmtSimplify``、
-  ``LowerIntrin``
+The 19 listed steps form ``tirx_pipeline``. After that module-level pipeline,
+``tvm.compile`` runs a different finalization sequence for each function kind:
 
-LowerTIRx 内部
---------------
+- **host**: ``LowerTVMBuiltin`` (lowers ``tvm_*`` builtins), ``LowerIntrin``
+  (lowers target-specific intrinsics)
+- **device**: ``LowerWarpMemory`` (lowers warp-scoped buffers to shuffles),
+  ``StmtSimplify``, ``LowerIntrin``
 
-``LowerTIRx`` 本身也是一个小的序列（``src/tirx/transform/lower_tirx.cc``）：
+Inside ``LowerTIRx``
+--------------------
+
+``LowerTIRx`` has two main jobs: choosing concrete implementations for tile-level
+operations, and turning logical data layouts into physical memory indices. Its
+core transformation is the following two-pass sequence, defined in Apache TVM's
+`src/tirx/transform/lower_tirx.cc
+<https://github.com/apache/tvm/blob/v0.26.0/src/tirx/transform/lower_tirx.cc>`_:
 
 .. code-block:: text
 
     LowerTIRx = Sequential([ TilePrimitiveDispatch, LowerTIRxCleanup ])
 
-- **``TilePrimitiveDispatch``** 将每个 ``TilePrimitiveCall``（``copy``、
-  ``gemm``、``reduction`` 等）替换为其选中 backend dispatch 生成的主体，
-  也就是完成变体选择和 codegen。
-- **``LowerTIRxCleanup``** 运行 ``LayoutApplier``：它把每个
-  ``TileLayout`` 类型的 buffer 访问解析为具体的物理地址算术
-  （``addr = data + elem_offset + layout.apply(coord)``），flatten buffer，并
-  lower execution-scope id（``T.cta_id`` / ``T.thread_id`` / … →
-  ``blockIdx`` / ``threadIdx`` via ``launch_thread``).
+- **``TilePrimitiveDispatch``** chooses concrete implementations for tile
+  operations. TIRx represents operations such as ``copy``, ``gemm``, and
+  ``reduction`` as ``TilePrimitiveCall`` nodes; this pass selects a backend
+  implementation for each one. It also turns abstract execution-scope
+  identifiers such as ``T.cta_id`` and ``T.thread_id`` into kernel-launch
+  parameters and thread bindings.
+- **``LowerTIRxCleanup``** maps logical coordinates to physical indices. It
+  applies supported logical layouts to buffer accesses so later passes can work
+  directly with concrete index expressions.
 
-因此在 ``LowerTIRx`` 之后，module 就是普通 TIR：没有 tile primitive，没有
-``TileLayout`` 间接层，scope id 已解析到 thread axis。
+After ``LowerTIRx``, tile operations have been replaced by their selected
+implementations, logical layouts have become physical indices, and abstract
+identifiers such as ``T.cta_id`` and ``T.thread_id`` have become thread
+bindings. Thread-binding loops and TIRx-specific loop annotations may still
+remain; ``LowerTIRxOpaque`` normalizes those structures before
+``tirx.transform.FlattenBuffer`` flattens ordinary TIR buffer accesses.
 
-示例
-----
+Compiling a Simple Kernel to CUDA
+---------------------------------
 
-来看一个一行的 scale kernel：
+The following scale kernel illustrates two transformations: how ``T.cta_id``
+and ``T.thread_id`` become concrete thread identifiers, and how one TIRx
+function is split into a CPU-side launcher and a GPU kernel. The kernel processes
+1,024 elements using 4 CUDA thread blocks (CTAs), with 256 threads per CTA.
+
+**1. TIRx source uses abstract thread identifiers.**
 
 .. code-block:: python
+
+    import tvm
+    from tvm.script import tirx as T
 
     @T.prim_func
     def scale(A_ptr: T.handle, B_ptr: T.handle):
-        A = T.match_buffer(A_ptr, (256,), "float32")
-        B = T.match_buffer(B_ptr, (256,), "float32")
-        T.device_entry(); bx = T.cta_id([1]); tx = T.thread_id([256])
-        B[tx] = A[tx] * T.float32(2.0)
+        A = T.match_buffer(A_ptr, (1024,), "float32")
+        B = T.match_buffer(B_ptr, (1024,), "float32")
+        T.device_entry()
+        bx = T.cta_id([4])
+        tx = T.thread_id([256])
+        B[bx * 256 + tx] = A[bx * 256 + tx] * T.float32(2.0)
 
-**经过 ``LowerTIRx`` 后**，scope id 变为真实的 thread axis，layout 也已应用
-（``A_1`` / ``B_1`` 是 flatten 后的一维 view）：
+``T.device_entry()`` marks the entry into GPU code. ``LowerTIRx`` uses the
+marker to establish the corresponding thread bindings; the later
+``SplitHostDevice`` pass extracts the resulting device region into a separate
+kernel. ``T.cta_id([4])`` specifies 4 CTAs along x, while
+``T.thread_id([256])`` specifies 256 threads per CTA. At this point, ``bx`` and
+``tx`` are still abstract TIRx identifiers.
+
+**2. ``LowerTIRx`` lowers the abstract identifiers to TIR thread bindings.** It
+binds ``bx`` to ``blockIdx.x`` and ``tx`` to ``threadIdx.x``. Omitting buffer
+declarations, the core computation is equivalent to:
 
 .. code-block:: python
 
-    with T.launch_thread("blockIdx.x", 1) as blockIdx_x:
-        threadIdx_x = T.launch_thread("threadIdx.x", 256)
-        bx: T.let = blockIdx_x
-        tx: T.let = threadIdx_x
-        B_1[threadIdx_x] = A_1[threadIdx_x] * T.float32(2.0)
+    with T.launch_thread("blockIdx.x", 4) as bx:
+        tx = T.launch_thread("threadIdx.x", 256)
+        B[bx * 256 + tx] = A[bx * 256 + tx] * T.float32(2.0)
 
-**经过 ``SplitHostDevice`` + ``MakePackedAPI`` 后**，一个函数变成了两个：
-一个 host launcher 和一个 device kernel：
+This is still TIR, not CUDA source code. The excerpt retains only the important
+mapping; the next section shows how to print the complete compiler output.
 
-.. code-block:: python
+**3. Later passes split host/device code and generate CUDA.** The compiler starts
+with one TIRx function. After ``LowerTIRx`` establishes thread bindings and a
+device region, ``SplitHostDevice`` produces two TIR functions (PrimFuncs):
 
-    @I.ir_module
-    class Module:
-        def main(...):          # host: packed-API launcher (computes the grid/block, launches)
-            ...
-        def scale_kernel(...):  # device: the __global__ body, run on the GPU
+.. code-block:: text
 
-随后 CUDA backend 会把 ``scale_kernel`` 渲染为 ``__global__`` 函数
-(``B_ptr[threadIdx.x] = A_ptr[threadIdx.x] * 2.0f``).
+    host launcher (generated from scale)
+      `-- launch scale_kernel with gridDim.x = 4 and blockDim.x = 256
 
-自行复现
---------
+    device scale_kernel
+      `-- each GPU thread multiplies one input element by 2
 
-你可以手动运行管线的任意前缀来检查某个阶段；这些文档里的 IR 片段就是这样生成的：
+The host function retains the kernel-launch logic, while the device function
+retains the elementwise computation. ``MakePackedAPI`` then adapts the host
+function to the uniform calling convention used by the TVM runtime. The device
+function proceeds to the CUDA backend, which generates code equivalent to:
+
+.. code-block:: cuda
+
+    __global__ void scale_kernel(float* A, float* B) {
+        int i = blockIdx.x * 256 + threadIdx.x;
+        B[i] = A[i] * 2.0f;
+    }
+
+In short, TIRx describes the thread organization and computation,
+``LowerTIRx`` turns abstract identifiers into TIR thread bindings,
+``SplitHostDevice`` separates CPU-side launch logic from GPU-side computation,
+and the CUDA backend finally emits CUDA source code.
+
+No bounds check is needed here because ``4 * 256`` is exactly 1,024. For a
+general length ``N``, choose the CTA count with ceiling division and guard the
+kernel body with ``i < N``.
+
+Inspecting intermediate IR and generated code
+----------------------------------------------
+
+To inspect an intermediate IR, run only the first few passes and stop before the
+rest of the pipeline. The following code first places ``scale`` in an
+``IRModule`` under the global name ``main``. The CUDA target selects the GPU
+backend, while ``with_host("llvm")`` selects LLVM for the CPU-side launcher.
+``BindTarget`` attaches both choices to the module, after which we run only
+``LowerTIRx``:
 
 .. code-block:: python
 
     from tvm.tirx import transform as TT
 
-    target = tvm.target.Target("cuda")
-    mod = TT.BindTarget(target.with_host("llvm"))(tvm.IRModule({"main": scale}))
-    mod = TT.LowerTIRx()(mod)         # tile primitives dispatched, layouts applied
-    print(mod.script())               # inspect the lowered TIRx IR
+    target = tvm.target.Target("cuda").with_host("llvm")
+    mod = tvm.IRModule({"main": scale})
+    mod = TT.BindTarget(target)(mod)
+    mod = TT.LowerTIRx()(mod)         # run LowerTIRx to lower abstract thread IDs
+    print(mod.script())               # inspect the IR after LowerTIRx
 
-或者编译整个 module 并读取生成的 CUDA：
+The output should contain thread bindings for ``blockIdx.x`` and ``threadIdx.x``;
+the original ``T.cta_id`` and ``T.thread_id`` calls should be gone.
+
+To inspect the final CUDA, run the complete pipeline. The host module in this
+example imports exactly one device module, so ``imports[0]`` is the generated
+CUDA module, and ``inspect_source()`` returns its source code:
 
 .. code-block:: python
 
     exe = tvm.compile(tvm.IRModule({"main": scale}), target=target, tir_pipeline="tirx")
-    print(exe.mod.imports[0].inspect_source())
+    cuda_mod = exe.mod.imports[0]
+    print(cuda_mod.inspect_source())
+
+The generated code should contain ``blockIdx.x``, ``threadIdx.x``, and the
+elementwise multiplication that doubles each input value.

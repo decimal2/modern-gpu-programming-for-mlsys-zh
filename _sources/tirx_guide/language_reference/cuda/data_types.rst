@@ -15,19 +15,22 @@
     specific language governing permissions and limitations
     under the License.
 
-数据类型与表达式
-================
+Data types and expressions
+==========================
 
-每个 TIRx 表达式都带有低层 **dtype** 和高层 **type**。
+Every TIRx expression carries a high-level **type**. Scalar and vector types
+also contain a low-level **dtype**.
 
-表达式 dtype
-------------
+Expression dtypes
+-----------------
 
-``PrimExpr`` 的 ``.dtype`` 是它的 scalar（或 vector）元素类型，例如
-``float32``、``float16``、``bfloat16``、``int32``、``uint8``、``bool``，
-低精度的 ``float8_e4m3fn`` / ``float4_e2m1fn``，``handle``（指针），以及
-``float32x4`` 这样的 vector 形式。每种都会打印为匹配的 CUDA 类型。下面分配了
-几种 dtype 的 local 和 shared buffer，并展示一次 vectorized ``float32x4`` load/store：
+A scalar or vector ``Expr`` exposes its ``PrimType`` through ``.ty`` and its
+element dtype through ``.ty.dtype`` — ``float32``, ``float16``, ``bfloat16``,
+``int32``, ``uint8``, ``bool``, the low-precision ``float8_e4m3fn`` /
+``float4_e2m1fn`` …, and vector forms such as ``float32x4``. (Pointer
+expressions instead have a ``PointerType``.) Each dtype prints to the matching
+CUDA type. Allocating local and shared buffers across several dtypes, plus a
+vectorized ``float32x4`` load/store:
 
 .. code-block:: python
 
@@ -47,7 +50,7 @@
         O.vstore([tx * 4], v[0])                     # vectorized store
         # ... (use f16/bf16/i32/u8/b1/sm) ...
 
-会 lower 为（生成的 CUDA，有删节）：
+lowers to (generated CUDA, elided):
 
 .. code-block:: c++
 
@@ -55,18 +58,18 @@
     nv_bfloat16   bf16_ptr[1];              // bfloat16
     int           i32_ptr[1];               // int32
     uchar         u8_ptr[1];                // uint8
-    signed char   b1_ptr[1];                // bool
+    bool          b1_ptr[1];                // bool
     __shared__ alignas(64) half sm_ptr[64]; // shared float16
     float4        v_ptr[1];                 // float32x4  (vector)
     v_ptr[0]                  = *(float4*)(A_ptr + tx * 4);   // vectorized load
     *(float4*)(O_ptr + tx * 4) = v_ptr[0];                   // vectorized store
 
-buffer 的 dtype 本身可以是 **vector type**：``T.alloc_local((1,), "float32x4")``
-会直接声明一个 ``float4`` register（用 ``v[0]`` 索引它），随后
-``float32x4`` ``vload`` / ``vstore`` 会把它作为一次 16-byte 访问搬运。
-vector dtype 并不绑定到 ``vload``，任何 buffer 或 scalar 都可以携带它。
+A buffer's dtype can itself be a **vector type**: ``T.alloc_local((1,), "float32x4")``
+declares a ``float4`` register directly (you index it as ``v[0]``), and a
+``float32x4`` ``vload`` / ``vstore`` then moves it as one 16-byte access. The vector
+dtype is not tied to ``vload`` — any buffer or scalar can carry it.
 
-因此 dtype → CUDA 的映射是：
+The resulting dtype → CUDA mapping is:
 
 .. list-table::
    :header-rows: 1
@@ -80,36 +83,45 @@ vector dtype 并不绑定到 ``vload``，任何 buffer 或 scalar 都可以携�
      - ``bfloat16`` → ``nv_bfloat16``
    * - ``int32`` → ``int``
      - ``uint8`` → ``uchar``
-     - ``bool`` → ``signed char``
+     - ``bool`` → ``bool``
    * - ``float32x4`` → ``float4``
-     - ``handle`` → ``T*`` (pointer)
+     - ``PointerType`` → ``T*``
      - (vector dtypes → CUDA vector types)
 
-dtype 与 type
+dtype vs type
 -------------
 
-``dtype`` 是 *低层* 概念，说明“这些 bit 是什么”。除此之外，一个值还有高层
-**type**：scalar 使用 ``PrimType(dtype)``，pointer 使用
-``PointerType(PrimType(dtype), scope)``。大多数表达式都是 scalar
-（``PrimType``）；类型系统主要在 **pointer** 上重要。
+The ``dtype`` is *low-level* — it says "what bits". An expression's ``.ty`` is
+its high-level **type**: ``PrimType(dtype)`` for a scalar or vector, or
+``PointerType(PrimType(dtype), scope)`` for a pointer. Most expressions have a
+``PrimType``; the distinction matters mainly for **pointers**.
 
-Pointer（``handle``）
-----------------------
+Pointers (``handle``)
+---------------------
 
-buffer 的 ``data``（即它的指针）是 pointer type 的 ``Var``，并且 **不可变**
-（指针永远不会被重新赋值）。这决定了获取指针的方式：
+A buffer value is a ``Var`` whose type is ``BufferType``. Its ``data`` property
+projects an **immutable**, pointer-typed ``Expr``; the projection itself need not
+be a ``Var``. That shapes how you obtain and reuse one:
 
-- ``T.alloc_buffer(...)`` 分配 storage，**并且** 定义它的 ``data`` 指针。
-- ``T.decl_buffer(..., data=ptr)`` 在已有指针 ``Var`` ``ptr`` 上声明 buffer。
-- 如果要用 pointer **expression** 支撑 buffer，例如 ``T.ptx.map_shared_rank``
-  （PTX ``mapa``）给出的另一个 cluster CTA 的 shared address，你必须先用
-  ``PointerType`` 的 ``T.let`` 把该表达式绑定到 pointer ``Var``（``data`` 必须是
-  ``Var``，不能是表达式）：
+- ``T.alloc_buffer(...)`` allocates storage **and** defines its ``data`` pointer.
+- ``T.decl_buffer(..., data=ptr)`` declares a buffer over an existing compatible
+  pointer expression ``ptr``.
+- To back a buffer with a pointer **expression** — e.g. ``T.ptx.map_shared_rank``
+  (PTX ``mapa``) giving another cluster CTA's shared address — convert the raw
+  ``uint64`` address returned by ``map_shared_rank`` to a pointer with the
+  intended element type and storage scope. The typed pointer expression can be
+  passed directly as ``data``; assigning it to an unannotated name first creates
+  an immutable ``Bind``:
 
   .. code-block:: python
 
-      from tvm.ir.type import PointerType, PrimType
+      from tvm.ir import PointerType, PrimType
 
-      ptr: T.let[T.Var(name="ptr", dtype=PointerType(PrimType("uint64")))] = \
-          T.reinterpret("handle", T.ptx.map_shared_rank(mbar.ptr_to([0]), 0))
+      ptr = T.reinterpret(
+          PointerType(PrimType("uint64"), "shared"),
+          T.ptx.map_shared_rank(mbar.ptr_to([0]), 0),
+      )
       remote_mbar = T.decl_buffer([1], "uint64", data=ptr, scope="shared")
+
+  Pointer bindings cannot be reassigned; use a new name for a different
+  pointer value.

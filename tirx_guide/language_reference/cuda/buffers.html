@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 
 
-<html lang="zh-CN" data-content_root="../../../" >
+<html lang="en" data-content_root="../../../" >
 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Buffer 与内存 &#8212; 面向 MLSys 的现代 GPU 编程</title>
+    <title>Buffers and memory &#8212; Modern GPU Programming For MLSys</title>
   
   
   
@@ -27,52 +27,58 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="../../../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/sphinx-book-theme.css?v=4418a689" />
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=5a4e551b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/demo-embed.css?v=654c0d46" />
   
   <!-- So that users can add custom icons -->
-  <script src="../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../../../_static/documentation_options.js?v=e645c8fa"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
-    <script src="../../../_static/translations.js?v=beaddf03"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'tirx_guide/language_reference/cuda/buffers';</script>
-    <script src="../../../_static/demo-embed.js?v=a8fcca60"></script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../../../_static/demo-embed.js?v=2d63667d"></script>
     <link rel="icon" href="../../../_static/mlc-favicon.ico"/>
-    <link rel="index" title="索引" href="../../../genindex.html" />
-    <link rel="search" title="搜索" href="../../../search.html" />
-    <link rel="next" title="控制流" href="control_flow.html" />
-    <link rel="prev" title="数据类型与表达式" href="data_types.html" />
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+    <link rel="next" title="Control flow" href="control_flow.html" />
+    <link rel="prev" title="Data types and expressions" href="data_types.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../../_static/searchtools.js"></script>
+    <script src="../../../_static/language_data.js"></script>
+    <script src="../../../searchindex.js"></script>
+  
   </head>
+  <body data-default-mode="">
   
   
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
 
-  
-  
-  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
-    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
-
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -94,11 +100,11 @@
   </dialog>
 
   <div class="pst-async-banner-revealer d-none">
-  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
     </header>
   
 
@@ -137,63 +143,64 @@
       
     
     
-    <img src="../../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
-    <img src="../../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="Modern GPU Programming For MLSys - Home"/>
+    <img src="../../../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="Modern GPU Programming For MLSys - Home"/>
   
   
 </a></div>
         <div class="sidebar-primary-item">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
- <span class="search-button__default-text">搜索</span>
+ <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_data_layout/index.html">数据布局及其记法</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_tmem/index.html">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_data_layout/index.html">Data Layout and Its Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_layout_generations/index.html">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_tmem/index.html">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_gemm_basics/index.html">Building a Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_gemm_async/index.html">Pipelining GEMM with TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../../../chapter_flash_attention/index.html">Flash Attention 4</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../../../appendix/index.html">参考</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../appendix/index.html">Overview</a></li>
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="../index.html">TIRx Language Reference</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="parser_utils.html">Parser utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="data_types.html">Data types and expressions</a></li>
+<li class="toctree-l2 current active"><a class="current reference internal" href="#">Buffers and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="control_flow.html">Control flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="threads_sync.html">CUDA C++/PTX intrinsics</a></li>
 </ul>
 </details></li>
-<li class="toctree-l1 current active has-children"><a class="reference internal" href="../index.html">TIRx 语言参考</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
-<li class="toctree-l2"><a class="reference internal" href="parser_utils.html">Parser 工具</a></li>
-<li class="toctree-l2"><a class="reference internal" href="data_types.html">数据类型与表达式</a></li>
-<li class="toctree-l2 current active"><a class="current reference internal" href="#">Buffer 与内存</a></li>
-<li class="toctree-l2"><a class="reference internal" href="control_flow.html">控制流</a></li>
-<li class="toctree-l2"><a class="reference internal" href="threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../appendix/benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../arch/index.html">Compiler Internals</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../arch/lowering_pipeline.html">TIRx Lowering Pipeline</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../appendix/debugging_warp_specialized.html">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 
     </div>
@@ -242,14 +249,118 @@
 <div class="article-header-buttons">
 
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/blob/main/./tirx_guide/language_reference/cuda/buffers.rst?plain=1" target="_blank"
+   class="btn btn-sm btn-source-file-button dropdown-item"
+   title="Show source"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-code"></i>
+  </span>
+<span class="btn__text-container">Show source</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/edit/main/./tirx_guide/language_reference/cuda/buffers.rst" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/issues/new?title=Issue%20on%20page%20%2Ftirx_guide/language_reference/cuda/buffers.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="window.location.href='../../../zh/tirx_guide/language_reference/cuda/buffers.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="切换到中文版"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
 </button>
 
 
-<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
 <button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
@@ -265,33 +376,33 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>Buffer 与内存</h1>
+    <h1>Buffers and memory</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
             
             <div>
-                <h2> 目录 </h2>
+                <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">声明 buffer</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-memory">Shared memory</a><ul class="visible nav section-nav flex-column">
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#declaring-buffers">Declaring buffers</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-memory">Shared memory</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#static">Static</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#dynamic">Dynamic</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pool">Pool 语法糖</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pool-sugar">Pool sugar</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registers">Registers</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registers">Registers</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scalar">Scalar</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#let"><code class="docutils literal notranslate"><span class="pre">let</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tensor-memory">Tensor memory</a><ul class="visible nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Pool</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tensor-memory">Tensor memory</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pool">Pool</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#buffer-api">Buffer API</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#buffer-apis">Buffer APIs</a></li>
 </ul>
             </nav>
         </div>
@@ -303,61 +414,62 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section id="buffer">
-<h1>Buffer 与内存<a class="headerlink" href="#buffer" title="Link to this heading">#</a></h1>
-<p>参数 buffer 用 <code class="docutils literal notranslate"><span class="pre">T.match_buffer</span></code> 绑定；scratch buffer 在函数 body 中通过下面两种
-声明 API 之一创建。用 <code class="docutils literal notranslate"><span class="pre">A[i,</span> <span class="pre">j]</span></code> 索引 buffer，用 <code class="docutils literal notranslate"><span class="pre">A[m0:m0+BM,</span> <span class="pre">0:BK]</span></code> 切片
-（一个 <code class="docutils literal notranslate"><span class="pre">BufferRegion</span></code>），并用 <code class="docutils literal notranslate"><span class="pre">A.ptr_to([i,</span> <span class="pre">j])</span></code> 取得指针，或用 <code class="docutils literal notranslate"><span class="pre">A.data</span></code>
-取得原始 data pointer。</p>
-<section id="id1">
-<h2>声明 buffer<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>创建 buffer 有两个基础 API：</p>
+  <section id="buffers-and-memory">
+<h1>Buffers and memory<a class="headerlink" href="#buffers-and-memory" title="Link to this heading">#</a></h1>
+<p>Parameter buffers are bound with <code class="docutils literal notranslate"><span class="pre">T.match_buffer</span></code>; scratch buffers are created
+in the body with one of two declaration APIs (below). Index a buffer with
+<code class="docutils literal notranslate"><span class="pre">A[i,</span> <span class="pre">j]</span></code>, slice it with <code class="docutils literal notranslate"><span class="pre">A[m0:m0+BM,</span> <span class="pre">0:BK]</span></code> (a <code class="docutils literal notranslate"><span class="pre">BufferRegion</span></code>), and take a
+pointer with <code class="docutils literal notranslate"><span class="pre">A.ptr_to([i,</span> <span class="pre">j])</span></code> or the raw data pointer <code class="docutils literal notranslate"><span class="pre">A.data</span></code>.</p>
+<section id="declaring-buffers">
+<h2>Declaring buffers<a class="headerlink" href="#declaring-buffers" title="Link to this heading">#</a></h2>
+<p>Two fundamental APIs create a buffer:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">T.alloc_buffer(shape,</span> <span class="pre">dtype,</span> <span class="pre">scope=...,</span> <span class="pre">...)</span></code> — <strong>分配新的 storage</strong>
-（发出一个 <code class="docutils literal notranslate"><span class="pre">AllocBuffer</span></code> node）并返回 <code class="docutils literal notranslate"><span class="pre">Buffer</span></code>。<code class="docutils literal notranslate"><span class="pre">T.alloc_shared</span></code> /
-<code class="docutils literal notranslate"><span class="pre">T.alloc_local</span></code> 只是带有 <code class="docutils literal notranslate"><span class="pre">scope=&quot;shared&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">scope=&quot;local&quot;</span></code> 的
-<code class="docutils literal notranslate"><span class="pre">alloc_buffer</span></code>。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">T.decl_buffer(shape,</span> <span class="pre">dtype,</span> <span class="pre">data=...,</span> <span class="pre">...)</span></code> — 在已有指针 <code class="docutils literal notranslate"><span class="pre">data</span></code> 上
-<strong>声明一个 view</strong> （不分配）；用于 alias 或 reinterpret storage，例如 pool 的
-子区域或 tensor-memory address。当 <code class="docutils literal notranslate"><span class="pre">data=None</span></code> 时，它会像 <code class="docutils literal notranslate"><span class="pre">alloc_buffer</span></code>
-一样分配。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">T.alloc_buffer(shape,</span> <span class="pre">dtype,</span> <span class="pre">scope=...,</span> <span class="pre">...)</span></code> — <strong>allocates new storage</strong>
+(emits an <code class="docutils literal notranslate"><span class="pre">AllocBuffer</span></code> node) and returns a buffer value: a <code class="docutils literal notranslate"><span class="pre">Var</span></code> whose
+type is <code class="docutils literal notranslate"><span class="pre">BufferType</span></code>. <code class="docutils literal notranslate"><span class="pre">T.alloc_shared</span></code> / <code class="docutils literal notranslate"><span class="pre">T.alloc_local</span></code> are just
+<code class="docutils literal notranslate"><span class="pre">alloc_buffer</span></code> with <code class="docutils literal notranslate"><span class="pre">scope=&quot;shared&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">scope=&quot;local&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">T.decl_buffer(shape,</span> <span class="pre">dtype,</span> <span class="pre">data=...,</span> <span class="pre">...)</span></code> — <strong>declares a view</strong> over an
+existing pointer <code class="docutils literal notranslate"><span class="pre">data</span></code> (no allocation); use it to alias or reinterpret
+storage — a sub-region of a pool, or a tensor-memory address. For ordinary
+scopes, <code class="docutils literal notranslate"><span class="pre">data=None</span></code> allocates like <code class="docutils literal notranslate"><span class="pre">alloc_buffer</span></code>. Tensor memory is the
+exception: it uses <code class="docutils literal notranslate"><span class="pre">allocated_addr</span></code> as described below.</p></li>
 </ul>
-<p>buffer 的 <code class="docutils literal notranslate"><span class="pre">data</span></code> 指针是不可变的 <code class="docutils literal notranslate"><span class="pre">Var``（``alloc_buffer</span></code> 会定义它；
-<code class="docutils literal notranslate"><span class="pre">decl_buffer</span></code> 接收它）。如果要用 pointer <em>expression</em> 支撑 buffer，需要先绑定
-它，见 <a class="reference internal" href="data_types.html"><span class="doc">数据类型与表达式</span></a>。</p>
-<p>两者共享同一种 descriptor；最重要的参数如下：</p>
+<p>A buffer’s <code class="docutils literal notranslate"><span class="pre">data</span></code> property is an immutable, typed pointer <code class="docutils literal notranslate"><span class="pre">Expr</span></code>; it need not
+be a <code class="docutils literal notranslate"><span class="pre">Var</span></code>. <code class="docutils literal notranslate"><span class="pre">decl_buffer</span></code> accepts a compatible pointer expression directly —
+see <a class="reference internal" href="data_types.html"><span class="doc">Data types and expressions</span></a>.</p>
+<p>Both share one descriptor; the parameters that matter most:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 28.0%" />
 <col style="width: 72.0%" />
 </colgroup>
 <thead>
-<tr class="row-odd"><th class="head"><p>参数</p></th>
-<th class="head"><p>含义</p></th>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Meaning</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dtype</span></code></p></td>
-<td><p>元素类型，例如 <code class="docutils literal notranslate"><span class="pre">&quot;float32&quot;</span></code>、<code class="docutils literal notranslate"><span class="pre">&quot;float16&quot;</span></code>、<code class="docutils literal notranslate"><span class="pre">&quot;float4_e2m1fn&quot;</span></code> 等</p></td>
+<td><p>element type — <code class="docutils literal notranslate"><span class="pre">&quot;float32&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;float16&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;float4_e2m1fn&quot;</span></code>, …</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shape</span></code></p></td>
-<td><p>逻辑 shape（extent 元组）</p></td>
+<td><p>logical shape (a tuple of extents)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">layout</span></code></p></td>
-<td><p>物理映射（<a class="reference internal" href="../../../chapter_tirx_layout_api/index.html#chap-tirx-layout-api"><span class="std std-ref">TileLayout</span></a>）；<code class="docutils literal notranslate"><span class="pre">&quot;default&quot;</span></code> =
-dense row-major</p></td>
+<td><p>physical mapping (<a class="reference internal" href="../../../chapter_tirx_layout_api/index.html#chap-tirx-layout-api"><span class="std std-ref">TileLayout</span></a>); <code class="docutils literal notranslate"><span class="pre">&quot;default&quot;</span></code> = dense
+row-major</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">elem_offset</span></code> / <code class="docutils literal notranslate"><span class="pre">allocated_addr</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">elem_offset``（或</span> <span class="pre">``byte_offset</span></code>）把 <em>view</em> 放在 <code class="docutils literal notranslate"><span class="pre">data</span></code> 内的某个偏移；
-<code class="docutils literal notranslate"><span class="pre">allocated_addr</span></code> 携带预先分配的地址（tensor memory）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">elem_offset</span></code> (or <code class="docutils literal notranslate"><span class="pre">byte_offset</span></code>) places a <em>view</em> at an offset into
+<code class="docutils literal notranslate"><span class="pre">data</span></code>; <code class="docutils literal notranslate"><span class="pre">allocated_addr</span></code> carries a pre-assigned address (tensor memory)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">align</span></code></p></td>
-<td><p>data pointer 的对齐，单位是 byte</p></td>
+<td><p>alignment of the data pointer, in bytes</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">scope</span></code> 参数选择 memory space：</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">scope</span></code> argument selects the memory space:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 26.0%" />
@@ -366,8 +478,8 @@ dense row-major</p></td>
 </colgroup>
 <thead>
 <tr class="row-odd"><th class="head"><p>Scope</p></th>
-<th class="head"><p>简写</p></th>
-<th class="head"><p>内存</p></th>
+<th class="head"><p>Shorthand</p></th>
+<th class="head"><p>Memory</p></th>
 </tr>
 </thead>
 <tbody>
@@ -377,47 +489,48 @@ dense row-major</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;shared&quot;</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">T.alloc_shared</span></code></p></td>
-<td><p>static shared memory（<code class="docutils literal notranslate"><span class="pre">__shared__</span></code>）</p></td>
+<td><p>static shared memory (<code class="docutils literal notranslate"><span class="pre">__shared__</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;shared.dyn&quot;</span></code></p></td>
 <td><p>(pool)</p></td>
-<td><p>dynamic shared memory（pooled，见下文）</p></td>
+<td><p>dynamic shared memory (pooled — see below)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;local&quot;</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">T.alloc_local</span></code></p></td>
-<td><p>per-thread register</p></td>
+<td><p>per-thread registers</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;tmem&quot;</span></code></p></td>
 <td><p>(TMEM pool)</p></td>
-<td><p>Blackwell tensor memory（见下文）</p></td>
+<td><p>Blackwell tensor memory (see below)</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">A</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">,</span> <span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="s2">&quot;float16&quot;</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>   <span class="c1"># parameter buffer</span>
-<span class="n">As</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_shared</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BK</span><span class="p">),</span> <span class="s2">&quot;float16&quot;</span><span class="p">)</span>                 <span class="c1"># new shared tile</span>
-<span class="n">acc</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">4</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>                     <span class="c1"># register accumulator</span>
-<span class="n">view</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BK</span><span class="p">),</span> <span class="s2">&quot;float16&quot;</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">As</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>  <span class="c1"># a view over As</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">A</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">,</span> <span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="s2">"float16"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>   <span class="c1"># parameter buffer</span>
+<span class="n">As</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_shared</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BK</span><span class="p">),</span> <span class="s2">"float16"</span><span class="p">)</span>                 <span class="c1"># new shared tile</span>
+<span class="n">acc</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">4</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">)</span>                     <span class="c1"># register accumulator</span>
+<span class="n">view</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BK</span><span class="p">),</span> <span class="s2">"float16"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">As</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>  <span class="c1"># a view over As</span>
 </pre></div>
 </div>
-<p><strong>基于 ptr 的 buffer 只是指针上的 metadata。</strong> 对任意 non-tmem buffer，声明就是
-一个指针加一个 layout，索引会解析为地址:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">addr</span><span class="p">(</span><span class="n">buffer</span><span class="p">[</span><span class="n">coord</span><span class="p">])</span> <span class="o">=</span> <span class="n">buffer</span><span class="o">.</span><span class="n">data</span> <span class="o">+</span> <span class="n">elem_offset</span> <span class="o">+</span> <span class="n">layout</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">coord</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="n">shape</span><span class="p">)[</span><span class="s2">&quot;m&quot;</span><span class="p">]</span>
+<p><strong>A ptr-based buffer is just metadata over a pointer.</strong> For any non-tmem buffer,
+the declaration is a pointer plus a layout, and indexing resolves to an address:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">addr</span><span class="p">(</span><span class="n">buffer</span><span class="p">[</span><span class="n">coord</span><span class="p">])</span> <span class="o">=</span> <span class="n">buffer</span><span class="o">.</span><span class="n">data</span> <span class="o">+</span> <span class="n">elem_offset</span> <span class="o">+</span> <span class="n">layout</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="o">*</span><span class="n">coord</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="n">shape</span><span class="p">)[</span><span class="s2">"m"</span><span class="p">]</span>
 </pre></div>
 </div>
-<p>（<code class="docutils literal notranslate"><span class="pre">layout.apply</span></code> 返回 per-axis mapping；其中 <code class="docutils literal notranslate"><span class="pre">&quot;m&quot;</span></code> 分量就是 element offset。）
-因此，<em>同一个</em> 逻辑访问会纯粹根据 buffer metadata 编译成不同的地址算术。
-在一个 4×8 区域上写 <code class="docutils literal notranslate"><span class="pre">B[i,</span> <span class="pre">j]</span> <span class="pre">=</span> <span class="pre">A[i,</span> <span class="pre">j]</span> <span class="pre">+</span> <span class="pre">1</span></code>，若 <code class="docutils literal notranslate"><span class="pre">B</span></code> 用四种方式声明：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tvm.tirx.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">TileLayout</span><span class="p">,</span> <span class="n">S</span>
+<p>(<code class="docutils literal notranslate"><span class="pre">layout.apply</span></code> returns the per-axis mapping; its <code class="docutils literal notranslate"><span class="pre">&quot;m&quot;</span></code> component is the
+element offset.) So the <em>same</em> logical access compiles to different address
+arithmetic depending purely on the buffer’s metadata. Writing
+<code class="docutils literal notranslate"><span class="pre">B[i,</span> <span class="pre">j]</span> <span class="pre">=</span> <span class="pre">A[i,</span> <span class="pre">j]</span> <span class="pre">+</span> <span class="pre">1</span></code> over a 4×8 region, with <code class="docutils literal notranslate"><span class="pre">B</span></code> declared four ways:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tvm.tirx.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">TileLayout</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">laneid</span>
 
-<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>                                       <span class="c1"># row-major</span>
-<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">):(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">)]))</span>  <span class="c1"># column-major</span>
-<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">elem_offset</span><span class="o">=</span><span class="mi">64</span><span class="p">)</span>                       <span class="c1"># shifted view</span>
-<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">):(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span> <span class="c1"># row stride 16</span>
+<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">"float32"</span><span class="p">)</span>                                       <span class="c1"># row-major</span>
+<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">):(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">)]))</span>  <span class="c1"># column-major</span>
+<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">elem_offset</span><span class="o">=</span><span class="mi">64</span><span class="p">)</span>                       <span class="c1"># shifted view</span>
+<span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">):(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span> <span class="c1"># row stride 16</span>
 </pre></div>
 </div>
-<p>每种都会让 <code class="docutils literal notranslate"><span class="pre">B[i,</span> <span class="pre">j]</span></code> 在生成的 CUDA 中 lower 为不同索引（<code class="docutils literal notranslate"><span class="pre">A[i,</span> <span class="pre">j]</span></code> load
-仍然是 <code class="docutils literal notranslate"><span class="pre">i*8</span> <span class="pre">+</span> <span class="pre">j</span></code>，只有 <code class="docutils literal notranslate"><span class="pre">B</span></code> 的 metadata 改变了）：</p>
+<p>each makes <code class="docutils literal notranslate"><span class="pre">B[i,</span> <span class="pre">j]</span></code> lower to a different index in the generated CUDA (the
+<code class="docutils literal notranslate"><span class="pre">A[i,</span> <span class="pre">j]</span></code> load stays <code class="docutils literal notranslate"><span class="pre">i*8</span> <span class="pre">+</span> <span class="pre">j</span></code> — only <code class="docutils literal notranslate"><span class="pre">B</span></code>’s metadata changed):</p>
 <div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="n">B_ptr</span><span class="p">[((</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">)]</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="p">...;</span><span class="w">   </span><span class="c1">// row-major:        i*8 + j</span>
 <span class="n">B_ptr</span><span class="p">[((</span><span class="n">j</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="p">)]</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="p">...;</span><span class="w">   </span><span class="c1">// column-major:     j*4 + i</span>
 <span class="n">B_ptr</span><span class="p">[(((</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">64</span><span class="p">)]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">...;</span><span class="w">   </span><span class="c1">// elem_offset=64:   i*8 + j + 64</span>
@@ -427,28 +540,28 @@ dense row-major</p></td>
 </section>
 <section id="shared-memory">
 <h2>Shared memory<a class="headerlink" href="#shared-memory" title="Link to this heading">#</a></h2>
-<p>Shared memory 有两种形式：<strong>static**（compile time 固定）和 **dynamic</strong>
-（launch 时确定大小），另有一个 pool helper 用来管理 dynamic 情况。</p>
+<p>Shared memory comes in two flavors — <strong>static</strong> (fixed at compile time) and
+<strong>dynamic</strong> (sized at launch) — plus a pool helper that manages the dynamic case.</p>
 <section id="static">
 <h3>Static<a class="headerlink" href="#static" title="Link to this heading">#</a></h3>
-<p>最简单的 shared buffer 是 <strong>static</strong> buffer：<code class="docutils literal notranslate"><span class="pre">T.alloc_shared``（即</span>
-<span class="pre">``scope=&quot;shared&quot;</span></code>），大小在 compile time 确定。先把数据 stage 进去，用
-<code class="docutils literal notranslate"><span class="pre">cta_sync</span></code> 让整个 block 看到写入，然后再读回：</p>
+<p>The simplest shared buffer is a <strong>static</strong> one — <code class="docutils literal notranslate"><span class="pre">T.alloc_shared</span></code> (that is,
+<code class="docutils literal notranslate"><span class="pre">scope=&quot;shared&quot;</span></code>), sized at compile time. Stage data into it, <code class="docutils literal notranslate"><span class="pre">cta_sync</span></code> so the
+whole block sees the writes, then read it back:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@T</span><span class="o">.</span><span class="n">prim_func</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">smem_demo</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">handle</span><span class="p">,</span> <span class="n">B_ptr</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">handle</span><span class="p">):</span>
-    <span class="n">A</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>
-    <span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">B_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>
+    <span class="n">A</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">A_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">)</span>
+    <span class="n">B</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">match_buffer</span><span class="p">(</span><span class="n">B_ptr</span><span class="p">,</span> <span class="p">(</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">)</span>
     <span class="n">T</span><span class="o">.</span><span class="n">device_entry</span><span class="p">()</span>
     <span class="n">bx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id</span><span class="p">([</span><span class="mi">1</span><span class="p">])</span>
     <span class="n">tx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">thread_id</span><span class="p">([</span><span class="mi">128</span><span class="p">])</span>
-    <span class="n">sm</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_shared</span><span class="p">((</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>   <span class="c1"># static shared memory</span>
+    <span class="n">sm</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_shared</span><span class="p">((</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">)</span>   <span class="c1"># static shared memory</span>
     <span class="n">sm</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">A</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span>
     <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cta_sync</span><span class="p">()</span>
     <span class="n">B</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">sm</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">*</span> <span class="n">T</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>它会 lower 为普通 <code class="docutils literal notranslate"><span class="pre">__shared__</span></code> 数组（生成的 CUDA，省略样板代码）：</p>
-<div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="k">extern</span><span class="w"> </span><span class="s">&quot;C&quot;</span><span class="w"> </span><span class="n">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">__launch_bounds__</span><span class="p">(</span><span class="mi">128</span><span class="p">)</span>
+<p>It lowers to a plain <code class="docutils literal notranslate"><span class="pre">__shared__</span></code> array (generated CUDA, boilerplate elided):</p>
+<div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="n">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">__launch_bounds__</span><span class="p">(</span><span class="mi">128</span><span class="p">)</span>
 <span class="n">smem_demo_kernel</span><span class="p">(</span><span class="kt">float</span><span class="o">*</span><span class="w"> </span><span class="n">__restrict__</span><span class="w"> </span><span class="n">A_ptr</span><span class="p">,</span><span class="w"> </span><span class="kt">float</span><span class="o">*</span><span class="w"> </span><span class="n">__restrict__</span><span class="w"> </span><span class="n">B_ptr</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="kt">int</span><span class="p">)</span><span class="n">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">);</span>
 <span class="w">  </span><span class="n">__shared__</span><span class="w"> </span><span class="nf">alignas</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">sm_ptr</span><span class="p">[</span><span class="mi">128</span><span class="p">];</span><span class="w">      </span><span class="c1">// T.alloc_shared</span>
@@ -461,22 +574,22 @@ dense row-major</p></td>
 </section>
 <section id="dynamic">
 <h3>Dynamic<a class="headerlink" href="#dynamic" title="Link to this heading">#</a></h3>
-<p><strong>Dynamic</strong> shared memory（<code class="docutils literal notranslate"><span class="pre">scope=&quot;shared.dyn&quot;</span></code>）的大小按 launch 决定
-（<code class="docutils literal notranslate"><span class="pre">sharedMemBytes</span></code> launch 参数），而不是在 compile time 确定。一个 kernel
-<strong>只能有一个</strong> dynamic-shared allocation，即 <em>arena</em>。因此你只分配一次，然后
-把每个 buffer <code class="docutils literal notranslate"><span class="pre">decl</span></code> 成指向它的 view：使用 <code class="docutils literal notranslate"><span class="pre">T.decl_buffer</span></code>，令 <code class="docutils literal notranslate"><span class="pre">data=</span></code>
-为 arena pointer，并给出 <code class="docutils literal notranslate"><span class="pre">elem_offset</span></code>：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">arena</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_buffer</span><span class="p">((</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;shared.dyn&quot;</span><span class="p">)</span>   <span class="c1"># the one arena</span>
-<span class="n">As</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="mi">64</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">arena</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;shared.dyn&quot;</span><span class="p">)</span>                 <span class="c1"># offset 0</span>
-<span class="n">Bs</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="mi">64</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">arena</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">elem_offset</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;shared.dyn&quot;</span><span class="p">)</span> <span class="c1"># offset 64</span>
+<p><strong>Dynamic</strong> shared memory (<code class="docutils literal notranslate"><span class="pre">scope=&quot;shared.dyn&quot;</span></code>) is sized per launch (the
+<code class="docutils literal notranslate"><span class="pre">sharedMemBytes</span></code> launch parameter), not at compile time. A kernel may have <strong>only
+one</strong> dynamic-shared allocation — the <em>arena</em>. So you allocate it once and <code class="docutils literal notranslate"><span class="pre">decl</span></code>
+each buffer as a view into it: <code class="docutils literal notranslate"><span class="pre">T.decl_buffer</span></code> with <code class="docutils literal notranslate"><span class="pre">data=</span></code> the arena pointer
+and an <code class="docutils literal notranslate"><span class="pre">elem_offset</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">arena</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_buffer</span><span class="p">((</span><span class="mi">128</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"shared.dyn"</span><span class="p">)</span>   <span class="c1"># the one arena</span>
+<span class="n">As</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="mi">64</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">arena</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"shared.dyn"</span><span class="p">)</span>                 <span class="c1"># offset 0</span>
+<span class="n">Bs</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="mi">64</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">arena</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">elem_offset</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"shared.dyn"</span><span class="p">)</span> <span class="c1"># offset 64</span>
 <span class="n">As</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">A</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span>
 <span class="n">Bs</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">B</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span>
 <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cta_sync</span><span class="p">()</span>
 <span class="n">C</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">As</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">+</span> <span class="n">Bs</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span>
 </pre></div>
 </div>
-<p>两个 view 共享同一个 <code class="docutils literal notranslate"><span class="pre">extern</span> <span class="pre">__shared__</span></code> arena（生成的 CUDA，省略样板代码；
-为清晰起见 arena 命名为 <code class="docutils literal notranslate"><span class="pre">smem</span></code>）：</p>
+<p>Both views share the single <code class="docutils literal notranslate"><span class="pre">extern</span> <span class="pre">__shared__</span></code> arena (generated CUDA,
+boilerplate elided; arena named <code class="docutils literal notranslate"><span class="pre">smem</span></code> for clarity):</p>
 <div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="k">extern</span><span class="w"> </span><span class="n">__shared__</span><span class="w"> </span><span class="nf">__align__</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">smem</span><span class="p">[];</span><span class="w">   </span><span class="c1">// the one dynamic-shared arena</span>
 <span class="n">smem</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="n">A_ptr</span><span class="p">[</span><span class="n">tx</span><span class="p">];</span><span class="w">                       </span><span class="c1">// As — view at offset 0</span>
 <span class="n">smem</span><span class="p">[</span><span class="n">tx</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">64</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B_ptr</span><span class="p">[</span><span class="n">tx</span><span class="p">];</span><span class="w">                       </span><span class="c1">// Bs — view at offset 64</span>
@@ -484,52 +597,53 @@ dense row-major</p></td>
 <span class="n">C_ptr</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">smem</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">smem</span><span class="p">[</span><span class="n">tx</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">64</span><span class="p">];</span>
 </pre></div>
 </div>
-<p>（两次单独的 <code class="docutils literal notranslate"><span class="pre">alloc_buffer(scope=&quot;shared.dyn&quot;)</span></code> 调用是错误的，<em>只允许一次
-dynamic shared memory allocation</em>。）因此 static shared memory 在 compile time
-确定大小（<code class="docutils literal notranslate"><span class="pre">__shared__</span> <span class="pre">T</span> <span class="pre">x[N];</span></code>）；dynamic shared memory 则是这个 launch-sized
-arena，内部按 offset 声明 view。</p>
+<p>(Two separate <code class="docutils literal notranslate"><span class="pre">alloc_buffer(scope=&quot;shared.dyn&quot;)</span></code> calls are an error — <em>only one
+dynamic shared memory allocation is allowed</em>.) So static shared memory is sized at compile
+time (<code class="docutils literal notranslate"><span class="pre">__shared__</span> <span class="pre">T</span> <span class="pre">x[N];</span></code>); dynamic shared memory is this one launch-sized arena
+with views decl’d at offsets inside it.</p>
 <div class="admonition note">
-<p class="admonition-title">备注</p>
-<p><strong>TVM 如何标注 dynamic-shared 大小。</strong> arena 的大小在 compile time 已知
-（这里 <code class="docutils literal notranslate"><span class="pre">128</span></code> 个 float = <code class="docutils literal notranslate"><span class="pre">512</span></code> byte）。lowering 期间，TVM 会把
-<code class="docutils literal notranslate"><span class="pre">&quot;tirx.use_dyn_shared_memory&quot;</span></code> tag 追加到 device kernel 的
-<code class="docutils literal notranslate"><span class="pre">tirx.kernel_launch_params</span></code>，host launcher 会计算总 byte 数，并把它作为
-最后一个 launch argument 传入：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># device kernel attribute:</span>
-<span class="s2">&quot;tirx.kernel_launch_params&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;blockIdx.x&quot;</span><span class="p">,</span> <span class="s2">&quot;threadIdx.x&quot;</span><span class="p">,</span> <span class="s2">&quot;tirx.use_dyn_shared_memory&quot;</span><span class="p">]</span>
+<p class="admonition-title">Note</p>
+<p><strong>How TVM annotates the dynamic-shared size.</strong> The arena’s size is known at
+compile time (here <code class="docutils literal notranslate"><span class="pre">128</span></code> floats = <code class="docutils literal notranslate"><span class="pre">512</span></code> bytes). During lowering TVM appends
+a <code class="docutils literal notranslate"><span class="pre">&quot;tirx.use_dyn_shared_memory&quot;</span></code> tag to the device kernel’s
+<code class="docutils literal notranslate"><span class="pre">tirx.kernel_launch_params</span></code>, and the host launcher computes the total bytes and
+passes them as the last launch argument:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># device kernel attribute:
+"tirx.kernel_launch_params": ["blockIdx.x", "threadIdx.x", "tirx.use_dyn_shared_memory"]
 
-<span class="c1"># host-side launch call  (..., gridDim.x, blockDim.x, dyn_shared_bytes):</span>
-<span class="n">T</span><span class="o">.</span><span class="n">call_packed</span><span class="p">(</span><span class="s2">&quot;dyn_kernel&quot;</span><span class="p">,</span> <span class="n">A</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">B</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">C</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="mi">512</span><span class="p">)</span>
+# host-side launch call  (..., gridDim.x, blockDim.x, dyn_shared_bytes):
+T.call_packed("dyn_kernel", A.data, B.data, C.data, 1, 64, 512)
 </pre></div>
 </div>
-<p>运行时，这个 <code class="docutils literal notranslate"><span class="pre">512</span></code> 会成为 <code class="docutils literal notranslate"><span class="pre">cuLaunchKernelEx</span></code> 调用中的
-<code class="docutils literal notranslate"><span class="pre">config.sharedMemBytes</span></code>。你永远不需要手动设置它，它由 <code class="docutils literal notranslate"><span class="pre">shared.dyn</span></code>
-allocation 的大小推导出来。</p>
+<p>At run time that <code class="docutils literal notranslate"><span class="pre">512</span></code> becomes <code class="docutils literal notranslate"><span class="pre">config.sharedMemBytes</span></code> in the
+<code class="docutils literal notranslate"><span class="pre">cuLaunchKernelEx</span></code> call. You never set it by hand — it is derived from the
+<code class="docutils literal notranslate"><span class="pre">shared.dyn</span></code> allocation’s size.</p>
 </div>
 </section>
-<section id="pool">
-<h3>Pool 语法糖<a class="headerlink" href="#pool" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">T.SMEMPool</span></code> 会自动处理 arena bookkeeping：它以 bump allocation 方式分配
-offset，因此你不需要手写 <code class="docutils literal notranslate"><span class="pre">decl</span></code> view。除 <code class="docutils literal notranslate"><span class="pre">alloc</span></code> / <code class="docutils literal notranslate"><span class="pre">commit</span></code> 外，它还提供
-per-buffer <code class="docutils literal notranslate"><span class="pre">align=</span></code>、为你构造 MMA-compatible swizzle layout 的 <code class="docutils literal notranslate"><span class="pre">alloc_mma</span></code>
-helper，以及用于回退 cursor 并复用空间的 <code class="docutils literal notranslate"><span class="pre">move_base_to</span></code>：</p>
+<section id="pool-sugar">
+<h3>Pool sugar<a class="headerlink" href="#pool-sugar" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">T.SMEMPool</span></code> automates that arena bookkeeping — it bump-allocates the offsets so
+you don’t <code class="docutils literal notranslate"><span class="pre">decl</span></code> views by hand. Beyond <code class="docutils literal notranslate"><span class="pre">alloc</span></code> / <code class="docutils literal notranslate"><span class="pre">commit</span></code>, it offers
+per-buffer <code class="docutils literal notranslate"><span class="pre">align=</span></code>, an <code class="docutils literal notranslate"><span class="pre">alloc_tcgen05_mma_AB</span></code> helper that builds an MMA-compatible
+swizzle layout for you, and <code class="docutils literal notranslate"><span class="pre">move_base_to</span></code> to rewind the cursor and reuse space:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pool</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">SMEMPool</span><span class="p">()</span>                          <span class="c1"># bump allocator over shared.dyn</span>
-<span class="n">As</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BK</span><span class="p">),</span> <span class="s2">&quot;float16&quot;</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>   <span class="c1"># carve a tile</span>
-<span class="n">Bs</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">BK</span><span class="p">,</span> <span class="n">BN</span><span class="p">),</span> <span class="s2">&quot;float16&quot;</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>
-<span class="n">Cs</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc_mma</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BN</span><span class="p">),</span> <span class="s2">&quot;float16&quot;</span><span class="p">)</span>     <span class="c1"># MMA-compatible, swizzle inferred</span>
-<span class="n">pool</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>                                 <span class="c1"># finalize the pool&#39;s size</span>
+<span class="n">As</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BK</span><span class="p">),</span> <span class="s2">"float16"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>   <span class="c1"># carve a tile</span>
+<span class="n">Bs</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">BK</span><span class="p">,</span> <span class="n">BN</span><span class="p">),</span> <span class="s2">"float16"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>
+<span class="n">Cs</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc_tcgen05_mma_AB</span><span class="p">((</span><span class="n">BM</span><span class="p">,</span> <span class="n">BN</span><span class="p">),</span> <span class="s2">"float16"</span><span class="p">)</span>  <span class="c1"># MMA-compatible, swizzle inferred</span>
+<span class="n">pool</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>                                 <span class="c1"># finalize the pool's size</span>
 <span class="c1"># pool.move_base_to(offset) rewinds the cursor to reuse space</span>
 </pre></div>
 </div>
-<p>TMEM pool（见下文 <a class="reference internal" href="#tensor-memory">Tensor memory</a>）构建在 <code class="docutils literal notranslate"><span class="pre">SMEMPool</span></code> 之上。</p>
+<p>The TMEM pool (<a class="reference internal" href="#tensor-memory">Tensor memory</a>, below) is layered on top of an <code class="docutils literal notranslate"><span class="pre">SMEMPool</span></code>.</p>
 </section>
 </section>
 <section id="registers">
 <h2>Registers<a class="headerlink" href="#registers" title="Link to this heading">#</a></h2>
-<p>Per-thread scratch 位于 register 中。使用 <code class="docutils literal notranslate"><span class="pre">T.alloc_local(shape,</span> <span class="pre">dtype)</span></code>
-（即 <code class="docutils literal notranslate"><span class="pre">scope=&quot;local&quot;</span></code>）分配：它是每个线程私有的，并会 lower 为保存在
-register 中的 local array。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">r</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">4</span><span class="p">,),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>   <span class="c1"># per-thread register array</span>
+<p>Per-thread scratch uses <code class="docutils literal notranslate"><span class="pre">local</span></code> scope. Allocate it with <code class="docutils literal notranslate"><span class="pre">T.alloc_local(shape,</span>
+<span class="pre">dtype)</span></code> (i.e. <code class="docutils literal notranslate"><span class="pre">scope=&quot;local&quot;</span></code>): it is private to each thread. Statically indexed
+local arrays are normally scalarized into registers, while dynamically indexed
+arrays or values under high register pressure may use local memory.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">r</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">4</span><span class="p">,),</span> <span class="s2">"float32"</span><span class="p">)</span>   <span class="c1"># per-thread register array</span>
 <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">T</span><span class="o">.</span><span class="n">unroll</span><span class="p">(</span><span class="mi">4</span><span class="p">):</span>
     <span class="n">r</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">A</span><span class="p">[</span><span class="n">tx</span><span class="p">,</span> <span class="n">k</span><span class="p">]</span>
 <span class="c1"># ... compute on r[0..3] ...</span>
@@ -542,200 +656,213 @@ register 中的 local array。</p>
 </pre></div>
 </div>
 <div class="admonition note">
-<p class="admonition-title">备注</p>
-<p><code class="docutils literal notranslate"><span class="pre">alignas(64)</span></code> 是 <em>默认</em> buffer alignment：buffer 的 <code class="docutils literal notranslate"><span class="pre">data_alignment</span></code>
-默认是 <code class="docutils literal notranslate"><span class="pre">runtime::kAllocAlignment``（64</span> <span class="pre">byte），CUDA</span> <span class="pre">codegen</span> <span class="pre">会把它盖到每个</span>
-<span class="pre">allocation</span> <span class="pre">上，包括这个对齐没有意义的</span> <span class="pre">per-thread</span> <span class="pre">``local</span></code> array。对这些
-register-resident array 来说，它 <strong>没有性能影响</strong>：静态可解析索引的
-thread-local array 会被 nvcc/ptxas 提升到 register（scalar replacement of
-aggregates，SROA），因此它从不驻留在可寻址 local memory 中，对齐是 no-op。
-（若动态索引数组 spill 到 local memory，确实会带上这个过度对齐，但那是不常见
-情况。）register local 的这种过度对齐是一个已知粗糙边角，我们计划修复
-（对 <code class="docutils literal notranslate"><span class="pre">local</span></code> scope 使用 dtype 的自然对齐）。</p>
+<p class="admonition-title">Note</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">alignas(64)</span></code> is the <em>default</em> buffer alignment — a buffer’s
+<code class="docutils literal notranslate"><span class="pre">data_alignment</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">runtime::kAllocAlignment</span></code> (64 bytes), and the
+CUDA codegen stamps it onto every allocation, including per-thread <code class="docutils literal notranslate"><span class="pre">local</span></code>
+arrays where it is meaningless. For these register-resident arrays it has <strong>no
+performance impact</strong>: a thread-local array with statically-resolvable indices is
+promoted to registers by nvcc/ptxas (scalar replacement of aggregates, SROA), so
+it never lives in addressable local memory and the alignment is a no-op. (A
+dynamically-indexed array that spilled to local memory would actually pick up the
+over-alignment, but that is the unusual case.) This over-alignment of register
+locals is a known rough edge we plan to fix (use the dtype’s natural alignment
+for <code class="docutils literal notranslate"><span class="pre">local</span></code> scope).</p>
 </div>
 <section id="scalar">
 <h3>Scalar<a class="headerlink" href="#scalar" title="Link to this heading">#</a></h3>
-<p>scalar 只是一个 <strong>单元素</strong> register array。严格来说，你不需要单独的概念。你可以
-分配一个 size-1 的 <code class="docutils literal notranslate"><span class="pre">local</span></code> buffer 并索引 <code class="docutils literal notranslate"><span class="pre">[0]</span></code>：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phase</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">&quot;int32&quot;</span><span class="p">)</span>   <span class="c1"># 1-element register array</span>
+<p>A scalar is just a register array with <strong>one element</strong> — strictly, you don’t need a
+separate concept. You can allocate a size-1 <code class="docutils literal notranslate"><span class="pre">local</span></code> buffer and index <code class="docutils literal notranslate"><span class="pre">[0]</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phase</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"int32"</span><span class="p">)</span>   <span class="c1"># 1-element register array</span>
 <span class="n">phase</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
 <span class="k">while</span> <span class="n">phase</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">4</span><span class="p">:</span>
     <span class="n">acc</span> <span class="o">=</span> <span class="n">acc</span> <span class="o">+</span> <span class="n">A</span><span class="p">[</span><span class="n">tx</span><span class="p">,</span> <span class="n">phase</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
     <span class="n">phase</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
 </pre></div>
 </div>
-<p>但到处写 <code class="docutils literal notranslate"><span class="pre">phase[0]</span></code> 很笨重，所以 <strong>scalar</strong> 正是这件事的语法糖：一个可以
-<strong>按名字</strong> 读写的单元素 register buffer：</p>
+<p>But writing <code class="docutils literal notranslate"><span class="pre">phase[0]</span></code> everywhere is clumsy, so a <strong>scalar</strong> is sugar for exactly
+this — a one-element register buffer you read and write <strong>by name</strong>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phase</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">int32</span> <span class="o">=</span> <span class="mi">0</span>                 <span class="c1"># mutable scalar (sugar for the above)</span>
 <span class="k">while</span> <span class="n">phase</span> <span class="o">&lt;</span> <span class="mi">4</span><span class="p">:</span>
     <span class="n">acc</span> <span class="o">=</span> <span class="n">acc</span> <span class="o">+</span> <span class="n">A</span><span class="p">[</span><span class="n">tx</span><span class="p">,</span> <span class="n">phase</span><span class="p">]</span>
     <span class="n">phase</span> <span class="o">+=</span> <span class="mi">1</span>
 
-<span class="n">s</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">local_scalar</span><span class="p">(</span><span class="s2">&quot;int32&quot;</span><span class="p">)</span>        <span class="c1"># explicit form; assign by name (s = ..., not s[0])</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">local_scalar</span><span class="p">(</span><span class="s2">"int32"</span><span class="p">)</span>        <span class="c1"># explicit form; assign by name (s = ..., not s[0])</span>
 <span class="n">acc</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">float32</span> <span class="o">=</span> <span class="mf">0.0</span>               <span class="c1"># a type-annotated assignment also makes one</span>
 </pre></div>
 </div>
-<p>二者不只是相似，它们会 parse 成 <strong>结构完全相同的 TIRx</strong>。语法糖完全在 parser
-中解析：<code class="docutils literal notranslate"><span class="pre">phase:</span> <span class="pre">T.int32</span></code> <em>就是</em> 那个单元素 <code class="docutils literal notranslate"><span class="pre">local</span></code> buffer，而 <code class="docutils literal notranslate"><span class="pre">phase</span></code> /
-<code class="docutils literal notranslate"><span class="pre">phase</span> <span class="pre">+=</span> <span class="pre">1</span></code> <em>就是</em> <code class="docutils literal notranslate"><span class="pre">phase[0]</span></code> / <code class="docutils literal notranslate"><span class="pre">phase[0]</span> <span class="pre">+=</span> <span class="pre">1</span></code>。对这两个 kernel 执行
-<code class="docutils literal notranslate"><span class="pre">tvm.ir.assert_structural_equal</span></code> 会通过，printer 甚至会把显式的
-<code class="docutils literal notranslate"><span class="pre">alloc_local</span></code> + <code class="docutils literal notranslate"><span class="pre">[0]</span></code> 形式 <strong>打印回</strong> scalar 形式。因此 parsing 完成后，
-二者没有任何区别。它们都会 lower 为同一个
-<code class="docutils literal notranslate"><span class="pre">alignas(64)</span> <span class="pre">int</span> <span class="pre">phase_ptr[1];</span></code>；scalar 只是让你省掉 <code class="docutils literal notranslate"><span class="pre">[0]</span></code>。
-（<code class="docutils literal notranslate"><span class="pre">T.local_scalar</span></code> / <code class="docutils literal notranslate"><span class="pre">T.shared_scalar</span></code> / <code class="docutils literal notranslate"><span class="pre">T.alloc_scalar</span></code> 会显式选择 scope。）</p>
+<p>The two are not just similar — they parse to <strong>structurally identical TIRx</strong>. The
+sugar is resolved entirely in the parser: <code class="docutils literal notranslate"><span class="pre">phase:</span> <span class="pre">T.int32</span></code> <em>is</em> that one-element
+<code class="docutils literal notranslate"><span class="pre">local</span></code> buffer, and <code class="docutils literal notranslate"><span class="pre">phase</span></code> / <code class="docutils literal notranslate"><span class="pre">phase</span> <span class="pre">+=</span> <span class="pre">1</span></code> <em>are</em> <code class="docutils literal notranslate"><span class="pre">phase[0]</span></code> /
+<code class="docutils literal notranslate"><span class="pre">phase[0]</span> <span class="pre">+=</span> <span class="pre">1</span></code>. <code class="docutils literal notranslate"><span class="pre">tvm.ir.assert_structural_equal</span></code> on the two kernels passes, and
+the printer even renders the explicit <code class="docutils literal notranslate"><span class="pre">alloc_local</span></code> + <code class="docutils literal notranslate"><span class="pre">[0]</span></code> form <strong>back</strong> as the
+scalar form — so once parsing is done there is no difference at all. Both therefore
+lower to the same <code class="docutils literal notranslate"><span class="pre">alignas(64)</span> <span class="pre">int</span> <span class="pre">phase_ptr[1];</span></code>; the scalar just lets you drop
+the <code class="docutils literal notranslate"><span class="pre">[0]</span></code>. (<code class="docutils literal notranslate"><span class="pre">T.local_scalar</span></code> / <code class="docutils literal notranslate"><span class="pre">T.shared_scalar</span></code> / <code class="docutils literal notranslate"><span class="pre">T.alloc_scalar</span></code> choose
+the scope explicitly.)</p>
 <div class="admonition note">
-<p class="admonition-title">备注</p>
-<p><strong>为什么不用</strong> <code class="docutils literal notranslate"><span class="pre">Var</span></code><strong>？</strong> TIRx <code class="docutils literal notranslate"><span class="pre">Var</span></code> 是 <em>不可变</em> 的：一个静态单次绑定
-（也就是下面 <code class="docutils literal notranslate"><span class="pre">T.let</span></code> 产生的东西）。scalar 需要 <em>可变</em>：你会在循环和
-accumulator 中重新赋值，因此它必须由一个可以反复 store 的单元素 buffer 支撑，
-而不是 <code class="docutils literal notranslate"><span class="pre">Var</span></code>。</p>
+<p class="admonition-title">Note</p>
+<p><strong>Why not a scalar-typed</strong> <code class="docutils literal notranslate"><span class="pre">Var</span></code><strong>?</strong> Both forms have a <code class="docutils literal notranslate"><span class="pre">Var</span></code> identity in
+typed TIRx. A buffer value is a <code class="docutils literal notranslate"><span class="pre">Var</span></code> with <code class="docutils literal notranslate"><span class="pre">BufferType</span></code>; stores mutate the
+buffer’s contents without rebinding that <code class="docutils literal notranslate"><span class="pre">Var</span></code>. By contrast, <code class="docutils literal notranslate"><span class="pre">T.let</span></code> below
+creates a scalar-typed <code class="docutils literal notranslate"><span class="pre">Var</span></code> with one immutable binding. A mutable scalar must
+therefore be backed by a one-element buffer whose contents can be stored
+repeatedly.</p>
 </div>
 </section>
 <section id="let">
 <h3><code class="docutils literal notranslate"><span class="pre">let</span></code><a class="headerlink" href="#let" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">T.let</span></code> 绑定是 <strong>不可变</strong> 的：一个单独的 <code class="docutils literal notranslate"><span class="pre">LetStmt</span></code> （命名值，不是 buffer）。
-它适合派生常量：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">n</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">let</span> <span class="o">=</span> <span class="n">M</span> <span class="o">*</span> <span class="n">K</span>               <span class="c1"># immutable binding (LetStmt)</span>
+<p>A <code class="docutils literal notranslate"><span class="pre">T.let</span></code> binding is <strong>immutable</strong> — a single <code class="docutils literal notranslate"><span class="pre">Bind</span></code> node (a named value, not a
+buffer). Use it for derived constants:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">n</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">let</span> <span class="o">=</span> <span class="n">M</span> <span class="o">*</span> <span class="n">K</span>               <span class="c1"># immutable binding (Bind)</span>
 <span class="n">half</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">let</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">int32</span><span class="p">]</span> <span class="o">=</span> <span class="n">N</span> <span class="o">//</span> <span class="mi">2</span>  <span class="c1"># ... with an explicit type</span>
 </pre></div>
 </div>
-<p>它会 lower 为 <strong>普通 scalar C 变量</strong>，不是 buffer（没有数组，也没有 <code class="docutils literal notranslate"><span class="pre">[0]</span></code>）。
-对于 <code class="docutils literal notranslate"><span class="pre">half:</span> <span class="pre">T.let</span> <span class="pre">=</span> <span class="pre">m</span> <span class="pre">*</span> <span class="pre">2``（其中</span> <span class="pre">``m</span></code> 是 runtime 值）：</p>
+<p>It lowers to a <strong>plain scalar C variable</strong> — not a buffer (no array, no <code class="docutils literal notranslate"><span class="pre">[0]</span></code>).
+For <code class="docutils literal notranslate"><span class="pre">half:</span> <span class="pre">T.let</span> <span class="pre">=</span> <span class="pre">m</span> <span class="pre">*</span> <span class="pre">2</span></code> (with a runtime <code class="docutils literal notranslate"><span class="pre">m</span></code>):</p>
 <div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="n">half</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w">     </span><span class="c1">// the `let` -&gt; a const-like local</span>
 </pre></div>
 </div>
-<p>由于这个值不可变，simplifier 可以自由传播它并做 CSE，因此在使用点你经常会看到
-<code class="docutils literal notranslate"><span class="pre">m</span> <span class="pre">*</span> <span class="pre">2</span></code> 被直接替换进去（或通过 common-subexpression temporary 共享），而不是
-引用 <code class="docutils literal notranslate"><span class="pre">half</span></code>。</p>
+<p>Because the value is immutable, the simplifier is free to propagate and CSE it, so
+at the use sites you often see <code class="docutils literal notranslate"><span class="pre">m</span> <span class="pre">*</span> <span class="pre">2</span></code> substituted directly (or shared through a
+common-subexpression temporary) rather than a reference to <code class="docutils literal notranslate"><span class="pre">half</span></code>.</p>
 <div class="admonition note">
-<p class="admonition-title">备注</p>
-<p><strong>为什么还需要不可变绑定？</strong> 因为这个值不能改变，arithmetic analyzer 会把 var
-绑定到它（化简 <code class="docutils literal notranslate"><span class="pre">LetStmt</span></code> 时执行 <code class="docutils literal notranslate"><span class="pre">analyzer.Bind(var,</span> <span class="pre">value)</span></code>），所以关于该值
-证明出的事实，例如常量边界、modular set（可整除性/对齐）、range，都会
-<strong>传播到每个使用点</strong>。这些信息会供给索引化简、bounds-check 消除以及
-alignment/vectorization 决策。<em>可变</em> scalar 是一次内存 load（<code class="docutils literal notranslate"><span class="pre">buf[0]</span></code>）：
-analyzer 不能假设它保持常量，因此这些性质都无法传递。<code class="docutils literal notranslate"><span class="pre">let</span></code> 也是纯值：
-没有 allocation，可以自由 inline / substitute / CSE；而 scalar 是带有
-load/store 语义的单元素 buffer。</p>
+<p class="admonition-title">Note</p>
+<p><strong>Why have an immutable binding at all?</strong> Because the value cannot change, the
+arithmetic analyzer binds the var to it (<code class="docutils literal notranslate"><span class="pre">arith::Analyzer::Bind</span></code> internally when it
+simplifies a <code class="docutils literal notranslate"><span class="pre">Bind</span></code>), so facts proven about the value — constant bounds, the
+modular set (divisibility / alignment), ranges — <strong>propagate through every use</strong>.
+That feeds index simplification, bounds-check elimination, and
+alignment/vectorization decisions. A <em>mutable</em> scalar is a memory load
+(<code class="docutils literal notranslate"><span class="pre">buf[0]</span></code>): the analyzer cannot assume it stays constant, so none of those
+properties carry through. A <code class="docutils literal notranslate"><span class="pre">let</span></code> is also a pure value — no allocation, and
+free to inline / substitute / CSE — whereas a scalar is a one-element buffer with
+load/store semantics.</p>
 </div>
 </section>
 </section>
 <section id="tensor-memory">
 <h2>Tensor memory<a class="headerlink" href="#tensor-memory" title="Link to this heading">#</a></h2>
-<p>Blackwell <em>tensor memory</em> 不是普通 scratch scope：它必须通过 warp-uniform 的
-<code class="docutils literal notranslate"><span class="pre">T.ptx.tcgen05.alloc</span></code> / <code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code> intrinsic 显式保留和释放；每个
-tensor 都是其中的一个 view，通过
-<code class="docutils literal notranslate"><span class="pre">T.decl_buffer(...,</span> <span class="pre">scope=&quot;tmem&quot;,</span> <span class="pre">allocated_addr=&lt;column&gt;,</span> <span class="pre">layout=&lt;tmem</span> <span class="pre">layout&gt;)</span></code>
-声明。<code class="docutils literal notranslate"><span class="pre">allocated_addr``（列偏移）是必需的，tensor-core</span> <span class="pre">dispatch</span> <span class="pre">会断言它存在；</span>
-<span class="pre">因此</span> <span class="pre">``T.alloc_buffer(scope=&quot;tmem&quot;)``（它</span> <span class="pre">**不会**</span> <span class="pre">设置该字段）不能工作。不同于</span>
-<span class="pre">shared</span> <span class="pre">memory，tensor</span> <span class="pre">memory</span> <span class="pre">不能直接寻址：它只能通过</span> <span class="pre">``tcgen05</span></code> <code class="docutils literal notranslate"><span class="pre">mma</span></code> /
-<code class="docutils literal notranslate"><span class="pre">ld</span></code> / <code class="docutils literal notranslate"><span class="pre">st</span></code> / <code class="docutils literal notranslate"><span class="pre">cp</span></code> 读写。</p>
-<p>手写时，一个 warp 把 allocation 发起到 shared slot 中；你把每个 tensor <code class="docutils literal notranslate"><span class="pre">decl</span></code>
-成某个列偏移处的 view；最后一个 warp 释放它：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">addr</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_shared</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">&quot;uint32&quot;</span><span class="p">)</span>             <span class="c1"># slot for the allocated base</span>
+<p>Blackwell <em>tensor memory</em> is not a plain scratch scope: it must be explicitly
+reserved and freed with the warp-uniform <code class="docutils literal notranslate"><span class="pre">T.ptx.tcgen05.alloc</span></code> /
+<code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code> intrinsics, and each tensor is a view into it declared with
+<code class="docutils literal notranslate"><span class="pre">T.decl_buffer(...,</span> <span class="pre">scope=&quot;tmem&quot;,</span> <span class="pre">allocated_addr=&lt;column&gt;,</span> <span class="pre">layout=&lt;tmem</span> <span class="pre">layout&gt;)</span></code>.
+The <code class="docutils literal notranslate"><span class="pre">allocated_addr</span></code> (a column offset) is mandatory — the tensor-core dispatch
+asserts it — so <code class="docutils literal notranslate"><span class="pre">T.alloc_buffer(scope=&quot;tmem&quot;)</span></code> (which does <strong>not</strong> set it) will not
+work. Unlike shared memory, tensor memory is not directly addressable: it is read
+and written only through <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> <code class="docutils literal notranslate"><span class="pre">mma</span></code> / <code class="docutils literal notranslate"><span class="pre">ld</span></code> / <code class="docutils literal notranslate"><span class="pre">st</span></code> / <code class="docutils literal notranslate"><span class="pre">cp</span></code>.</p>
+<p>By hand, one warp issues the allocation into a shared slot, you <code class="docutils literal notranslate"><span class="pre">decl</span></code> each
+tensor as a view at a column offset, and one warp frees it at the end:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">addr</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_shared</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"uint32"</span><span class="p">)</span>             <span class="c1"># slot for the allocated base</span>
 <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="n">alloc_warp</span><span class="p">:</span>                         <span class="c1"># tcgen05.alloc is warp-uniform</span>
     <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">alloc</span><span class="p">(</span><span class="n">T</span><span class="o">.</span><span class="n">address_of</span><span class="p">(</span><span class="n">addr</span><span class="p">),</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">cta_group</span><span class="p">)</span>
-<span class="n">acc</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="n">CTA_M</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;tmem&quot;</span><span class="p">,</span>
+<span class="n">acc</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">((</span><span class="n">CTA_M</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"tmem"</span><span class="p">,</span>
                     <span class="n">allocated_addr</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">tmem_layout</span><span class="p">)</span>   <span class="c1"># view at column 0</span>
 <span class="c1"># ... use acc as a gemm_async / copy_async operand ...</span>
 <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="n">alloc_warp</span><span class="p">:</span>
     <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">relinquish_alloc_permit</span><span class="p">(</span><span class="n">cta_group</span><span class="o">=</span><span class="n">cta_group</span><span class="p">)</span>
-    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">dealloc</span><span class="p">(</span><span class="n">addr</span><span class="p">,</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">cta_group</span><span class="p">)</span>
+    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">dealloc</span><span class="p">(</span><span class="n">addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">cta_group</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>你需要自己管理列偏移和 <code class="docutils literal notranslate"><span class="pre">tmem_layout</span></code> （datapath D/F layout）。这正是下面的 pool
-会发出的序列。</p>
-<section id="id2">
-<h3>Pool<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">T.TMEMPool</span></code> 会封装这一切：warp-uniform alloc/dealloc、列方向 bump allocation，
-以及 datapath layout：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tmem_addr</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">&quot;uint32&quot;</span><span class="p">)</span>          <span class="c1"># pool = the kernel&#39;s smem pool</span>
+<p>You manage the column offsets and the <code class="docutils literal notranslate"><span class="pre">tmem_layout</span></code> (a datapath D/F layout)
+yourself. This is exactly the sequence the pool below emits.</p>
+<section id="pool">
+<h3>Pool<a class="headerlink" href="#pool" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">T.TMEMPool</span></code> wraps all of that — the warp-uniform alloc/dealloc, the column
+bump-allocation, and the datapath layout:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tmem_addr</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"uint32"</span><span class="p">)</span>          <span class="c1"># pool = the kernel's smem pool</span>
 <span class="n">tmem_pool</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">TMEMPool</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">total_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">cta_group</span><span class="p">,</span>
                        <span class="n">tmem_addr</span><span class="o">=</span><span class="n">tmem_addr</span><span class="p">)</span>
-<span class="n">acc</span> <span class="o">=</span> <span class="n">tmem_pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">CTA_M</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">)</span>  <span class="c1"># allocated_addr set for you</span>
+<span class="n">acc</span> <span class="o">=</span> <span class="n">tmem_pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">CTA_M</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="s2">"float32"</span><span class="p">)</span>  <span class="c1"># allocated_addr set for you</span>
 <span class="n">tmem_pool</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>                               <span class="c1"># emits tcgen05.alloc (one warp)</span>
 <span class="c1"># ... use acc ...</span>
 <span class="n">tmem_pool</span><span class="o">.</span><span class="n">dealloc</span><span class="p">()</span>                              <span class="c1"># emits tcgen05.dealloc (one warp)</span>
 </pre></div>
 </div>
-<p>完整示例见第三部分的 GEMM kernel。</p>
+<p>See the Part III GEMM kernels for full examples.</p>
 </section>
 </section>
-<section id="buffer-api">
-<h2>Buffer API<a class="headerlink" href="#buffer-api" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Buffer</span></code> 是指针上的 metadata（见上文 <em>声明 buffer</em>），因此它的大多数方法都是
-<em>compile-time</em> reshape/reinterpret，用来改变索引算术或给你一个指针；这些方法
-本身不会发出 runtime op。常用方法如下：</p>
+<section id="buffer-apis">
+<h2>Buffer APIs<a class="headerlink" href="#buffer-apis" title="Link to this heading">#</a></h2>
+<p>A <code class="docutils literal notranslate"><span class="pre">Buffer</span></code> is metadata over a pointer (see <em>Declaring buffers</em> above), so most of
+its methods are <em>compile-time</em> reshapes/reinterprets that change index arithmetic
+or hand you a pointer — they emit no runtime op of their own. The common ones:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 34.0%" />
 <col style="width: 66.0%" />
 </colgroup>
 <thead>
-<tr class="row-odd"><th class="head"><p>方法</p></th>
-<th class="head"><p>含义</p></th>
+<tr class="row-odd"><th class="head"><p>Method</p></th>
+<th class="head"><p>What it is</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">B.data</span></code></p></td>
-<td><p>原始 data pointer（一个 <code class="docutils literal notranslate"><span class="pre">Var</span></code>）；打印为 <code class="docutils literal notranslate"><span class="pre">B_ptr</span></code></p></td>
+<td><p>the typed base-pointer expression; prints as <code class="docutils literal notranslate"><span class="pre">B_ptr</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">B.ptr_to([i,</span> <span class="pre">j])</span></code></p></td>
-<td><p>指向元素的 typed pointer（<code class="docutils literal notranslate"><span class="pre">address_of</span></code>）；打印为 <code class="docutils literal notranslate"><span class="pre">&amp;B_ptr[…]</span></code></p></td>
+<td><p>a typed pointer to an element (<code class="docutils literal notranslate"><span class="pre">address_of</span></code>); prints as <code class="docutils literal notranslate"><span class="pre">&amp;B_ptr[…]</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">B.vload([i],</span> <span class="pre">dtype=&quot;float32x4&quot;)</span></code> / <code class="docutils literal notranslate"><span class="pre">B.vstore([i],</span> <span class="pre">v)</span></code></p></td>
-<td><p>vectorized load/store；打印为 <code class="docutils literal notranslate"><span class="pre">*(float4*)(B_ptr</span> <span class="pre">+</span> <span class="pre">…)</span></code></p></td>
+<td><p>a vectorized load / store; prints as <code class="docutils literal notranslate"><span class="pre">*(float4*)(B_ptr</span> <span class="pre">+</span> <span class="pre">…)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">B.view(*shape,</span> <span class="pre">layout=…)</span></code></p></td>
-<td><p>在新的 shape/layout 下 reinterpret 同一块 storage（无 copy）</p></td>
+<td><p>reinterpret the same storage under a new shape/layout (no copy)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">B.local(*shape,</span> <span class="pre">layout=…)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">local</span></code> buffer 中调用线程私有的 register slice</p></td>
+<td><p>the calling thread’s private register slice of a <code class="docutils literal notranslate"><span class="pre">local</span></code> buffer</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">B.permute(*dims)</span></code></p></td>
-<td><p>轴被置换后的 view（转置 layout）</p></td>
+<td><p>a view with axes permuted (a transposed layout)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">B.access_ptr(mask,</span> <span class="pre">…)</span></code></p></td>
-<td><p>masked access pointer（<code class="docutils literal notranslate"><span class="pre">tvm_access_ptr</span></code> builtin），用于向 intrinsic
-传递 region</p></td>
+<td><p>a masked access pointer (the <code class="docutils literal notranslate"><span class="pre">tvm_access_ptr</span></code> builtin), for passing a
+region to an intrinsic</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><strong>Pointer：``ptr_to`` / ``data``。</strong> <code class="docutils literal notranslate"><span class="pre">ptr_to</span></code> 用于把元素地址交给 intrinsic 或
-inline function；<code class="docutils literal notranslate"><span class="pre">data</span></code> 是 base pointer：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">B</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">func_call</span><span class="p">(</span><span class="s2">&quot;ld&quot;</span><span class="p">,</span> <span class="n">A</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tx</span><span class="p">]),</span> <span class="n">source_code</span><span class="o">=</span><span class="n">SRC</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">&quot;float32&quot;</span><span class="p">)</span>
+<p><strong>Pointers — ``ptr_to`` / ``data``.</strong> <code class="docutils literal notranslate"><span class="pre">ptr_to</span></code> is how you hand an element address
+to an intrinsic or inline function; <code class="docutils literal notranslate"><span class="pre">data</span></code> is the base pointer:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">B</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">func_call</span><span class="p">(</span><span class="s2">"ld"</span><span class="p">,</span> <span class="n">A</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tx</span><span class="p">]),</span> <span class="n">source_code</span><span class="o">=</span><span class="n">SRC</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"float32"</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="n">B_ptr</span><span class="p">[</span><span class="n">tx</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ld</span><span class="p">(</span><span class="o">&amp;</span><span class="n">A_ptr</span><span class="p">[</span><span class="n">tx</span><span class="p">]);</span><span class="w">          </span><span class="c1">// ptr_to([tx]) -&gt; &amp;A_ptr[tx];  A.data -&gt; A_ptr</span>
 </pre></div>
 </div>
-<p><strong>Vectorized access：``vload`` / ``vstore``。</strong> 把多个元素作为一次宽传输搬运
-（另见 <a class="reference internal" href="data_types.html"><span class="doc">数据类型与表达式</span></a>）：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">B</span><span class="o">.</span><span class="n">vstore</span><span class="p">([</span><span class="n">tx</span> <span class="o">*</span> <span class="mi">4</span><span class="p">],</span> <span class="n">A</span><span class="o">.</span><span class="n">vload</span><span class="p">([</span><span class="n">tx</span> <span class="o">*</span> <span class="mi">4</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;float32x4&quot;</span><span class="p">))</span>
+<p><strong>Vectorized access — ``vload`` / ``vstore``.</strong> Move several elements as one wide
+transfer (see also <a class="reference internal" href="data_types.html"><span class="doc">Data types and expressions</span></a>):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">B</span><span class="o">.</span><span class="n">vstore</span><span class="p">([</span><span class="n">tx</span> <span class="o">*</span> <span class="mi">4</span><span class="p">],</span> <span class="n">A</span><span class="o">.</span><span class="n">vload</span><span class="p">([</span><span class="n">tx</span> <span class="o">*</span> <span class="mi">4</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"float32x4"</span><span class="p">))</span>
 </pre></div>
 </div>
 <div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="o">*</span><span class="p">(</span><span class="n">float4</span><span class="o">*</span><span class="p">)(</span><span class="n">B_ptr</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="p">(</span><span class="n">float4</span><span class="o">*</span><span class="p">)(</span><span class="n">A_ptr</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span>
 </pre></div>
 </div>
-<p><strong>Reshape / reinterpret：``view`` / ``permute``。</strong> 二者都是纯 metadata；
-data pointer 不变，只有索引算术不同。<code class="docutils literal notranslate"><span class="pre">A.view(64,</span> <span class="pre">4)</span></code> 把 256 元素 buffer 看作
-<code class="docutils literal notranslate"><span class="pre">64×4</span></code>；<code class="docutils literal notranslate"><span class="pre">A.permute(1,</span> <span class="pre">0)</span></code> 会转置轴：</p>
+<p><strong>Reshape / reinterpret — ``view`` / ``permute``.</strong> Both are pure metadata; the
+data pointer is unchanged, only the index arithmetic differs. <code class="docutils literal notranslate"><span class="pre">A.view(64,</span> <span class="pre">4)</span></code>
+sees the 256-element buffer as <code class="docutils literal notranslate"><span class="pre">64×4</span></code>; <code class="docutils literal notranslate"><span class="pre">A2.permute(1,</span> <span class="pre">0)</span></code> transposes those axes:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">A2</span> <span class="o">=</span> <span class="n">A</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">4</span><span class="p">);</span>     <span class="n">y</span> <span class="o">=</span> <span class="n">A2</span><span class="p">[</span><span class="n">tx</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">A2</span><span class="p">[</span><span class="n">tx</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>   <span class="c1"># A2[tx, j] -&gt; A_ptr[tx*4 + j]</span>
-<span class="n">At</span> <span class="o">=</span> <span class="n">A</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">);</span>   <span class="n">z</span> <span class="o">=</span> <span class="n">At</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span>                <span class="c1"># At[i, j]  -&gt; A_ptr[j*4 + i]</span>
+<span class="n">At</span> <span class="o">=</span> <span class="n">A2</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">);</span>  <span class="n">z</span> <span class="o">=</span> <span class="n">At</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span>                <span class="c1"># At[i, j]  -&gt; A_ptr[j*4 + i]</span>
 </pre></div>
 </div>
 <div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="n">A2_ptr</span><span class="p">[</span><span class="n">tx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">4</span><span class="p">]</span><span class="w">  </span><span class="cm">/* +3 */</span><span class="w">                 </span><span class="c1">// view: row-major 64x4 index</span>
 <span class="n">At_ptr</span><span class="p">[(</span><span class="n">j</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="p">]</span><span class="w">                       </span><span class="c1">// permute: swapped strides</span>
 </pre></div>
 </div>
-<p><strong>Register：``local``。</strong> 把 thread-axis <code class="docutils literal notranslate"><span class="pre">local</span></code> layout 分解为调用线程的 flat
-register bundle（tile primitive 中广泛使用）：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">R</span>  <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_buffer</span><span class="p">((</span><span class="mi">32</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;local&quot;</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span> <span class="o">@</span> <span class="n">laneid</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span>
-<span class="n">Rl</span> <span class="o">=</span> <span class="n">R</span><span class="o">.</span><span class="n">local</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>          <span class="c1"># this lane&#39;s 8 registers</span>
+<p><strong>Registers — ``local``.</strong> Decomposes a thread-axis <code class="docutils literal notranslate"><span class="pre">local</span></code> layout into the
+calling thread’s register bundle (used pervasively by the tile primitives).
+Without an explicit <code class="docutils literal notranslate"><span class="pre">layout=</span></code>, <code class="docutils literal notranslate"><span class="pre">R.local()</span></code> infers a flat view over the raw
+physical storage span (including layout gaps and offsets), while
+<code class="docutils literal notranslate"><span class="pre">R.local(d0,</span> <span class="pre">d1,</span> <span class="pre">...)</span></code> reshapes the same span in row-major order. The requested
+dimensions must have the same product as that span. Pass <code class="docutils literal notranslate"><span class="pre">layout=</span></code> only when a
+different storage-coordinate mapping is required:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">R</span>  <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_buffer</span><span class="p">((</span><span class="mi">32</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="s2">"float32"</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"local"</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span> <span class="o">@</span> <span class="n">laneid</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span>
+<span class="n">R_flat</span> <span class="o">=</span> <span class="n">R</span><span class="o">.</span><span class="n">local</span><span class="p">()</span>       <span class="c1"># this lane's 8 registers, physical order</span>
+<span class="n">R_2d</span> <span class="o">=</span> <span class="n">R</span><span class="o">.</span><span class="n">local</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>     <span class="c1"># the same registers, row-major 2x4 reshape</span>
 </pre></div>
 </div>
-<div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="k">alignas</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">Rl_ptr</span><span class="p">[</span><span class="mi">8</span><span class="p">];</span><span class="w">             </span><span class="c1">// the lane&#39;s private registers</span>
+<div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="k">alignas</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">R_flat_ptr</span><span class="p">[</span><span class="mi">8</span><span class="p">];</span><span class="w">         </span><span class="c1">// the lane's private registers</span>
 </pre></div>
 </div>
 </section>
@@ -754,19 +881,19 @@ register bundle（tile primitive 中广泛使用）：</p>
 <div class="prev-next-area">
     <a class="left-prev"
        href="data_types.html"
-       title="上一页">
+       title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">上一页</p>
-        <p class="prev-next-title">数据类型与表达式</p>
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Data types and expressions</p>
       </div>
     </a>
     <a class="right-next"
        href="control_flow.html"
-       title="下一页">
+       title="next page">
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">下一页</p>
-        <p class="prev-next-title">控制流</p>
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Control flow</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -784,27 +911,27 @@ register bundle（tile primitive 中广泛使用）：</p>
   <div class="sidebar-secondary-item"><div
     id="pst-page-navigation-heading-2"
     class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> 目录
+    <i class="fa-solid fa-list"></i> Contents
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">声明 buffer</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-memory">Shared memory</a><ul class="visible nav section-nav flex-column">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#declaring-buffers">Declaring buffers</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-memory">Shared memory</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#static">Static</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#dynamic">Dynamic</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pool">Pool 语法糖</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pool-sugar">Pool sugar</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registers">Registers</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registers">Registers</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scalar">Scalar</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#let"><code class="docutils literal notranslate"><span class="pre">let</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tensor-memory">Tensor memory</a><ul class="visible nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Pool</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tensor-memory">Tensor memory</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pool">Pool</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#buffer-api">Buffer API</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#buffer-apis">Buffer APIs</a></li>
 </ul>
   </nav></div>
 
@@ -819,7 +946,7 @@ register bundle（tile primitive 中广泛使用）：</p>
   <div class="footer-item">
     
 <p class="component-author">
-作者： MLC Community
+By MLC Community
 </p>
 
   </div>
@@ -853,8 +980,8 @@ register bundle（tile primitive 中广泛使用）：</p>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>

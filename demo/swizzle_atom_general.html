@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Swizzle Atom — 所有格式</title>
+<title>Swizzle Atoms — All Formats</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -81,17 +81,17 @@
 </head>
 <body>
 
-<h1>Swizzle Atom — 所有格式</h1>
-<div class="sub">Swizzle atom 是内存中应用 swizzle 的基本连续区域</div>
+<h1>Swizzle Atoms — All Formats</h1>
+<div class="sub">A swizzle atom is the basic contiguous region in memory where swizzle is applied</div>
 
 <div class="anno">
   <div class="tag">
-    <span class="lbl" style="margin-right:2px">格式</span>
+    <span class="lbl" style="margin-right:2px">Format</span>
     <span class="bg" id="fmt">
       <button class="btn on" data-v="128">128B</button>
       <button class="btn" data-v="64">64B</button>
       <button class="btn" data-v="32">32B</button>
-      <button class="btn" data-v="16">16B（交错）</button>
+      <button class="btn" data-v="16">16B interleaved (no XOR swizzle)</button>
     </span>
   </div>
   <span id="annos-tags"></span>
@@ -99,13 +99,13 @@
 </div>
 
 <div class="controls">
-  <div><span class="lbl">读取</span>
+  <div><span class="lbl">Read</span>
     <div class="bg" id="rt">
-      <button class="btn on" data-v="col" id="rtCol">列 Tile (8×1)</button>
-      <button class="btn" data-v="row" id="rtRow">行 Tile (1×8)</button>
+      <button class="btn on" data-v="col" id="rtCol">Col Tile (8×1)</button>
+      <button class="btn" data-v="row" id="rtRow">Row Tile (1×8)</button>
     </div>
   </div>
-  <div><span class="lbl">索引</span><div class="bg" id="ri"></div></div>
+  <div><span class="lbl">Index</span><div class="bg" id="ri"></div></div>
 </div>
 <div class="controls">
   <div><span class="lbl">dtype</span>
@@ -120,25 +120,25 @@
 
 <div class="panels">
   <svg class="arrow-svg" id="arrow"></svg>
-  <div class="panel"><h2>无 Swizzle</h2>
-    <div class="grid" id="g0"></div><div class="blab">Bank sector 活动（共 8 个）</div>
+  <div class="panel"><h2>Without Swizzle</h2>
+    <div class="grid" id="g0"></div><div class="blab">Bank Sector Activity (all 8)</div>
     <div class="bbar" id="b0"></div><div class="st" id="s0"></div>
   </div>
-  <div class="panel"><h2>使用 Swizzle (XOR)</h2>
-    <div class="grid" id="g1"></div><div class="blab">Bank sector 活动（共 8 个）</div>
+  <div class="panel"><h2>With Swizzle (XOR)</h2>
+    <div class="grid" id="g1"></div><div class="blab">Bank Sector Activity (all 8)</div>
     <div class="bbar" id="b1"></div><div class="st" id="s1"></div>
   </div>
 </div>
 <div class="leg" id="lg"></div>
 <div style="text-align:center;font-size:12px;color:var(--dim);margin-top:4px;font-weight:600" id="sector-info"></div>
-<div style="text-align:center;margin-top:16px;font-size:18px;font-weight:800;color:#d32f2f">要点：如果使用 swizzle，读取任意 8&times;16B 列都无冲突！</div>
+<div style="text-align:center;margin-top:16px;font-size:18px;font-weight:800;color:#d32f2f">Key: if we swizzle, read of any 8&times;16B column is conflict-free!</div>
 
 <div class="tl-wrap">
-  <div class="tl-head">逐周期读取</div>
+  <div class="tl-head">Cycle-by-Cycle Reads</div>
   <div class="cbar" id="cb"></div>
   <div class="tl-grid">
-    <div class="tl-box"><h3>无 Swizzle</h3><div id="tl0"></div><div class="tl-sum" id="ts0"></div></div>
-    <div class="tl-box"><h3>使用 Swizzle (XOR)</h3><div id="tl1"></div><div class="tl-sum" id="ts1"></div></div>
+    <div class="tl-box"><h3>Without Swizzle</h3><div id="tl0"></div><div class="tl-sum" id="ts0"></div></div>
+    <div class="tl-box"><h3>With Swizzle (XOR)</h3><div id="tl1"></div><div class="tl-sum" id="ts1"></div></div>
   </div>
 </div>
 
@@ -154,7 +154,7 @@ const FMTS = {
            rowTile: '2\u00d74', bytes: 512 },
   '32':  { ac: 2, div: 4, formula: 'swizzled_col = logical_col XOR (row // 4)',
            rowTile: '4\u00d72', bytes: 256 },
-  '16':  { ac: 1, div: 8, formula: '无需 swizzle（天然无冲突）',
+  '16':  { ac: 1, div: 8, formula: '16B interleaved (no XOR swizzle)',
            rowTile: '8\u00d71', bytes: 128 },
 };
 
@@ -214,9 +214,9 @@ function updateDtype() {
   const tileR = ST.t === 'col' ? ROWS : div, tileC = ST.t === 'col' ? epc : ac * epc;
   const info = document.getElementById('dtype-info'); info.innerHTML = '';
   const items = [
-    '1 个单元格 = ' + epc + ' 个 ' + dn,
-    'Atom = ' + ROWS + '\u00d7' + atomC + ' 个 ' + dn,
-    '读取 tile = ' + tileR + '\u00d7' + tileC + ' 个 ' + dn,
+    '1 cell = ' + epc + ' ' + dn,
+    'Atom = ' + ROWS + '\u00d7' + atomC + ' ' + dn,
+    'Read tile = ' + tileR + '\u00d7' + tileC + ' ' + dn,
   ];
   for (const t of items) { const d = mk('span', 'dtype-tag'); d.textContent = t; info.appendChild(d); }
 }
@@ -230,23 +230,23 @@ function draw() {
   const annos = document.getElementById('annos-tags'); annos.innerHTML = '';
   const style = 'font-family:\'SF Mono\',\'Fira Code\',monospace;color:var(--accent)';
   const tags = [
-    'Atom = 8 行 \u00d7 ' + ac + ' 列 = 8 \u00d7 ' + (ac * 16) + 'B',
+    'Atom = 8 rows \u00d7 ' + ac + ' cols = 8 \u00d7 ' + (ac * 16) + 'B',
     formula,
   ];
   for (const t of tags) { const d = mk('div', 'tag'); d.textContent = t; d.style.cssText = style; annos.appendChild(d); }
 
   // Sector info in legend
-  document.getElementById('sector-info').textContent = '每行 ' + ac + ' 个 sector \u00b7 每 ' + div + ' 行覆盖所有 sector';
+  document.getElementById('sector-info').textContent = ac + ' sector' + (ac > 1 ? 's' : '') + ' per row \u00b7 every ' + div + ' row' + (div > 1 ? 's' : '') + ' spans all sectors';
 
   updateDtype();
 
   // Cycle bar
   const cb = document.getElementById('cb'); cb.innerHTML = '';
   if (mc > 0) {
-    cb.appendChild(Object.assign(mk('span'), {style: 'font-size:11px;color:var(--dim);margin-right:6px', textContent: '点击查看每个周期的读取'}));
+    cb.appendChild(Object.assign(mk('span'), {style: 'font-size:11px;color:var(--dim);margin-right:6px', textContent: 'Click to show reads per cycle'}));
     const pb = mk('button', 'cb play'); pb.textContent = ST.pl ? '\u23f8' : '\u25b6'; pb.onclick = doPlay; cb.appendChild(pb);
-    cb.appendChild(Object.assign(mk('span'), {style: 'font-size:13px;color:var(--dim);margin:0 6px', textContent: '周期：'}));
-    const allBtn = mk('button', 'cb' + (ST.c === 0 ? ' on' : '')); allBtn.textContent = '全部'; allBtn.onclick = () => {ST.c = 0; draw();}; cb.appendChild(allBtn);
+    cb.appendChild(Object.assign(mk('span'), {style: 'font-size:13px;color:var(--dim);margin:0 6px', textContent: 'Cycle:'}));
+    const allBtn = mk('button', 'cb' + (ST.c === 0 ? ' on' : '')); allBtn.textContent = 'All'; allBtn.onclick = () => {ST.c = 0; draw();}; cb.appendChild(allBtn);
     for (let i = 1; i <= mc; i++) {const b = mk('button', 'cb' + (ST.c === i ? ' on' : '')); b.textContent = i; b.onclick = (v => () => {ST.c = v; draw();})(i); cb.appendChild(b);}
   }
 
@@ -307,10 +307,10 @@ function draw() {
     const se = document.getElementById('s' + sw);
     if (rs.size === 0) se.innerHTML = '';
     else if (ST.c === 0) {
-      if (tot <= 1) se.innerHTML = '<span class="good">' + ab.size + '/' + SECS + ' 个 sector \u00b7 1 个周期 \u00b7 无冲突</span>';
-      else se.innerHTML = '<span class="bad">' + ab.size + '/' + SECS + ' 个 sector \u00b7 ' + tot + ' 个周期 \u00b7 ' + tot + ' 路冲突</span>';
+      if (tot <= 1) se.innerHTML = '<span class="good">' + ab.size + '/' + SECS + ' sectors \u00b7 1 cycle \u00b7 No conflicts</span>';
+      else se.innerHTML = '<span class="bad">' + ab.size + '/' + SECS + ' sectors \u00b7 ' + tot + ' cycles \u00b7 ' + tot + '-way conflict</span>';
     } else {
-      se.innerHTML = '<span style="color:var(--dim)">周期 ' + ST.c + '：' + ab.size + '/' + SECS + ' 个 sector 活跃</span>';
+      se.innerHTML = '<span style="color:var(--dim)">Cycle ' + ST.c + ': ' + ab.size + '/' + SECS + ' sectors active</span>';
     }
   }
   drawTimeline(cy, mc);
@@ -321,7 +321,7 @@ function drawTimeline(cy, mc) {
     const myc = cy[sw], tot = myc.length;
     const el = document.getElementById('tl' + sw); el.innerHTML = '';
     const ts = document.getElementById('ts' + sw);
-    if (mc === 0) {ts.innerHTML = '<span style="color:var(--dim)">选择读取索引以查看周期</span>'; continue;}
+    if (mc === 0) {ts.innerHTML = '<span style="color:var(--dim)">Select a read index to see cycles</span>'; continue;}
     for (let ci = 0; ci < mc; ci++) {
       if (ST.c > 0 && ci + 1 > ST.c) continue;
       let cls = 'tl-row';
@@ -329,7 +329,7 @@ function drawTimeline(cy, mc) {
       else if (ST.c > 0 && ci + 1 < ST.c && ci < tot) cls += ' done';
       const row = mk('div', cls);
       row.onclick = (v => () => {ST.c = v; draw();})(ci + 1);
-      const lbl = mk('div', 'tl-cyc'); lbl.textContent = '周期 ' + (ci + 1); row.appendChild(lbl);
+      const lbl = mk('div', 'tl-cyc'); lbl.textContent = 'Cycle ' + (ci + 1); row.appendChild(lbl);
       const bbar = mk('div', 'tl-banks');
       let active = 0;
       for (let b = 0; b < SECS; b++) {
@@ -351,8 +351,8 @@ function drawTimeline(cy, mc) {
       row.appendChild(cnt);
       el.appendChild(row);
     }
-    if (tot <= 1) ts.innerHTML = '<span class="good">1 个周期 \u2014 无冲突</span>';
-    else ts.innerHTML = '<span class="bad">' + tot + ' 个周期 \u2014 bank sector 冲突</span>';
+    if (tot <= 1) ts.innerHTML = '<span class="good">1 cycle \u2014 no conflicts</span>';
+    else ts.innerHTML = '<span class="bad">' + tot + ' cycles \u2014 bank sector conflicts</span>';
   }
 }
 
@@ -367,8 +367,8 @@ function doPlay() {
 
 function updateReadButtons() {
   const { ac, rowTile } = f();
-  document.getElementById('rtCol').textContent = '列 Tile (8\u00d71)';
-  document.getElementById('rtRow').textContent = '行 Tile (' + rowTile + ')';
+  document.getElementById('rtCol').textContent = 'Col Tile (8\u00d71)';
+  document.getElementById('rtRow').textContent = 'Row Tile (' + rowTile + ')';
 }
 
 function rebuildIndex() {
@@ -376,7 +376,7 @@ function rebuildIndex() {
   const { ac, div } = f();
   const max = ST.t === 'col' ? ac : ROWS / div;
   if (ST.i >= max) ST.i = -1;
-  const nb = mk('button', 'btn' + (ST.i < 0 ? ' on' : '')); nb.textContent = '无';
+  const nb = mk('button', 'btn' + (ST.i < 0 ? ' on' : '')); nb.textContent = 'None';
   nb.onclick = () => {ST.i = -1; ST.c = 0; ig.querySelectorAll('.btn').forEach(x => x.classList.remove('on')); nb.classList.add('on'); draw();};
   ig.appendChild(nb);
   for (let i = 0; i < max; i++) {
@@ -419,10 +419,10 @@ function rebuildIndex() {
   for (let i = 0; i < SECS; i++) {const d = mk('div', 'li'), w = mk('div', 'swtch'); w.style.background = BK[i]; d.appendChild(w); d.appendChild(document.createTextNode('Sector ' + i)); r1.appendChild(d);}
   lg.appendChild(r1);
   const r2 = mk('div', 'leg-row');
-  const enc = [['brd', '当前读取'], ['brd-prev', '更早周期'], ['faded', '未读取']];
+  const enc = [['brd', 'Current read'], ['brd-prev', 'Earlier cycle'], ['faded', 'Not read']];
   for (const [cls, txt] of enc) {const d = mk('div', 'li'), w = mk('div', 'swtch ' + cls); d.appendChild(w); d.appendChild(document.createTextNode(txt)); r2.appendChild(d);}
   r2.appendChild(mk('div', 'leg-sep'));
-  r2.appendChild(Object.assign(mk('div', 'li'), {textContent: '1 个单元格 = 16 字节 = 1 个 bank sector \u00a0|\u00a0 单元格值 = 逻辑列索引'}));
+  r2.appendChild(Object.assign(mk('div', 'li'), {textContent: '1 cell = 16 bytes = 1 bank sector \u00a0|\u00a0 Cell value = logical column index'}));
   lg.appendChild(r2);
 
   // Hover-to-map arrow
@@ -445,7 +445,7 @@ function rebuildIndex() {
     path.setAttribute('d', 'M' + x1 + ',' + y1 + ' Q' + mx + ',' + my + ' ' + x2 + ',' + y2);
     path.setAttribute('marker-end', 'url(#ah)'); arrowSvg.appendChild(path);
     const tx = document.createElementNS(ns, 'text'); tx.setAttribute('x', mx); tx.setAttribute('y', my - 4); tx.setAttribute('text-anchor', 'middle');
-    tx.textContent = 'Swizzle 映射位置'; arrowSvg.appendChild(tx);
+    tx.textContent = 'swizzle mapped location'; arrowSvg.appendChild(tx);
   }
   let hovCell = null;
   function clearArrow() {panels.querySelectorAll('.cell.hov').forEach(d => d.classList.remove('hov')); arrowSvg.innerHTML = ''; hovCell = null;}

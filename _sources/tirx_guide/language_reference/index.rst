@@ -17,13 +17,13 @@
 
 .. _chap_language_reference:
 
-TIRx 语言参考
-=============
+TIRx Language Reference
+=======================
 
-编写 TIRx device kernel 所需的完整语言特性集合，从
-:ref:`chap_tirx_primer` walkthrough 中拆出：parser 工具、数据类型与表达式、
-buffer 与内存、控制流，以及线程同步。当你需要某个特性的精确写法或语义时，
-可以查阅这些页面。
+The full language-feature set for writing TIRx device kernels, factored out of the
+:ref:`chap_tirx_primer` walkthrough: parser utilities, data types and expressions,
+buffers and memory, control flow, and thread synchronization. Reach for these pages
+when you need the precise spelling or semantics of a feature.
 
 .. toctree::
    :maxdepth: 1

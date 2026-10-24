@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>分块布局</title>
+<title>Tiled Layout</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -21,18 +21,18 @@
 <body>
 
 <h1>S[(4, 2, 2, 4) : (16, 4, 8, 1)]</h1>
-<div class="sub">逻辑视图 vs 物理内存 &nbsp;|&nbsp; 点击单元格查看映射</div>
+<div class="sub">Logical view vs Physical memory &nbsp;|&nbsp; click cell to see mapping</div>
 
 <div class="panels" id="panels">
   <div class="panel">
-    <h2>逻辑矩阵</h2>
+    <h2>Logical Matrix</h2>
     <div class="nota" id="n0"></div>
     <div class="grid" id="g0"></div>
     <div class="mlab" id="ml0"></div>
     <div class="mstrip" id="m0"></div>
   </div>
   <div class="panel">
-    <h2>物理内存（2×4 分块）</h2>
+    <h2>Physical Memory (tiled 2×4)</h2>
     <div class="nota" id="n1"></div>
     <div class="grid" id="g1"></div>
     <div class="mlab" id="ml1"></div>
@@ -60,7 +60,7 @@ function addrFlat(r, c) { return r * N + c; }
 function addrTiled(r, c) {
   const ro = Math.floor(r / TILE_R), ri = r % TILE_R;
   const co = Math.floor(c / TILE_C), ci = c % TILE_C;
-  return ro * (TILE_SZ * N_TILE_C) + co * TILE_SZ + ri * TILE_C + ci;
+  return ro * (TILE_SZ * N_TILE_C) + ri * TILE_C + co * TILE_SZ + ci;
 }
 
 function invTiled(addr) {
@@ -205,7 +205,7 @@ function drawStrips() {
 function drawFormula() {
   const fb = document.getElementById('fb');
   if (!hovCell) {
-    fb.innerHTML = '<div class="ftitle">点击单元格查看逻辑元素如何映射到物理内存</div>';
+    fb.innerHTML = '<div class="ftitle">Click a cell to see how logical element maps to physical memory</div>';
     return;
   }
   const {r, c} = hovCell;
@@ -213,11 +213,12 @@ function drawFormula() {
   const at = addrTiled(r, c);
   const ro = Math.floor(r / TILE_R), ri = r % TILE_R;
   const co = Math.floor(c / TILE_C), ci = c % TILE_C;
-  let html = `<div class="ftitle">元素 ${logVal} 位于 (row=${r}, col=${c})</div>`;
+  let html = `<div class="ftitle">Element ${logVal} at (row=${r}, col=${c})</div>`;
   html += '<div class="fcontent">';
-  html += `addr = (row // 2) × 16 + (col // 4) × 8 + (row % 2) × 4 + (col % 4)<br>`;
-  html += `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= (${r} // 2) × 16 + (${c} // 4) × 8 + (${r} % 2) × 4 + (${c} % 4)<br>`;
-  html += `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= ${ro} × 16 + ${co} × 8 + ${ri} × 4 + ${ci} = <b>${at}</b>`;
+  html += `coord = (row // 2, row % 2, col // 4, col % 4) = (${ro}, ${ri}, ${co}, ${ci})<br>`;
+  html += `addr = (row // 2) × 16 + (row % 2) × 4 + (col // 4) × 8 + (col % 4)<br>`;
+  html += `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= (${r} // 2) × 16 + (${r} % 2) × 4 + (${c} // 4) × 8 + (${c} % 4)<br>`;
+  html += `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= ${ro} × 16 + ${ri} × 4 + ${co} × 8 + ${ci} = <b>${at}</b>`;
   html += '</div>';
   fb.innerHTML = html;
 }
@@ -259,17 +260,14 @@ panels.addEventListener('click', e => {
   const cell = e.target.closest('.cell');
   if (!cell || cell.dataset.r === undefined) return;
   const r = +cell.dataset.r, c = +cell.dataset.c;
-  if (hovCell && hovCell.r === r && hovCell.c === c) return;
+  if (hovCell && hovCell.r === r && hovCell.c === c) {
+    clearHov();
+    draw();
+    return;
+  }
   clearHov();
   hovCell = { r, c };
   draw();
-});
-panels.addEventListener('mouseout', e => {
-  if (!hovCell || drawing) return;
-  const next = e.relatedTarget?.closest('.cell');
-  if (!next) { clearHov(); draw(); return; }
-  const nr = +next.dataset.r, nc = +next.dataset.c;
-  if (isNaN(nr) || tileId(nr, nc) !== tileId(hovCell.r, hovCell.c)) { clearHov(); draw(); }
 });
 
 draw();

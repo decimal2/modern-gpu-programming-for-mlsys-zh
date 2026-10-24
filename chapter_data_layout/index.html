@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 
 
-<html lang="zh-CN" data-content_root="../" >
+<html lang="en" data-content_root="../" >
 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>数据布局及其记法 &#8212; 面向 MLSys 的现代 GPU 编程</title>
+    <title>Data Layout and Its Notation &#8212; Modern GPU Programming For MLSys</title>
   
   
   
@@ -27,52 +27,60 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=4418a689" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5a4e551b" />
     <link rel="stylesheet" type="text/css" href="../_static/demo-embed.css?v=654c0d46" />
   
   <!-- So that users can add custom icons -->
-  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../_static/documentation_options.js?v=e645c8fa"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
-    <script src="../_static/translations.js?v=beaddf03"></script>
+    <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'chapter_data_layout/index';</script>
-    <script src="../_static/demo-embed.js?v=a8fcca60"></script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../_static/demo-embed.js?v=2d63667d"></script>
     <link rel="icon" href="../_static/mlc-favicon.ico"/>
-    <link rel="index" title="索引" href="../genindex.html" />
-    <link rel="search" title="搜索" href="../search.html" />
-    <link rel="next" title="跨 GPU 代际的 Tensor Core Operand Layout" href="../chapter_layout_generations/index.html" />
-    <link rel="prev" title="是什么让 Kernel 变快" href="../chapter_performance/index.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="The Evolution of Tensor Core Data Layouts" href="../chapter_layout_generations/index.html" />
+    <link rel="prev" title="What Makes a Kernel Fast" href="../chapter_performance/index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
   </head>
+  <body data-default-mode="">
   
   
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
 
-  
-  
-  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
-    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
-
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -94,11 +102,11 @@
   </dialog>
 
   <div class="pst-async-banner-revealer d-none">
-  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
     </header>
   
 
@@ -137,63 +145,64 @@
       
     
     
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="Modern GPU Programming For MLSys - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="Modern GPU Programming For MLSys - Home"/>
   
   
 </a></div>
         <div class="sidebar-primary-item">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
- <span class="search-button__default-text">搜索</span>
+ <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">数据布局及其记法</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Data Layout and Its Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">Building a Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">Pipelining GEMM with TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../chapter_flash_attention/index.html">Flash Attention 4</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">参考</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">Overview</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx Language Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">Data types and expressions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffers and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">Control flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsics</a></li>
 </ul>
 </details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">Compiler Internals</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx Lowering Pipeline</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 
     </div>
@@ -242,14 +251,118 @@
 <div class="article-header-buttons">
 
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/blob/main/./chapter_data_layout/index.md?plain=1" target="_blank"
+   class="btn btn-sm btn-source-file-button dropdown-item"
+   title="Show source"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-code"></i>
+  </span>
+<span class="btn__text-container">Show source</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/edit/main/./chapter_data_layout/index.md" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/issues/new?title=Issue%20on%20page%20%2Fchapter_data_layout/index.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="window.location.href='../zh/chapter_data_layout/index.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="切换到中文版"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
 </button>
 
 
-<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
 <button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
@@ -265,21 +378,31 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>数据布局及其记法</h1>
+    <h1>Data Layout and Its Notation</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
             
             <div>
-                <h2> 目录 </h2>
+                <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shapestride">Shape–Stride 模型</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tile-layout">Tile Layout</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">命名轴</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#distributed-layout">Distributed Layout</a><ul class="visible nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kernel-replication-pattern-tmem-scale-factor">Kernel 内 Replication Pattern：TMEM 中的 Scale Factor</a></li>
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-shape-stride-model">The Shape-Stride Model</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tile-layout">Tile Layout</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#expressing-tiling-as-a-layout-function">Expressing Tiling as a Layout Function</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-general-layout-function">The General Layout Function</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#named-axes-from-linear-addresses-to-physical-coordinates">Named Axes: From Linear Addresses to Physical Coordinates</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-two-dimensional-tmem-address-space">The Two-Dimensional TMEM Address Space</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#register-fragment">Register Fragment</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#replication-and-offset">Replication and Offset</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#broadcasting-scale-factors-across-warps-in-tmem">Broadcasting Scale Factors Across Warps in TMEM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#representing-multiple-physical-locations-with-replication">Representing Multiple Physical Locations with Replication</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#replication-and-offset-in-a-gpu-mesh">Replication and Offset in a GPU Mesh</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#swizzle-layout">Swizzle Layout</a></li>
@@ -294,109 +417,434 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="chap-data-layout">
-<span id="id1"></span><h1>数据布局及其记法<a class="headerlink" href="#chap-data-layout" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="data-layout-and-its-notation">
+<span id="chap-data-layout"></span><h1>Data Layout and Its Notation<a class="headerlink" href="#data-layout-and-its-notation" title="Link to this heading">#</a></h1>
 <div class="overview admonition">
-<p class="admonition-title">概览</p>
+<p class="admonition-title">Overview</p>
 <ul class="simple">
-<li><p><em>数据布局（data layout）</em> 把张量的逻辑索引映射到物理位置，并决定 coalescing、bank conflict，以及某个引擎能否读取一个 tile。</p></li>
-<li><p>本书用一种记法书写 layout：<code class="docutils literal notranslate"><span class="pre">S[(shape)</span> <span class="pre">:</span> <span class="pre">(strides)]</span></code>，其中包含命名轴（<code class="docutils literal notranslate"><span class="pre">&#64;laneid</span></code>、<code class="docutils literal notranslate"><span class="pre">&#64;TLane</span></code> 等），并用 replication 项 <code class="docutils literal notranslate"><span class="pre">R[...]</span></code> 表示 broadcast 或复制的数据。</p></li>
-<li><p>Swizzle 是一种地址的 XOR 重映射，用于消除 shared-memory bank conflict。</p></li>
+<li><p>A <strong>data layout</strong> maps a tensor’s logical indices to physical locations. This mapping determines not only whether the program reads the correct data, but also whether global-memory accesses coalesce, whether shared-memory accesses encounter bank conflicts, and whether a tile has the format required by a particular hardware unit.</p></li>
+<li><p>The Shape-Stride model defines this mapping with a shape and a set of strides. Tiling uses the same model after splitting the original indices into more coordinates. Named axes extend physical locations to TMEM, warp lanes, and registers, while replication and offset represent data copies and fixed translations.</p></li>
+<li><p>A swizzle rearranges shared-memory addresses without changing the logical shape of a tile. For a matching element width, alignment, and access pattern, an XOR swizzle can distribute accesses across memory banks and avoid bank conflicts.</p></li>
 </ul>
 </div>
-<p>同一组数字，如果以不同物理排列写入内存，在同一块 GPU 上的运行速度可能相差一个数量级。</p>
-<p>原因是张量的逻辑索引并不说明它的字节实际位于哪里。硬件对这种放置方式高度敏感：它决定 32 个 lane 的 load 是合并成一次 transaction，还是散成 32 次；决定它们的地址会落在不同 memory bank，还是冲突并被串行化；甚至决定一个 tile 是否匹配 Tensor Core 能读取的字节排列。</p>
-<p>机器学习程序通常用逻辑 shape 描述张量。<strong>数据布局（data layout）</strong> 补上缺失的物理部分：它说明具有逻辑索引 <code class="docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j,</span> <span class="pre">…)</span></code> 的元素位于何处，无论是在内存、寄存器，还是某种其他硬件存储中。</p>
-<p>本章介绍现代 GPU 编程中出现的主要 layout。为了让讨论可控，我们发展一种紧凑的 <strong>记法（notation）</strong>，用它描述机器学习系统会遇到的多种情况。最后我们讨论 <strong>swizzling</strong>，也就是让对同一个 tile 的按行和按列访问同时高效的机制。</p>
-<section id="shapestride">
-<h2>Shape–Stride 模型<a class="headerlink" href="#shapestride" title="Link to this heading">#</a></h2>
-<p>在进入 GPU 专用 layout 之前，值得从最简单的 layout 开始，因为本章其余内容都建立在它之上。从根本上说，一个 layout 只有两部分：一个 <strong>shape</strong> 和一组匹配的 <strong>strides</strong>。我们把这一对写作 <code class="docutils literal notranslate"><span class="pre">S[(shape)</span> <span class="pre">:</span> <span class="pre">(strides)]</span></code>；要找到一个逻辑索引所在的位置，只需把该索引与 strides 做点积。例如，一个 row-major 4×4 矩阵如下：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(4, 4) : (4, 1)]        addr(i, j) = i·4 + j·1
+<p>Computations over the same values can differ in performance by an order of magnitude on the same GPU
+depending only on how those values are physically arranged in memory.</p>
+<p>A tensor’s logical indices do not say where its bytes are actually stored. The hardware is highly
+sensitive to that placement. Depending on the access pattern, it determines whether loads from 32
+lanes can be coalesced into one transaction or must be split across as many as 32, whether addresses land in different memory banks or collide and
+serialize, and whether a tile has a byte arrangement that a Tensor Core can read.</p>
+<p>Machine learning programs usually describe a tensor by its logical shape. A <strong>data layout</strong> supplies
+the missing physical information: it says where the element at logical index <code class="docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j,</span> <span class="pre">…)</span></code> resides,
+whether in memory, in a register, or in another hardware storage space.</p>
+<p>We begin with the Shape-Stride model and then extend the same notation to TMEM, register fragments,
+and multi-GPU layouts. The chapter ends with <strong>swizzling</strong>, which rearranges addresses to improve both
+row-wise and column-wise access to the same tile.</p>
+<section id="the-shape-stride-model">
+<h2>The Shape-Stride Model<a class="headerlink" href="#the-shape-stride-model" title="Link to this heading">#</a></h2>
+<p>Before introducing GPU-specific layouts, we start with the Shape-Stride model. A <strong>shape</strong> gives the
+size of each tensor dimension. The corresponding <strong>strides</strong> say how many physical elements to move
+when a logical index increases by one along each dimension. We write the pair as
+<code class="docutils literal notranslate"><span class="pre">S[(shape)</span> <span class="pre">:</span> <span class="pre">(strides)]</span></code>. The physical position of a logical index is the dot product of the index
+and the strides. For example, a row-major <code class="docutils literal notranslate"><span class="pre">4×4</span></code> matrix is:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(4, 4) : (4, 1)]
+
+addr(i, j) = i·4 + j·1
 </pre></div>
 </div>
-<p>这不过是经典的 shape/stride 模型，用紧凑方式写出（是 CuTe 记法的 row-major 简化版），后续一切都建立在它之上。</p>
-<p>事实上，你几乎肯定已经用过这个模型。任何写过 PyTorch 或 NumPy 的人都用过，因为这些库中的张量<em>正是</em>一个 shape 加上一组基于扁平 storage buffer 的 stride：</p>
+<p>PyTorch and NumPy tensors already use this model: a flat storage buffer together with <code class="docutils literal notranslate"><span class="pre">shape</span></code> and
+<code class="docutils literal notranslate"><span class="pre">strides</span></code> metadata that describes how to interpret the storage.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
 <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">12</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
 <span class="n">t</span><span class="o">.</span><span class="n">shape</span>        <span class="c1"># torch.Size([3, 4])</span>
 <span class="n">t</span><span class="o">.</span><span class="n">stride</span><span class="p">()</span>     <span class="c1"># (4, 1)        ← exactly S[(3, 4) : (4, 1)]</span>
 </pre></div>
 </div>
-<p>一旦你这样看待张量，就会明白为什么许多 “reshape” 操作根本不会触碰数据。它们只是重写 strides，并返回同一 storage 上的一个 <strong>view</strong>；最清楚的例子是 transpose 或 permute：</p>
+<p>The underlying storage of <code class="docutils literal notranslate"><span class="pre">t</span></code> remains one-dimensional:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+</pre></div>
+</div>
+<p>Here, <code class="docutils literal notranslate"><span class="pre">t</span></code> uses <code class="docutils literal notranslate"><span class="pre">S[(3,</span> <span class="pre">4)</span> <span class="pre">:</span> <span class="pre">(4,</span> <span class="pre">1)]</span></code>: each row occupies four consecutive elements, and adjacent
+columns are adjacent in storage. Many view-producing operations need only change the <code class="docutils literal notranslate"><span class="pre">shape</span></code> and
+<code class="docutils literal notranslate"><span class="pre">strides</span></code>; they do not rearrange the elements. For a two-dimensional tensor, for example,
+<code class="docutils literal notranslate"><span class="pre">permute(1,</span> <span class="pre">0)</span></code> is equivalent to <code class="docutils literal notranslate"><span class="pre">t.T</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tt</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>               <span class="c1"># or t.T</span>
 <span class="n">tt</span><span class="o">.</span><span class="n">shape</span>                           <span class="c1"># torch.Size([4, 3])</span>
 <span class="n">tt</span><span class="o">.</span><span class="n">stride</span><span class="p">()</span>                        <span class="c1"># (1, 4)        ← strides swapped, no data moved</span>
-<span class="n">tt</span><span class="o">.</span><span class="n">data_ptr</span><span class="p">()</span> <span class="o">==</span> <span class="n">t</span><span class="o">.</span><span class="n">data_ptr</span><span class="p">()</span>      <span class="c1"># True, same bytes</span>
+<span class="n">tt</span><span class="o">.</span><span class="n">untyped_storage</span><span class="p">()</span><span class="o">.</span><span class="n">data_ptr</span><span class="p">()</span> <span class="o">==</span> <span class="n">t</span><span class="o">.</span><span class="n">untyped_storage</span><span class="p">()</span><span class="o">.</span><span class="n">data_ptr</span><span class="p">()</span>
+                                   <span class="c1"># True, still the same underlying storage</span>
 </pre></div>
 </div>
-<p>这里 <code class="docutils literal notranslate"><span class="pre">t.permute(1,</span> <span class="pre">0)</span></code> 是在<em>同一块</em>内存上的 <code class="docutils literal notranslate"><span class="pre">S[(4,</span> <span class="pre">3)</span> <span class="pre">:</span> <span class="pre">(1,</span> <span class="pre">4)]</span></code>：transpose 纯粹是 stride 的变化，没有移动任何一个字节。对 contiguous tensor 做 <code class="docutils literal notranslate"><span class="pre">reshape</span></code> 或 <code class="docutils literal notranslate"><span class="pre">view</span></code> 时也是同样故事：旧 storage 之上的新 shape 和新 strides。（NumPy 行为相同；唯一差别是它的 <code class="docutils literal notranslate"><span class="pre">.strides</span></code> 以字节而不是元素计数。）</p>
-<p>这正是 layout 在 GPU 上的工作方式，本章剩余部分实际上都是同一个思想的一系列变体：一个 tile 的映射（无论映射到内存，还是通过稍后引入的命名轴映射到 lane 和寄存器）是在固定 buffer 上的一条 stride 规则，因此重排一个 tile 通常是改变 <em>layout</em>，而不是复制。尽管如此，我们应当谨慎看待这种推理的边界。zero-copy 的故事对单个线性地址空间上的逻辑 view 很干净；在 GPU 上，它只有在新 view 与现有字节排列和所有权安排兼容时才适用。一旦你改变哪个 thread 或寄存器拥有某个元素，或改变 SMEM swizzle，通常就需要真实的数据移动：load、store、shuffle、<code class="docutils literal notranslate"><span class="pre">ldmatrix</span></code>、transpose。</p>
+<p>The transposed view uses <code class="docutils literal notranslate"><span class="pre">S[(4,</span> <span class="pre">3)</span> <span class="pre">:</span> <span class="pre">(1,</span> <span class="pre">4)]</span></code>, so the address offset of <code class="docutils literal notranslate"><span class="pre">tt[i,</span> <span class="pre">j]</span></code> is
+<code class="docutils literal notranslate"><span class="pre">i·1</span> <span class="pre">+</span> <span class="pre">j·4</span></code>, exactly the location of <code class="docutils literal notranslate"><span class="pre">t[j,</span> <span class="pre">i]</span></code>. Calling <code class="docutils literal notranslate"><span class="pre">view</span></code> on a contiguous tensor, or calling
+<code class="docutils literal notranslate"><span class="pre">reshape</span></code> when the existing layout is compatible, works the same way. NumPy follows the same model,
+except that its <code class="docutils literal notranslate"><span class="pre">.strides</span></code> are measured in bytes rather than elements.</p>
 </section>
 <section id="tile-layout">
 <h2>Tile Layout<a class="headerlink" href="#tile-layout" title="Link to this heading">#</a></h2>
-<p>到目前为止，我们描述的是整个张量的 layout。然而，GPU kernel 很少一次性操作整个矩阵；它们处理更小的 tile，这些 tile 会由硬件的不同部分加载、变换和计算。好消息是，tiling 不需要新概念。它仍然只是一个 layout，只是现在多写几个维度。把一个 8×8 矩阵切成 2×4 tile，我们得到一个 4-D layout，其坐标为 <code class="docutils literal notranslate"><span class="pre">(tile_row,</span> <span class="pre">row_in_tile,</span> <span class="pre">tile_col,</span> <span class="pre">col_in_tile)</span></code>，strides 的选择使每个 tile 保持连续：</p>
+<p>GPU kernels rarely process a full matrix at once. They usually divide it into smaller tiles. For
+example, we can divide an <code class="docutils literal notranslate"><span class="pre">8×8</span></code> matrix into <code class="docutils literal notranslate"><span class="pre">2×4</span></code> tiles, store the tiles in row-major order, and also
+store the elements within each tile in row-major order.</p>
+<p>The figure below first shows this arrangement in the logical matrix and in physical memory.</p>
+<iframe src="../demo/tiled_layout.html?v=tile-order-20260709" title="Tile layout: interactive address computation" loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><section id="expressing-tiling-as-a-layout-function">
+<h3>Expressing Tiling as a Layout Function<a class="headerlink" href="#expressing-tiling-as-a-layout-function" title="Link to this heading">#</a></h3>
+<p>Describing the arrangement above requires both the tile’s position in the matrix and the element’s
+position within that tile. Start with logical matrix coordinates <code class="docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j)</span></code> and flatten them according
+to the original <code class="docutils literal notranslate"><span class="pre">8×8</span></code> shape:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>x = i·8 + j
+</pre></div>
+</div>
+<p>After dividing the matrix into <code class="docutils literal notranslate"><span class="pre">2×4</span></code> tiles, the row coordinate splits into four tile rows and two
+rows within each tile. The column coordinate splits into two tile columns and four columns within
+each tile. The shape used to decompose <code class="docutils literal notranslate"><span class="pre">x</span></code> is therefore:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(4, 2, 2, 4)
+</pre></div>
+</div>
+<p>The layout unflattens <code class="docutils literal notranslate"><span class="pre">x</span></code> according to this shape:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(c0, c1, c2, c3) = unflatten(x; 4, 2, 2, 4)
+
+c0 = x // 16
+c1 = (x // 8) % 2
+c2 = (x // 4) % 2
+c3 = x % 4
+</pre></div>
+</div>
+<p>Substituting <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">i·8</span> <span class="pre">+</span> <span class="pre">j</span></code> gives:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>c0 = i // 2    = tile_row
+c1 = i % 2     = row_in_tile
+c2 = j // 4    = tile_col
+c3 = j % 4     = col_in_tile
+</pre></div>
+</div>
+<p>We next map these four coordinates to a physical address. Each tile contains <code class="docutils literal notranslate"><span class="pre">2×4=8</span></code> elements, each
+tile row contains two tiles, and each row within a tile contains four contiguous elements. Therefore:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}
+\begin{aligned}
+f_D(x)
+&amp;=(c_0\cdot2+c_2)\cdot8+c_1\cdot4+c_3\\
+&amp;=c_0\cdot16+c_1\cdot4+c_2\cdot8+c_3\cdot1.
+\end{aligned}
+\end{split}\]</div>
+<p>The resulting layout is:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(4, 2, 2, 4) : (16, 4, 8, 1)]
 </pre></div>
 </div>
-<p>逻辑 <code class="docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j)</span></code> 先变成 <code class="docutils literal notranslate"><span class="pre">(i//2,</span> <span class="pre">i%2,</span> <span class="pre">j//4,</span> <span class="pre">j%4)</span></code>，再经过 strides。值得注意的是，这个记法表达 tiling 时完全不需要任何特殊的 “tile” 概念：它仍是前面的 shape–stride 模型，只是把索引拆成 outer 和 inner 坐标。</p>
-<p>下面的交互式可视化展示了一个逻辑矩阵索引如何被分解为 tile 坐标，然后映射到物理地址。</p>
-<iframe src="../demo/tiled_layout.html" title="Tile layout: interactive address computation" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p><em>交互：点击一个单元格，查看它的 tiled index 和 address。</em></p>
+<p>Click any cell in the figure above to compare its tile coordinates and physical address with the
+unflattening process and <span class="math notranslate nohighlight">\(f_D(x)\)</span>.</p>
 </section>
-<section id="id2">
-<h2>命名轴<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>到目前为止，<code class="docutils literal notranslate"><span class="pre">S[...]</span></code> 中的每个 stride 都表示线性内存中的一个 offset，我们也把 address 当作那里的一处位置。但在 GPU 上，数据可以位于不止一种地方：除了内存，一个 tile 还可能分布在 warp lane、thread register，或 TMEM lane 和 column 之中。为了统一描述这些情况，我们用 <strong>命名轴（named axes）</strong> 扩展记法。思路是让每个 stride 系数携带一个 axis tag，说明它沿哪个空间移动：<code class="docutils literal notranslate"><span class="pre">&#64;m</span></code> 表示普通内存，<code class="docutils literal notranslate"><span class="pre">&#64;laneid</span></code> 表示 warp lane，<code class="docutils literal notranslate"><span class="pre">&#64;reg</span></code> 表示寄存器，<code class="docutils literal notranslate"><span class="pre">&#64;warpid</span></code> 表示 warp，<code class="docutils literal notranslate"><span class="pre">&#64;TLane</span></code> / <code class="docutils literal notranslate"><span class="pre">&#64;TCol</span></code> 表示 TMEM 坐标。有了这些 tag，一个 layout 就不仅能描述数据在内存中的位置，还能描述它如何分布到操作它的硬件资源上。</p>
-<p>一旦显式写出内存 tag，内存中一个 row-major 8×16 tile 就只是：</p>
+<section id="the-general-layout-function">
+<h3>The General Layout Function<a class="headerlink" href="#the-general-layout-function" title="Link to this heading">#</a></h3>
+<p>The same calculation extends to a general Shape-Stride layout:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(e0, e1, ..., en-1) : (s0, s1, ..., sn-1)]
+</pre></div>
+</div>
+<p>For a flat logical index <span class="math notranslate nohighlight">\(x\)</span>, first unflatten it according to the shape:</p>
+<div class="math notranslate nohighlight">
+\[
+(c_0,c_1,\ldots,c_{n-1})
+=\operatorname{unflatten}(x;e_0,e_1,\ldots,e_{n-1}).
+\]</div>
+<p>Then take the dot product of those coordinates and the strides:</p>
+<div class="math notranslate nohighlight">
+\[
+f_D(x)=\sum_{k=0}^{n-1}c_k s_k.
+\]</div>
+<p>The shape determines how <span class="math notranslate nohighlight">\(x\)</span> is decomposed into coordinates, while the strides determine how those
+coordinates map to a physical location. The tile layout above is the result of choosing shape
+<code class="docutils literal notranslate"><span class="pre">(4,</span> <span class="pre">2,</span> <span class="pre">2,</span> <span class="pre">4)</span></code> and strides <code class="docutils literal notranslate"><span class="pre">(16,</span> <span class="pre">4,</span> <span class="pre">8,</span> <span class="pre">1)</span></code>.</p>
+</section>
+</section>
+<section id="named-axes-from-linear-addresses-to-physical-coordinates">
+<h2>Named Axes: From Linear Addresses to Physical Coordinates<a class="headerlink" href="#named-axes-from-linear-addresses-to-physical-coordinates" title="Link to this heading">#</a></h2>
+<p>The layouts above map every element to a linear memory address. Some GPU storage spaces, however,
+require more than one coordinate to identify a physical location. TMEM and register fragments are
+two direct examples.</p>
+<section id="the-two-dimensional-tmem-address-space">
+<h3>The Two-Dimensional TMEM Address Space<a class="headerlink" href="#the-two-dimensional-tmem-address-space" title="Link to this heading">#</a></h3>
+<p>Blackwell TMEM is inherently two-dimensional. Each CTA has 128 lane rows and up to 512 32-bit
+columns. A position in TMEM therefore requires both a lane coordinate and a column coordinate.</p>
+<p><img alt="TMEM uses a two-dimensional address space with 128 TLane rows and up to 512 TCol columns; the accumulator shown occupies a 128×256 region" src="../_images/tmem_grid.png" /></p>
+<p>A single linear memory axis cannot distinguish these dimensions. We use <code class="docutils literal notranslate"><span class="pre">&#64;TLane</span></code> and <code class="docutils literal notranslate"><span class="pre">&#64;TCol</span></code> for the
+TMEM lane and column axes. A <code class="docutils literal notranslate"><span class="pre">128×256</span></code> accumulator tile, for example, can be written as:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(128, 256) : (1@TLane, 1@TCol)]
+
+(row, col) = unflatten(x; 128, 256)
+f_D(x) = row@TLane + col@TCol
+</pre></div>
+</div>
+<p>Here, <span class="math notranslate nohighlight">\(f_D(x)\)</span> no longer returns one integer address. It returns both <code class="docutils literal notranslate"><span class="pre">TLane=row</span></code> and <code class="docutils literal notranslate"><span class="pre">TCol=col</span></code>.
+Ordinary linear memory, by contrast, has one address axis, <code class="docutils literal notranslate"><span class="pre">&#64;m</span></code>. Making that tag explicit, a
+row-major <code class="docutils literal notranslate"><span class="pre">8×16</span></code> memory tile is:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(8, 16) : (16@m, 1@m)]
+
+(row, col) = unflatten(x; 8, 16)
+f_D(x) = (row·16 + col)@m
 </pre></div>
 </div>
-<p>当 layout 描述的是数据<em>跨 thread 分布</em>，而不是铺在线性内存中时，这些 tag 就开始发挥作用。以 <code class="docutils literal notranslate"><span class="pre">S[(8,</span> <span class="pre">4,</span> <span class="pre">2)</span> <span class="pre">:</span> <span class="pre">(4&#64;laneid,</span> <span class="pre">1&#64;laneid,</span> <span class="pre">1&#64;reg)]</span></code> 为例：它不是指向线性内存，而是把行和列映射到 lane ID 以及每个 lane 的寄存器。这里的 <code class="docutils literal notranslate"><span class="pre">laneid</span></code> 表示 warp 内的 warp lane index，即 <code class="docutils literal notranslate"><span class="pre">thread_index</span> <span class="pre">%</span> <span class="pre">warp_size</span></code>。这正是你会在 <a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">跨 GPU 代际的 Tensor Core Operand Layout</span></a> 中看到的 tensor-core register fragment。</p>
-<p>下面的交互式可视化展示了一个 layout 如何把张量元素分布到 warp lane 和每个 lane 的寄存器上，而不是放在线性内存中。</p>
-<iframe src="../demo/thread_register.html" title="Thread + register layout via named axes" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p><em>交互：一个基于 <code class="docutils literal notranslate"><span class="pre">&#64;laneid</span></code> 和 <code class="docutils literal notranslate"><span class="pre">&#64;reg</span></code> 的 layout；点击一个单元格，查看哪个 lane/register 持有它。</em></p>
 </section>
-<section id="distributed-layout">
-<h2>Distributed Layout<a class="headerlink" href="#distributed-layout" title="Link to this heading">#</a></h2>
-<p>命名轴之所以有用，是因为它们让我们能统一描述系统许多层级上的放置方式，包括<em>跨整个设备</em>的放置。我们刚刚用它们描述了单个 GPU 内的 lane 和寄存器，但同样思想可以向外延伸：<code class="docutils literal notranslate"><span class="pre">&#64;gpuid_x</span></code> 和 <code class="docutils literal notranslate"><span class="pre">&#64;gpuid_y</span></code> 等轴可以表示数据位于 GPU mesh 中的何处，有了它们，这种记法就能捕获分布式训练和推理中出现的 sharding pattern。轴还没有捕获的一件事是 <em>replication</em>，也就是数据被复制到多个位置。因此我们加入记法 <code class="docutils literal notranslate"><span class="pre">R[n</span> <span class="pre">:</span> <span class="pre">stride]</span></code>，其中 <code class="docutils literal notranslate"><span class="pre">R</span></code> 标记 replicated dimension。例如，<code class="docutils literal notranslate"><span class="pre">R[2</span> <span class="pre">:</span> <span class="pre">1&#64;gpuid_x]</span></code> 描述沿 <code class="docutils literal notranslate"><span class="pre">&#64;gpuid_x</span></code> 轴的 replication。把两者放在一起，一个表达式就能同时把张量 shard 到 2×2 GPU mesh 上，并沿一个轴复制：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(2, 4, 8) : (1@gpuid_y, 8@m, 1@m)] + R[2 : 1@gpuid_x]
+<section id="register-fragment">
+<h3>Register Fragment<a class="headerlink" href="#register-fragment" title="Link to this heading">#</a></h3>
+<p>Named axes also arise in the register fragments used by Tensor Cores. Consider an m8n8-style
+fragment. Logically, it contains an <code class="docutils literal notranslate"><span class="pre">8×8</span></code> tile with 64 elements. Physically, those elements are
+distributed across the 32 lanes of a warp, so each lane holds two fragment slots.</p>
+<p>A lane ID alone is therefore not enough to identify an element. Its physical location has two parts:
+which lane owns it and which fragment slot it occupies within that lane. For this layout:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>laneid = row·4 + col//2
+reg    = col%2
 </pre></div>
 </div>
-<p>下面的 demo 在一个小 GPU mesh 上展示了这种 partition-and-replication 组合模式。点击任意单元格可以查看哪个设备持有它，并观察 <code class="docutils literal notranslate"><span class="pre">&#64;gpuid_x</span></code> replication 如何在配对设备上放置相同副本；按钮可以在 fully-sharded、shard + replica 和 shard + offset layout 之间切换。</p>
-<iframe src="../demo/tile_distributed.html" title="Distributed layout across a GPU mesh" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p><em>交互：一个分布在 2×2 GPU mesh 上的 layout；点击一个单元格，查看哪个设备持有它。</em></p>
-<section id="kernel-replication-pattern-tmem-scale-factor">
-<h3>Kernel 内 Replication Pattern：TMEM 中的 Scale Factor<a class="headerlink" href="#kernel-replication-pattern-tmem-scale-factor" title="Link to this heading">#</a></h3>
-<p>我们刚刚为 GPU mesh 引入的 replication dimension <code class="docutils literal notranslate"><span class="pre">R[...]</span></code> 并不只和多设备有关。同一个构造也可以描述完全发生在单个 kernel 内部的事情：硬件<em>跨 lane broadcast</em> 的数据。Blackwell 的 block-scaled MMA（<a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">跨 GPU 代际的 Tensor Core Operand Layout</span></a>）就是一个好例子。它的 scale factor 位于 TMEM 中，其中一个 128 行 scale vector 只存储在 <strong>32 个 TMEM lane</strong> 中，逻辑行 <code class="docutils literal notranslate"><span class="pre">r</span></code> 进入 TMEM lane <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">%</span> <span class="pre">32</span></code>，而 <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">//</span> <span class="pre">32</span></code> 沿 column 方向展开。这 32 个已存储的 TMEM lane 随后会<strong>沿 TMEM <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 轴被复制</strong>，从 32 个扩展到 128 个 TMEM lane，使 reading warpgroup 的四个 warp 各自在自己的 32-lane TMEM window 中找到一份副本。这是 <code class="docutils literal notranslate"><span class="pre">warpx4</span></code> broadcast，我们用 replication dimension 来书写它。读取本身由这些 warp 的 thread 执行：</p>
+<p>The figure below shows how the <code class="docutils literal notranslate"><span class="pre">8×8</span></code> tile is distributed across warp lanes and registers.</p>
+<iframe src="../demo/thread_register.html" title="Thread + register layout via named axes" loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p>Click cell 43 at row <code class="docutils literal notranslate"><span class="pre">r5</span></code>, column <code class="docutils literal notranslate"><span class="pre">c3</span></code> in the <code class="docutils literal notranslate"><span class="pre">Logical</span> <span class="pre">8×8</span> <span class="pre">Matrix</span></code> on the left. The figure shows that
+logical element <code class="docutils literal notranslate"><span class="pre">(5,</span> <span class="pre">3)</span></code> is owned by lane 21 and occupies fragment slot 1 in that lane.</p>
+<p>We represent these two coordinates with <code class="docutils literal notranslate"><span class="pre">&#64;laneid</span></code> and <code class="docutils literal notranslate"><span class="pre">&#64;reg</span></code>. The <code class="docutils literal notranslate"><span class="pre">&#64;laneid</span></code> axis is the lane ID
+within a warp; <code class="docutils literal notranslate"><span class="pre">&#64;reg</span></code> is the fragment slot local to that lane. Here, <code class="docutils literal notranslate"><span class="pre">&#64;reg</span></code> is a lane-local
+coordinate in the layout. A specific instruction may still pack multiple low-precision elements
+into one 32-bit hardware register.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">8×8</span></code> tile can be written as:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(8, 4, 2) : (4@laneid, 1@laneid, 1@reg)]
+
+(c0, c1, c2) = unflatten(x; 8, 4, 2)
+             = (row, col//2, col%2)
+
+f_D(x) = (c0·4 + c1)@laneid + c2@reg
+</pre></div>
+</div>
+</section>
+</section>
+<section id="replication-and-offset">
+<h2>Replication and Offset<a class="headerlink" href="#replication-and-offset" title="Link to this heading">#</a></h2>
+<section id="broadcasting-scale-factors-across-warps-in-tmem">
+<h3>Broadcasting Scale Factors Across Warps in TMEM<a class="headerlink" href="#broadcasting-scale-factors-across-warps-in-tmem" title="Link to this heading">#</a></h3>
+<p>Block-scaled MMA is not a specific data type. It is a family of low-precision MMA operations that
+use per-block scale factors. Common Blackwell formats include MXFP8 and NVFP4. For the local block
+scaling discussed here, MXFP8 shares one E8M0 scale factor across every 32 elements along K, while
+NVFP4 shares one E4M3 scale factor across every 16 E2M1 FP4 elements.</p>
+<p>The underlying idea is the same in either case: divide A and B along K into scale blocks and assign
+one scale factor to each block. If each scale block contains <code class="docutils literal notranslate"><span class="pre">K_blk</span></code> elements along K, the block
+containing element <code class="docutils literal notranslate"><span class="pre">k</span></code> is:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>sfk = k // K_blk
+</pre></div>
+</div>
+<p>Mathematically, block-scaled MMA is equivalent to scaling the A and B elements by their corresponding
+scale factors before performing the matrix multiply-accumulate:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>A_real[m, k] = A_low[m, k] · SFA[m, k // K_blk]
+B_real[k, n] = B_low[k, n] · SFB[n, k // K_blk]
+D = C + A_real × B_real
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">SFA[m,</span> <span class="pre">sfk]</span></code> is the scale factor for row <code class="docutils literal notranslate"><span class="pre">m</span></code> of A and K-scale block <code class="docutils literal notranslate"><span class="pre">sfk</span></code>; <code class="docutils literal notranslate"><span class="pre">SFB[n,</span> <span class="pre">sfk]</span></code> is the
+corresponding factor for column <code class="docutils literal notranslate"><span class="pre">n</span></code> of B.</p>
+<p>The following NVFP4 SFA example shows how these scale factors are placed in TMEM. It uses
+<code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">=</span> <span class="pre">128</span></code> and <code class="docutils literal notranslate"><span class="pre">SF_K</span> <span class="pre">=</span> <span class="pre">4</span></code>. Each scale factor occupies one byte, so the logical <code class="docutils literal notranslate"><span class="pre">128×4</span></code> SFA contains:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>128 rows × 4 bytes/row = 512 bytes
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">tcgen05.cp.32x128b.warpx4</span></code> instruction that moves this data has a <code class="docutils literal notranslate"><span class="pre">.32x128b</span></code> base shape:
+32 local lanes, with 128 bits, or 16 bytes, per lane. Its base tile therefore also contains:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>32 local lanes × 16 bytes/lane = 512 bytes
+</pre></div>
+</div>
+<p>The sizes match exactly. The base tile has only 32 lane positions, however, so the 128 values of
+<code class="docutils literal notranslate"><span class="pre">m</span></code> cannot each occupy a separate lane. Instead, split <code class="docutils literal notranslate"><span class="pre">m</span></code> into:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>local_lane = m % 32
+Mgroup     = m // 32
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">local_lane</span></code> selects one of the 32 lanes, while <code class="docutils literal notranslate"><span class="pre">Mgroup</span></code> selects a TCol on that lane. For a fixed
+local lane <code class="docutils literal notranslate"><span class="pre">l</span></code>, the four groups of SFA rows are placed side by side:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TCol 0: SFA[l,      0:4]
+TCol 1: SFA[l + 32, 0:4]
+TCol 2: SFA[l + 64, 0:4]
+TCol 3: SFA[l + 96, 0:4]
+</pre></div>
+</div>
+<p>Each SFA row contains four one-byte scale factors, exactly filling one 32-bit TCol cell. The
+<code class="docutils literal notranslate"><span class="pre">sfk</span> <span class="pre">=</span> <span class="pre">0…3</span></code> coordinate selects a byte within that cell. The complete packing rule is therefore:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>local_lane = m % 32
+Mgroup     = m // 32
+TCol       = Mgroup
+byte       = sfk
+
+byte_offset = TCol·4 + byte
+</pre></div>
+</div>
+<p>For example, <code class="docutils literal notranslate"><span class="pre">SFA[64,</span> <span class="pre">2]</span></code> has <code class="docutils literal notranslate"><span class="pre">local_lane</span> <span class="pre">=</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">Mgroup</span> <span class="pre">=</span> <span class="pre">2</span></code>, so it occupies byte 2 of TCol 2
+on local lane 0. <code class="docutils literal notranslate"><span class="pre">SFA[0,</span> <span class="pre">2]</span></code>, <code class="docutils literal notranslate"><span class="pre">SFA[32,</span> <span class="pre">2]</span></code>, <code class="docutils literal notranslate"><span class="pre">SFA[64,</span> <span class="pre">2]</span></code>, and <code class="docutils literal notranslate"><span class="pre">SFA[96,</span> <span class="pre">2]</span></code> all use local lane 0,
+but occupy TCols 0, 1, 2, and 3 respectively. They do not share a TMEM cell.</p>
+<p>At this point, one complete <code class="docutils literal notranslate"><span class="pre">128×4</span></code> SFA has been packed into a 32-lane base tile. A block-scaled
+<code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> reads TMEM through four 32-lane partitions and expects every partition to provide
+the complete scale-factor tile at the same local-lane, TCol, and byte positions. The
+<a class="reference external" href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#tcgen05-mma-block-scaling">PTX ISA</a>
+therefore requires both SFA and SFB to be duplicated across all four partitions:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>partition 0: TLane 0…31
+partition 1: TLane 32…63
+partition 2: TLane 64…95
+partition 3: TLane 96…127
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">.warpx4</span></code> qualifier multicasts the packed base tile into those four partitions. If <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0…3</span></code>
+is the partition index, the physical Lane coordinate is:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>TLane = local_lane + 32·p
+</pre></div>
+</div>
+<p>The TCol and byte coordinates remain unchanged. <code class="docutils literal notranslate"><span class="pre">SFA[64,</span> <span class="pre">2]</span></code> therefore appears at
+<code class="docutils literal notranslate"><span class="pre">(TLane,</span> <span class="pre">TCol,</span> <span class="pre">byte)</span></code> coordinates <code class="docutils literal notranslate"><span class="pre">(0,2,2)</span></code>, <code class="docutils literal notranslate"><span class="pre">(32,2,2)</span></code>, <code class="docutils literal notranslate"><span class="pre">(64,2,2)</span></code>, and <code class="docutils literal notranslate"><span class="pre">(96,2,2)</span></code>.</p>
+<p>Two unrelated groups of four appear here. The four <code class="docutils literal notranslate"><span class="pre">Mgroup</span></code> values pack the 128 logical <code class="docutils literal notranslate"><span class="pre">m</span></code> rows
+along TCol. The four partitions are physical copies of that packed tile along TLane. The
+interactive figure shows both directions.</p>
+<p>SFB follows the same hardware rule, with B’s column index <code class="docutils literal notranslate"><span class="pre">n</span></code> replacing A’s row index <code class="docutils literal notranslate"><span class="pre">m</span></code>. For
+example, when <code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">=</span> <span class="pre">128</span></code> and <code class="docutils literal notranslate"><span class="pre">SF_K</span> <span class="pre">=</span> <span class="pre">4</span></code>, its base packing uses <code class="docutils literal notranslate"><span class="pre">local_lane</span> <span class="pre">=</span> <span class="pre">n</span> <span class="pre">%</span> <span class="pre">32</span></code>,
+<code class="docutils literal notranslate"><span class="pre">TCol</span> <span class="pre">=</span> <span class="pre">n</span> <span class="pre">//</span> <span class="pre">32</span></code>, and <code class="docutils literal notranslate"><span class="pre">byte</span> <span class="pre">=</span> <span class="pre">sfk</span></code>; <code class="docutils literal notranslate"><span class="pre">.warpx4</span></code> then copies it into all four 32-lane partitions.</p>
+</section>
+<section id="representing-multiple-physical-locations-with-replication">
+<h3>Representing Multiple Physical Locations with Replication<a class="headerlink" href="#representing-multiple-physical-locations-with-replication" title="Link to this heading">#</a></h3>
+<p>The function <span class="math notranslate nohighlight">\(f_D(x)\)</span> defined above returns only one location for logical element <span class="math notranslate nohighlight">\(x\)</span>; it cannot
+represent the additional copies created by <code class="docutils literal notranslate"><span class="pre">.warpx4</span></code>. We therefore append <code class="docutils literal notranslate"><span class="pre">R[shape</span> <span class="pre">:</span> <span class="pre">strides]</span></code> to
+the base layout. For example, <code class="docutils literal notranslate"><span class="pre">R[n</span> <span class="pre">:</span> <span class="pre">s&#64;axis]</span></code> introduces an independent replica coordinate
+<code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">=</span> <span class="pre">0…n-1</span></code> and produces an offset of <code class="docutils literal notranslate"><span class="pre">r·s&#64;axis</span></code>.</p>
+<p>For the TMEM example, the four copies along the <code class="docutils literal notranslate"><span class="pre">TLane</span></code> axis are:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(32, …) : (1@TLane, …)] + R[4 : 32@TLane]
 </pre></div>
 </div>
-<p>这会以 32 个 TMEM lane 为 stride 产生四个 replica：TMEM lane <code class="docutils literal notranslate"><span class="pre">l</span></code>、<code class="docutils literal notranslate"><span class="pre">l+32</span></code>、<code class="docutils literal notranslate"><span class="pre">l+64</span></code> 和 <code class="docutils literal notranslate"><span class="pre">l+96</span></code> 都持有同一个 scale。和前面一样，replication dimension 不携带新数据；它只是说明“同一个值位于四个 TMEM-lane 位置”，就像刚才 <code class="docutils literal notranslate"><span class="pre">&#64;gpuid_x</span></code> 把一行 broadcast 到 GPU mesh 中一样。</p>
-<p>下面的交互式 demo 同时展示两个步骤：紧凑 packing 到 32 个 TMEM lane，然后通过 <code class="docutils literal notranslate"><span class="pre">warpx4</span></code> broadcast 扩展到 128 个 reading lane。</p>
-<iframe src="../demo/sf_tmem.html" title="Scale factors in TMEM: packing and warpx4 replication" loading="lazy"
-        style="width:100%; min-width:1040px; height:560px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p><em>交互：点击一个 scale factor <code class="docutils literal notranslate"><span class="pre">SFA[m,</span> <span class="pre">sf]</span></code>；它会在 lane <code class="docutils literal notranslate"><span class="pre">m</span> <span class="pre">mod</span> <span class="pre">32</span></code>、column <code class="docutils literal notranslate"><span class="pre">(m</span> <span class="pre">//</span> <span class="pre">32)·4</span> <span class="pre">+</span> <span class="pre">sf</span></code> 处 pack 进 TMEM，然后沿 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 轴 <code class="docutils literal notranslate"><span class="pre">warpx4</span></code> broadcast 到四个 lane copy（<code class="docutils literal notranslate"><span class="pre">l</span></code>、<code class="docutils literal notranslate"><span class="pre">l+32</span></code>、<code class="docutils literal notranslate"><span class="pre">l+64</span></code>、<code class="docutils literal notranslate"><span class="pre">l+96</span></code>），每个 warp 的 32-lane window 各有一份。</em></p>
-<p>每个 column 内的字节 packing（<code class="docutils literal notranslate"><span class="pre">scale_vec</span></code> 1X/2X/4X 模式）和 <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code> split 会在 <a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">跨 GPU 代际的 Tensor Core Operand Layout</span></a> 中介绍。</p>
-<p>已经熟悉 CuTe 的读者，可以把本章记法看作它的 row-major 变体，并扩展了显式的硬件命名轴和专用 replication 结构。</p>
+<p>In <code class="docutils literal notranslate"><span class="pre">R[4</span> <span class="pre">:</span> <span class="pre">32&#64;TLane]</span></code>, <code class="docutils literal notranslate"><span class="pre">r</span></code> takes the values <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code>, and <code class="docutils literal notranslate"><span class="pre">3</span></code>, producing <code class="docutils literal notranslate"><span class="pre">TLane</span></code> offsets of
+<code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">32</span></code>, <code class="docutils literal notranslate"><span class="pre">64</span></code>, and <code class="docutils literal notranslate"><span class="pre">96</span></code>. The replication term does not add new logical data; it records the
+physical locations of the copies.</p>
+<p>The figure below shows how SFA is packed into one 32-lane base tile and how <code class="docutils literal notranslate"><span class="pre">.warpx4</span></code> copies that
+tile into the four TMEM partitions.</p>
+<iframe src="../demo/sf_tmem.html?v=tcol-subcolumn-20260710" title="Scale factors in TMEM: packing and .warpx4 broadcast" loading="lazy"
+        style="width:100%; height:560px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p>Click any SFA cell to inspect its position in the 32-lane base tile and its location in each of the
+four TMEM partitions after <code class="docutils literal notranslate"><span class="pre">.warpx4</span></code>.</p>
+</section>
+<section id="replication-and-offset-in-a-gpu-mesh">
+<h3>Replication and Offset in a GPU Mesh<a class="headerlink" href="#replication-and-offset-in-a-gpu-mesh" title="Link to this heading">#</a></h3>
+<p>The same replication structure can describe a multi-GPU layout. A <strong>GPU mesh</strong> arranges multiple
+GPUs along one or more logical device axes. A <code class="docutils literal notranslate"><span class="pre">2×2</span></code> GPU mesh contains four GPUs, each identified by
+coordinates <code class="docutils literal notranslate"><span class="pre">(&#64;gpuid_x,</span> <span class="pre">&#64;gpuid_y)</span></code>.</p>
+<p>First define a base layout sharded along <code class="docutils literal notranslate"><span class="pre">&#64;gpuid_y</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>base = S[(2, 4, 8) : (1@gpuid_y, 8@m, 1@m)]
+</pre></div>
+</div>
+<p>Call the three logical coordinates <code class="docutils literal notranslate"><span class="pre">(y,</span> <span class="pre">row,</span> <span class="pre">col)</span></code>. In the base layout, element <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">2,</span> <span class="pre">3)</span></code> maps to:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>gpuid_y = 1
+m = 2·8 + 3 = 19
+</pre></div>
+</div>
+<p>Adding replication gives:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>base + R[2 : 1@gpuid_x]
+
+Element (1, 2, 3) → devices {(0, 1), (1, 1)}, local offset = 19
+</pre></div>
+</div>
+<p>The term <code class="docutils literal notranslate"><span class="pre">R[2</span> <span class="pre">:</span> <span class="pre">1&#64;gpuid_x]</span></code> places the element at both <code class="docutils literal notranslate"><span class="pre">gpuid_x</span> <span class="pre">=</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">gpuid_x</span> <span class="pre">=</span> <span class="pre">1</span></code>. A fixed
+offset behaves differently:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>base + O[1@gpuid_x]
+
+Element (1, 2, 3) → device (1, 1), local offset = 19
+</pre></div>
+</div>
+<p>This offset translates the base location by one position along <code class="docutils literal notranslate"><span class="pre">&#64;gpuid_x</span></code>; it does not create a
+copy. The figure below compares these two cases with a fully sharded layout. Use the controls to
+switch among fully sharded, shard + replica, and shard + offset.</p>
+<iframe src="../demo/tile_distributed.html?v=offset-o-20260710" title="Distributed layout across a GPU mesh" loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p>Click any cell to see which devices hold the corresponding logical element.</p>
 </section>
 </section>
 <section id="swizzle-layout">
 <h2>Swizzle Layout<a class="headerlink" href="#swizzle-layout" title="Link to this heading">#</a></h2>
-<p>本章的最后一种 layout 是为了解决一个具体硬件问题。GPU 上的 shared memory 被组织成 memory bank，不同 lane 落在不同 bank 上时访问最快。当多个 lane 转而访问<em>同一个</em> bank 内的不同地址时，硬件只能把它们串行化，我们就会付出 <strong>bank conflict</strong> 的代价。</p>
-<p>在张量程序中，这很难避免，因为内存访问不是纯线性顺序。处理矩阵时，我们经常需要读取同一个 tile 的 row slice 和 column slice，这造成了真正的张力：对按行访问高效的 layout 往往会让按列访问产生 bank conflict，而偏向列的 layout 又会伤害按行访问。<strong>Swizzling</strong> 就是为打破这种张力而设计的技术。</p>
-<p>swizzle 背后的思路是对地址映射做置换，通常是让 column index 与 row 做 XOR，使得<em>行访问和列访问</em>最终都分散到不同 bank 上。它提供的 conflict-free 保证是有条件的：只对匹配的元素宽度、swizzle mode 和访问模式（也就是某个引擎 descriptor 所期望的模式）成立，而不对任意元素宽度或对齐方式成立。</p>
-<p>下面第一个交互式 demo 让这一点更具体。点击一个 column index，观察每个元素落在哪个 bank：左侧的普通 row-major tile 中，一个 column 会把全部八个元素汇入同一个 bank，因此 read 被串行化为八个 cycle；右侧的 XOR-swizzled layout 中，同一 column 被分散到八个不同 bank，因此一个 cycle 就能读完。</p>
+<p>The final layout in this chapter addresses bank conflicts in shared memory.</p>
+<p>Modern NVIDIA GPUs divide shared memory into 32 memory banks. Successive 32-bit words map to
+successive banks. For the bank width used in this chapter, the bank for a byte address <code class="docutils literal notranslate"><span class="pre">addr</span></code> is:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bank = (addr // 4) % 32
+</pre></div>
+</div>
+<p>If accesses in the same processing batch target different addresses in one bank, the hardware must
+serialize them. This is a bank conflict. If multiple lanes read the same address, the hardware can
+broadcast the word to those lanes without a conflict.</p>
+<p>A warp instruction may be split into several processing batches according to its access width.
+Nsight Compute calls each batch a <strong>wavefront</strong>. For a contiguous, aligned access, one wavefront can
+move at most 128 bytes: 4 bytes from each of the 32 banks. A 4-byte access per lane therefore places
+all 32 lanes in one wavefront; an 8-byte access uses groups of 16 lanes, and a 16-byte access uses
+groups of eight. Bank conflicts are evaluated only within a wavefront. For example, during an
+8-byte access, lanes 0 and 16 do not conflict with each other even if they access the same bank,
+because they belong to different wavefronts.</p>
+<p>Tensor programs often access the same tile in more than one direction. Matrix code may read a
+contiguous row at one point and extract a column at another. A simple layout usually favors only one
+of these patterns. In a row-major tile, adjacent elements in a row have consecutive addresses and
+usually spread across different banks. Adjacent elements in a column are separated by a row stride.
+If that stride matches the bank-mapping period, accesses from several lanes can concentrate in the
+same bank. A column-major layout has the opposite tradeoff.</p>
+<p><strong>Swizzling</strong> mitigates this problem by changing the physical address arrangement while preserving
+the tile’s logical shape. A common technique XORs part of the row index into the column index so
+that the target access pattern spreads more evenly across the banks.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">8×8</span></code> interactive example below reduces the 32 physical banks to eight. In the plain row-major
+layout on the left, the eight elements in one column occupy different addresses in the same bank:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bank = logical_col
+</pre></div>
+</div>
+<p>Selecting column 3 therefore sends all eight accesses to bank 3, producing an 8-way bank conflict.</p>
+<p>The layout on the right applies an XOR swizzle:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>mapped_col = logical_col XOR row
+bank       = mapped_col
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">XOR</span></code> is bitwise exclusive OR. It maps one logical column to different banks in different rows. For
+example, reading <code class="docutils literal notranslate"><span class="pre">logical_col</span> <span class="pre">=</span> <span class="pre">0</span></code> maps rows <code class="docutils literal notranslate"><span class="pre">0…7</span></code> to banks <code class="docutils literal notranslate"><span class="pre">0…7</span></code>, so all eight accesses can proceed
+in parallel.</p>
 <iframe src="../demo/swizzle_8x8.html" title="8x8 XOR swizzle" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p><em>交互：一个 8×8 tile，在普通 row-major 中按列访问会产生 bank conflict；XOR swizzle 后无冲突。</em></p>
-<p>这个小的 8×8 示例捕捉了核心思想，但真实 GPU 内存的 bank 数远多于这个玩具图。为了让 swizzling 在完整规模上工作，我们不会把整个 tile 当作一个整体对象处理。相反，我们把内存切成小 segment，并在每个 segment 内应用 swizzle pattern。实践中最常见的情况是 <code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code>，围绕 128-byte segment 组织，这样同一个 row/column remapping 技巧就能自然适配 32-bank memory system。</p>
-<p>下面的交互式 demo 展示了一个具体硬件 swizzle：<code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code>，这样在跨格式泛化之前，可以先看到逐 segment 重复的 pattern。</p>
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p>Click a column index to compare the bank mapping of the plain row-major layout with the XOR swizzle.
+The former takes eight cycles; the latter takes one.</p>
+<p>For comparison, the following official NVIDIA PTX ISA figure shows the K-major 128B swizzling
+layout. It corresponds directly to the right-hand “With Swizzle (XOR)” panel above: both use the same
+XOR rule to permute the eight positions in each row.</p>
+<a class="reference internal image-reference" href="../_images/async-warpgroup-smem-layout-128B-k.png"><img alt="K-major 128B swizzling layout from the NVIDIA PTX documentation" class="align-center" src="../_images/async-warpgroup-smem-layout-128B-k.png" style="width: 760px;" />
+</a>
+<p><em>K-major 128B swizzling layout from the NVIDIA PTX ISA. Each cell represents one 128-bit element.
+Source: <a class="reference external" href="https://docs.nvidia.com/cuda/parallel-thread-execution/">NVIDIA PTX ISA</a>.</em></p>
+<p>The numbers look different only because the figures use different labeling schemes. In every row,
+our demo uses <code class="docutils literal notranslate"><span class="pre">0–7</span></code> to show each element’s original logical column. The official figure numbers the
+entire <code class="docutils literal notranslate"><span class="pre">8×8</span></code> matrix consecutively from <code class="docutils literal notranslate"><span class="pre">0</span></code> to <code class="docutils literal notranslate"><span class="pre">63</span></code>.</p>
+<p>For example, row 1 in our demo contains the logical column labels
+<code class="docutils literal notranslate"><span class="pre">1,</span> <span class="pre">0,</span> <span class="pre">3,</span> <span class="pre">2,</span> <span class="pre">5,</span> <span class="pre">4,</span> <span class="pre">7,</span> <span class="pre">6</span></code>. The official figure adds that row’s index offset of <code class="docutils literal notranslate"><span class="pre">8</span></code> to the same
+arrangement, producing <code class="docutils literal notranslate"><span class="pre">9,</span> <span class="pre">8,</span> <span class="pre">11,</span> <span class="pre">10,</span> <span class="pre">13,</span> <span class="pre">12,</span> <span class="pre">15,</span> <span class="pre">14</span></code>.</p>
+<p>We call each 128-bit cell in the figure a 16 B <strong>sector</strong>. In <code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code>, each row of an atom
+contains eight sectors, for a total width of 128 B. At the common 4-byte bank granularity, the four
+32-bit words in one sector map to four adjacent banks, so a full row covers all 32 banks. The swizzle uses the row coordinate to
+XOR-permute the eight sectors within that row.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code> atom contains eight rows, so its total size is <code class="docutils literal notranslate"><span class="pre">8</span> <span class="pre">×</span> <span class="pre">128</span> <span class="pre">B</span> <span class="pre">=</span> <span class="pre">1024</span> <span class="pre">B</span></code>. Here,
+<code class="docutils literal notranslate"><span class="pre">128</span> <span class="pre">B</span></code> is the width of each atom row along the contiguous dimension, not the total atom size. The
+atom is the smallest repeating block of the address permutation; larger tiles are formed by tiling
+multiple atoms.</p>
 <iframe src="../demo/swizzle_128B.html" title="SWIZZLE_128B layout" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p><em>交互：128-byte segment 内的 <code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code> pattern；逐步查看 read cycle，观察 <code class="docutils literal notranslate"><span class="pre">physical_sector</span> <span class="pre">=</span> <span class="pre">logical_sector</span> <span class="pre">XOR</span> <span class="pre">row</span></code> 如何把每个 column 分散到不同 bank。</em></p>
-<p>同样思想可以扩展到这个 128-byte 情况之外。为了简化可视化，我们现在用单个色块表示一个 segment，而不是绘制每个 bank。一般来说，硬件会定义一个小的重复 <strong>atom</strong>，置换就应用在这个 atom 上，而不同 swizzle mode 会选择不同 atom 大小。<code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code> 使用 8 × 128 B atom，<code class="docutils literal notranslate"><span class="pre">SWIZZLE_64B</span></code> 使用 8 × 64 B atom，<code class="docutils literal notranslate"><span class="pre">SWIZZLE_32B</span></code> 使用 8 × 32 B atom；整个 tile 再由正在使用的 atom 平铺而成。</p>
-<p>最后一个交互式 demo 允许你在这些格式之间切换（包括一个 16 B interleaved mode），选择数据类型，并 hover 任意单元格直接检查一个 atom 内部的元素排列。这正是推理某条 load/store 指令期望哪种 swizzle 时所需的细节层级。</p>
-<iframe src="../demo/swizzle_atom_general.html" title="Swizzle atom layout per format (128B/64B/32B)" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p><em>交互：选择一种 swizzle format（以及 data type）查看它的 atom shape（8 × N B）；hover 一个单元格，查看其中元素如何被置换。</em></p>
-<p>应该选择哪种模式？经验法则是优先选择 tile 能填满的<em>最大</em> atom。一个 N-byte atom 要求 tile 的 contiguous dimension 至少有 N bytes，并且是它的倍数，因此 <code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code> 只在一行至少跨 128 bytes，或 64 个 <code class="docutils literal notranslate"><span class="pre">float16</span></code> 元素时适用。当它能适配时，它是默认选择，因为它的 8 × 128 B atom 覆盖一整条 128-byte bank line，因此能一次把一个 column 分散到全部 32 个 bank，在 fp16 中为 8 行和 8 列提供 conflict-free access。但当问题 shape 迫使 contiguous dimension 较小时，tile 就无法填满 128 B atom，你需要降到 <code class="docutils literal notranslate"><span class="pre">SWIZZLE_64B</span></code> 或 <code class="docutils literal notranslate"><span class="pre">SWIZZLE_32B</span></code>，也就是该 row 仍能覆盖的最大 atom。</p>
-<p>你永远不需要手算这些置换后的地址，而且值得精确说明 swizzle 与 <code class="docutils literal notranslate"><span class="pre">S[...]</span></code> 记法的关系：它<em>不是</em>该 affine map 的一部分。它是叠加在其上的一个独立、非仿射层。<code class="docutils literal notranslate"><span class="pre">S[...]</span></code> layout 把元素放在线性内存（<code class="docutils literal notranslate"><span class="pre">&#64;m</span></code>）地址上，随后 swizzle 对该地址进行置换；在 TIRx layout API 中写作 <code class="docutils literal notranslate"><span class="pre">ComposeLayout(swizzle,</span> <span class="pre">tile)</span></code>（<a class="reference internal" href="../chapter_tirx_layout_api/index.html#chap-tirx-layout-api"><span class="std std-ref">TIRx Layout API</span></a>）。你的任务只是为每个接触该 tile 的 op 选择一致的模式，然后让 composed layout 处理剩余工作。</p>
-<p>这个相同的 composed layout 也是硬件填充的内容，这正是 swizzling 和 tiling 汇合的地方。TMA descriptor 是多维的，因此一个三维 box 可以同时描述 tile 的 atom tiling，以及每个 atom 内的 swizzle；一次 TMA load 就会按 atom 逐个布局 tile，并在写 shared memory 时对其 swizzle（<a class="reference internal" href="../chapter_tma/index.html#chap-tma"><span class="std std-ref">异步数据移动：TMA</span></a>），不需要单独的 swizzling pass。<em>哪一种</em> swizzle 是每个引擎所要求的，则取决于 GPU generation，这也是下一章的主题。</p>
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p>Each cell in the figure represents one 16 B sector. Step through the read cycles to see how XOR
+distributes a column access across different banks.</p>
+<p>Other swizzle modes use the same hierarchy with a different row width. The atoms for
+<code class="docutils literal notranslate"><span class="pre">SWIZZLE_64B</span></code> and <code class="docutils literal notranslate"><span class="pre">SWIZZLE_32B</span></code> are <code class="docutils literal notranslate"><span class="pre">8</span> <span class="pre">×</span> <span class="pre">64</span> <span class="pre">B</span></code> and <code class="docutils literal notranslate"><span class="pre">8</span> <span class="pre">×</span> <span class="pre">32</span> <span class="pre">B</span></code>, respectively.</p>
+<p>The figure below compares these atoms directly and also includes a 16 B interleaved mode with no XOR
+swizzle.</p>
+<iframe src="../demo/swizzle_atom_general.html?v=interleaved-note-20260709" title="Swizzle atom layout per format (128B/64B/32B)" loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe><p>Choose a swizzle format and data type to see the corresponding atom shape (<code class="docutils literal notranslate"><span class="pre">8</span> <span class="pre">×</span> <span class="pre">N</span> <span class="pre">B</span></code>). Hover over a
+cell to see where that element is remapped within the atom.</p>
+<p>Which swizzle mode should you choose? A practical rule is to use the atom with the largest row width
+that the tile can support. An atom whose row is <code class="docutils literal notranslate"><span class="pre">N</span></code> bytes wide requires the tile’s contiguous
+dimension to be at least <code class="docutils literal notranslate"><span class="pre">N</span></code> bytes and preferably divisible by <code class="docutils literal notranslate"><span class="pre">N</span></code>.</p>
+<p>For a row at least 128 bytes wide, or 64 <code class="docutils literal notranslate"><span class="pre">float16</span></code> elements, <code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code> is usually the preferred
+choice. If the contiguous dimension is narrower than 128 bytes, use the largest supported
+alternative: <code class="docutils literal notranslate"><span class="pre">SWIZZLE_64B</span></code> or <code class="docutils literal notranslate"><span class="pre">SWIZZLE_32B</span></code>.</p>
+<p>For the fp16 access pattern shown above, <code class="docutils literal notranslate"><span class="pre">SWIZZLE_128B</span></code> makes both contiguous row reads and column
+reads across eight rows conflict-free. This guarantee applies only when the element width, swizzle
+mode, and access pattern match the hardware descriptor. Changing the element width, alignment, or
+access pattern may reintroduce conflicts.</p>
+<p>In practice, programmers do not compute swizzled addresses by hand. The full mapping can be viewed
+as two steps: <code class="docutils literal notranslate"><span class="pre">S[...]</span></code> first maps a logical element to a linear memory address on <code class="docutils literal notranslate"><span class="pre">&#64;m</span></code>, and the
+swizzle then rearranges that address. Because the XOR permutation is not affine, the swizzle is not
+part of the affine layout itself; it is a separate address transformation composed with that layout.</p>
+<p>Every operation that accesses the same tile must use the same swizzle mode. The composed layout
+handles the actual address transformation. Different hardware units impose different swizzle
+requirements, and those requirements also change across GPU generations. The next chapter examines
+those constraints.</p>
 </section>
 </section>
 
@@ -413,19 +861,19 @@
 <div class="prev-next-area">
     <a class="left-prev"
        href="../chapter_performance/index.html"
-       title="上一页">
+       title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">上一页</p>
-        <p class="prev-next-title">是什么让 Kernel 变快</p>
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">What Makes a Kernel Fast</p>
       </div>
     </a>
     <a class="right-next"
        href="../chapter_layout_generations/index.html"
-       title="下一页">
+       title="next page">
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">下一页</p>
-        <p class="prev-next-title">跨 GPU 代际的 Tensor Core Operand Layout</p>
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">The Evolution of Tensor Core Data Layouts</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -443,15 +891,25 @@
   <div class="sidebar-secondary-item"><div
     id="pst-page-navigation-heading-2"
     class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> 目录
+    <i class="fa-solid fa-list"></i> Contents
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shapestride">Shape–Stride 模型</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tile-layout">Tile Layout</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">命名轴</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#distributed-layout">Distributed Layout</a><ul class="visible nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kernel-replication-pattern-tmem-scale-factor">Kernel 内 Replication Pattern：TMEM 中的 Scale Factor</a></li>
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-shape-stride-model">The Shape-Stride Model</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tile-layout">Tile Layout</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#expressing-tiling-as-a-layout-function">Expressing Tiling as a Layout Function</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-general-layout-function">The General Layout Function</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#named-axes-from-linear-addresses-to-physical-coordinates">Named Axes: From Linear Addresses to Physical Coordinates</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-two-dimensional-tmem-address-space">The Two-Dimensional TMEM Address Space</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#register-fragment">Register Fragment</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#replication-and-offset">Replication and Offset</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#broadcasting-scale-factors-across-warps-in-tmem">Broadcasting Scale Factors Across Warps in TMEM</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#representing-multiple-physical-locations-with-replication">Representing Multiple Physical Locations with Replication</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#replication-and-offset-in-a-gpu-mesh">Replication and Offset in a GPU Mesh</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#swizzle-layout">Swizzle Layout</a></li>
@@ -469,7 +927,7 @@
   <div class="footer-item">
     
 <p class="component-author">
-作者： MLC Community
+By MLC Community
 </p>
 
   </div>
@@ -503,8 +961,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>

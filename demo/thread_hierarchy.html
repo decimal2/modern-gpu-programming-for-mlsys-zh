@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Blackwell 线程层级</title>
+<title>Blackwell Thread Hierarchy</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -44,22 +44,22 @@
 </style>
 </head>
 <body>
-<h1>Blackwell 线程层级</h1>
-<div class="sub">点击一个层级 — thread → warp → warpgroup → CTA → cluster → grid</div>
+<h1>Blackwell Thread Hierarchy</h1>
+<div class="sub">click a level — thread → warp → warpgroup → CTA → cluster → grid</div>
 
 <div class="hier" id="hier">
   <div class="lvl lvl-grid" data-k="grid">
-    <span class="tag">GRID — 一次 kernel 启动</span>
+    <span class="tag">GRID — one kernel launch</span>
     <div class="lvl lvl-cluster" data-k="cluster">
-      <span class="tag">CLUSTER — 跨 SM 的 CTA (DSMEM)</span>
+      <span class="tag">CLUSTER — CTAs across SMs (DSMEM)</span>
       <div class="ctarow">
         <div class="lvl lvl-cta" data-k="cta">
-          <span class="tag">CTA — thread block · 一个 SM</span>
+          <span class="tag">CTA — thread block · one SM</span>
           <div class="lvl lvl-wg" data-k="wg">
-            <span class="tag">WARPGROUP — 4 个 warp · 128 个线程</span>
+            <span class="tag">WARPGROUP — 4 warps · 128 threads</span>
             <div class="warprow">
               <div class="lvl lvl-warp" data-k="warp">
-                <span class="tag">WARP — 32 个线程 (SIMT)</span>
+                <span class="tag">WARP — 32 threads (SIMT)</span>
                 <div class="threads" id="threads" data-k="thread"></div>
               </div>
               <div class="ghost">warp 1</div>
@@ -82,12 +82,12 @@
 <script>
 (function () {
   var INFO = {
-    thread:  ["Thread", "执行的标量单元，由 warp 内的 <b>lane ID</b> 标识。每个 lane 都保有自己的寄存器和数据。"],
-    warp:    ["Warp — 32 个线程", "32 个线程以锁步方式执行（<b>SIMT</b>）：各个 lane 同时发出同一条指令，但各自使用自己的寄存器。"],
-    wg:      ["Warpgroup — 4 个 warp，128 个线程", "Hopper 引入它作为 warpgroup 级 MMA（<code>wgmma</code>）的单位；在 Blackwell 上，它也是访问 <b>Tensor Memory</b> 的协作单位（128 个线程共同搬运一个 TMEM tile）。"],
-    cta:     ["CTA — Cooperative Thread Array", "一个 CUDA thread block。运行在单个 <b>SM</b> 上，并拥有该 SM 的共享内存。可包含一个或多个 warpgroup。"],
-    cluster: ["Cluster — 协作 CTA", "一组 CTA（位于不同 SM 上），可以同步并读取彼此的共享内存（<b>DSMEM</b>）。Blackwell 增加了动态调度（CLC）和 2-CTA 协作 MMA。"],
-    grid:    ["Grid — 一次 kernel 启动", "一次 kernel 启动中的全部线程，组织为 cluster（或直接组织为 CTA）。问题的 tile 会映射到 CTA/cluster 上。"]
+    thread:  ["Thread", "The scalar unit of execution, identified by its <b>lane ID</b> within the warp. Each lane keeps its own registers and data."],
+    warp:    ["Warp — 32 threads", "32 threads execute in lockstep (<b>SIMT</b>): the lanes issue the same instruction together, each with its own registers."],
+    wg:      ["Warpgroup — 4 warps, 128 threads", "Introduced on Hopper as the unit for warpgroup-level MMA (<code>wgmma</code>); on Blackwell it is also the cooperation unit for <b>Tensor Memory</b> access (128 threads move a TMEM tile together)."],
+    cta:     ["CTA — Cooperative Thread Array", "A CUDA thread block. Runs on a single <b>SM</b> and owns that SM's shared memory. One or more warpgroups."],
+    cluster: ["Cluster — cooperating CTAs", "A group of CTAs (on different SMs) that can synchronize and read each other's shared memory (<b>DSMEM</b>). Blackwell adds dynamic scheduling (CLC) and 2-CTA cooperative MMA."],
+    grid:    ["Grid — one kernel launch", "All threads of a kernel launch, organized into clusters (or directly CTAs). Tiles of the problem are mapped onto CTAs/clusters."]
   };
   var hier = document.getElementById('hier');
   var threads = document.getElementById('threads');

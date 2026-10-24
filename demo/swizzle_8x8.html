@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Swizzle 布局</title>
+<title>Swizzle Layout</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -74,38 +74,38 @@
 </head>
 <body>
 
-<h1>Swizzle 布局 — 8×8</h1>
-<div class="sub">mapped_col = logical_col XOR row &nbsp;|&nbsp; 8×8 矩阵，1 个元素 = 1 个 bank</div>
+<h1>Swizzle Layout — 8×8</h1>
+<div class="sub">mapped_col = logical_col XOR row &nbsp;|&nbsp; 8×8 matrix, 1 element = 1 bank</div>
 
 <div class="controls">
-  <div><span class="lbl">读取</span>
+  <div><span class="lbl">Read</span>
     <div class="bg" id="rt">
-      <button class="btn on" data-v="col">读取列</button>
-      <button class="btn" data-v="row">读取行</button>
+      <button class="btn on" data-v="col">Read Col</button>
+      <button class="btn" data-v="row">Read Row</button>
     </div>
   </div>
-  <div><span class="lbl">索引</span><div class="bg" id="ri"></div></div>
+  <div><span class="lbl">Index</span><div class="bg" id="ri"></div></div>
 </div>
 
 <div class="panels">
   <svg class="arrow-svg" id="arrow"></svg>
-  <div class="panel"><h2>无 Swizzle</h2>
-    <div class="grid" id="g0"></div><div class="blab">Bank 活动</div>
+  <div class="panel"><h2>Without Swizzle</h2>
+    <div class="grid" id="g0"></div><div class="blab">Bank Activity</div>
     <div class="bbar" id="b0"></div><div class="st" id="s0"></div>
   </div>
-  <div class="panel"><h2>使用 Swizzle (XOR)</h2>
-    <div class="grid" id="g1"></div><div class="blab">Bank 活动</div>
+  <div class="panel"><h2>With Swizzle (XOR)</h2>
+    <div class="grid" id="g1"></div><div class="blab">Bank Activity</div>
     <div class="bbar" id="b1"></div><div class="st" id="s1"></div>
   </div>
 </div>
 <div class="leg" id="lg"></div>
 
 <div class="tl-wrap">
-  <div class="tl-head">逐周期读取</div>
+  <div class="tl-head">Cycle-by-Cycle Reads</div>
   <div class="cbar" id="cb"></div>
   <div class="tl-grid">
-    <div class="tl-box"><h3>无 Swizzle</h3><div id="tl0"></div><div class="tl-sum" id="ts0"></div></div>
-    <div class="tl-box"><h3>使用 Swizzle (XOR)</h3><div id="tl1"></div><div class="tl-sum" id="ts1"></div></div>
+    <div class="tl-box"><h3>Without Swizzle</h3><div id="tl0"></div><div class="tl-sum" id="ts0"></div></div>
+    <div class="tl-box"><h3>With Swizzle (XOR)</h3><div id="tl1"></div><div class="tl-sum" id="ts1"></div></div>
   </div>
 </div>
 
@@ -145,10 +145,10 @@ function draw() {
   // ── Cycle bar (inside timeline section) ──
   const cb=document.getElementById('cb'); cb.innerHTML='';
   if(mc>0){
-    cb.appendChild(Object.assign(mk('span'),{style:'font-size:11px;color:var(--dim);margin-right:6px',textContent:'点击查看每个周期的读取'}));
+    cb.appendChild(Object.assign(mk('span'),{style:'font-size:11px;color:var(--dim);margin-right:6px',textContent:'Click to show reads per cycle'}));
     const pb=mk('button','cb play'); pb.textContent=ST.pl?'⏸':'▶'; pb.onclick=doPlay; cb.appendChild(pb);
-    cb.appendChild(Object.assign(mk('span'),{style:'font-size:13px;color:var(--dim);margin:0 6px',textContent:'周期：'}));
-    const allBtn=mk('button','cb'+(ST.c===0?' on':'')); allBtn.textContent='全部'; allBtn.onclick=()=>{ST.c=0;draw();}; cb.appendChild(allBtn);
+    cb.appendChild(Object.assign(mk('span'),{style:'font-size:13px;color:var(--dim);margin:0 6px',textContent:'Cycle:'}));
+    const allBtn=mk('button','cb'+(ST.c===0?' on':'')); allBtn.textContent='All'; allBtn.onclick=()=>{ST.c=0;draw();}; cb.appendChild(allBtn);
     for(let i=1;i<=mc;i++){const b=mk('button','cb'+(ST.c===i?' on':'')); b.textContent=i; b.onclick=(v=>()=>{ST.c=v;draw();})(i); cb.appendChild(b);}
   }
 
@@ -206,11 +206,11 @@ function draw() {
     if(rs.size===0) se.innerHTML='';
     else if(ST.c===0) {
       // "All" mode: show total summary with conflict info
-      if(tot<=1) se.innerHTML='<span class="good">'+ab.size+'/'+BANKS+' 个 bank · 1 个周期 · 无冲突</span>';
-      else se.innerHTML='<span class="bad">'+ab.size+'/'+BANKS+' 个 bank · '+tot+' 个周期 · '+tot+' 路冲突</span>';
+      if(tot<=1) se.innerHTML='<span class="good">'+ab.size+'/'+BANKS+' banks · 1 cycle · No conflicts</span>';
+      else se.innerHTML='<span class="bad">'+ab.size+'/'+BANKS+' banks · '+tot+' cycles · '+tot+'-way conflict</span>';
     } else {
       // Single cycle: show current cycle bank usage
-      se.innerHTML='<span style="color:var(--dim)">周期 '+ST.c+'：'+ab.size+'/'+BANKS+' 个 bank 活跃</span>';
+      se.innerHTML='<span style="color:var(--dim)">Cycle '+ST.c+': '+ab.size+'/'+BANKS+' banks active</span>';
     }
   }
 
@@ -223,7 +223,7 @@ function drawTimeline(cy, mc) {
     const myc=cy[sw], tot=myc.length;
     const el=document.getElementById('tl'+sw); el.innerHTML='';
     const ts=document.getElementById('ts'+sw);
-    if(mc===0){ ts.innerHTML='<span style="color:var(--dim)">选择读取索引以查看周期</span>'; continue; }
+    if(mc===0){ ts.innerHTML='<span style="color:var(--dim)">Select a read index to see cycles</span>'; continue; }
 
     for(let ci=0;ci<mc;ci++){
       // Hide timeline rows after selected cycle
@@ -235,7 +235,7 @@ function drawTimeline(cy, mc) {
       row.onclick=(v=>()=>{ST.c=v;draw();})(ci+1);
 
       // Label
-      const lbl=mk('div','tl-cyc'); lbl.textContent='周期 '+(ci+1); row.appendChild(lbl);
+      const lbl=mk('div','tl-cyc'); lbl.textContent='Cycle '+(ci+1); row.appendChild(lbl);
 
       // Bank slots
       const bbar=mk('div','tl-banks');
@@ -264,8 +264,8 @@ function drawTimeline(cy, mc) {
       el.appendChild(row);
     }
 
-    if(tot<=1) ts.innerHTML='<span class="good">1 个周期 — 全部 '+BANKS+' 个 bank 同时使用</span>';
-    else ts.innerHTML='<span class="bad">'+tot+' 个周期 — 每周期仅 '+(tot>0?myc[0].length:0)+'/'+BANKS+' 个 bank</span>';
+    if(tot<=1) ts.innerHTML='<span class="good">1 cycle — all '+BANKS+' banks used simultaneously</span>';
+    else ts.innerHTML='<span class="bad">'+tot+' cycles — only '+(tot>0?myc[0].length:0)+'/'+BANKS+' banks per cycle</span>';
   }
 }
 
@@ -282,7 +282,7 @@ function rebuildIndex(){
   const ig=document.getElementById('ri'); ig.innerHTML='';
   const max=ST.t==='col'?COLS:ROWS;
   if(ST.i>=max) ST.i=-1;
-  const nb=mk('button','btn'+(ST.i<0?' on':''));nb.textContent='无';
+  const nb=mk('button','btn'+(ST.i<0?' on':''));nb.textContent='None';
   nb.onclick=()=>{ST.i=-1;ST.c=0;ig.querySelectorAll('.btn').forEach(x=>x.classList.remove('on'));nb.classList.add('on');draw();};
   ig.appendChild(nb);
   for(let i=0;i<max;i++){
@@ -310,12 +310,12 @@ function rebuildIndex(){
   lg.appendChild(r1);
   // Encoding + cell meaning (bottom row)
   const r2=mk('div','leg-row');
-  const enc=[['brd','当前读取'],['brd-prev','更早周期'],['faded','未读取']];
+  const enc=[['brd','Current read'],['brd-prev','Earlier cycle'],['faded','Not read']];
   for(const[cls,txt]of enc){const d=mk('div','li'),w=mk('div','swtch '+cls);d.appendChild(w);d.appendChild(document.createTextNode(txt));r2.appendChild(d);}
   r2.appendChild(mk('div','leg-sep'));
-  const cv=mk('div','li');cv.textContent='单元格值 = 逻辑列';r2.appendChild(cv);
+  const cv=mk('div','li');cv.textContent='Cell value = logical column';r2.appendChild(cv);
   r2.appendChild(mk('div','leg-sep'));
-  const hint=mk('div','li');hint.textContent='点击单元格显示映射位置';r2.appendChild(hint);
+  const hint=mk('div','li');hint.textContent='Click cell to show mapped location';r2.appendChild(hint);
   lg.appendChild(r2);
   // Click: highlight same logical cell in both grids + arrow
   const panels=document.querySelector('.panels');
@@ -347,7 +347,7 @@ function rebuildIndex(){
     const tx=document.createElementNS(ns,'text');
     const lx=mx, ly=my-4;
     tx.setAttribute('x',lx);tx.setAttribute('y',ly);tx.setAttribute('text-anchor','middle');
-    tx.textContent='Swizzle 映射位置';
+    tx.textContent='swizzle mapped location';
     arrowSvg.appendChild(tx);
   }
   let hovCell=null;

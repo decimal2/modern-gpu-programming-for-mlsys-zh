@@ -15,32 +15,34 @@
     specific language governing permissions and limitations
     under the License.
 
-Parser 工具
-===========
+Parser utilities
+================
 
-有几个辅助工具会在 **parse time** （TVMScript 转换为 TIRx 时）生效，让你可以
-内联 Python 计算出的值、抽出可复用片段，并打包 parser 侧状态。
+A few helpers act at **parse time** (when TVMScript is turned into TIRx), letting
+you inline Python-computed values, factor out reusable fragments, and bundle
+parser-side state.
 
-``T.meta_var`` — 内联 Python 值
--------------------------------
+``T.meta_var`` — inline a Python value
+--------------------------------------
 
-``T.meta_var(x)`` 告诉 parser 把 ``x``（一个在 **Python** 中计算出的值）当作
-compile-time *meta* 值，并直接内联到 IR 中，而不是把它解析为 script 变量。
-这样可以避免一次性的 local，也能驱动元编程：对 meta 值执行普通 Python
-``for`` 会在 parser 中展开。
+``T.meta_var(x)`` tells the parser to treat ``x`` — a value computed in **Python** —
+as a compile-time *meta* value and inline it directly into the IR, rather than
+parse it as a script variable. It avoids a throwaway local and lets Python
+values parameterize the generated IR. A plain ``range(n)`` is still a serial
+TIRx loop; use ``T.unroll(n)`` when the lowering pipeline should unroll it.
 
 .. code-block:: python
 
-    n = T.meta_var(4)              # n is a Python int, inlined
-    for j in range(n):            # unrolled at parse time
+    n = T.meta_var(4)              # the constant 4 is inlined as the extent
+    for j in T.unroll(n):          # marked for the UnrollLoop lowering pass
         acc[0] = acc[0] + A[tx, j]
 
-``@T.inline`` — 内联函数
-------------------------
+``@T.inline`` — inline functions
+--------------------------------
 
-``@T.inline`` 定义一个函数，其函数体会在 parsing 期间 **内联到每个调用点**，
-生成代码中不会出现函数调用。它遵循 Python 的词法作用域（LEGB）和 late binding，
-因此参数会遮蔽外层变量：
+``@T.inline`` defines a function whose body is **inlined at each call site** during
+parsing — no call appears in the generated code. It follows Python's lexical (LEGB)
+scoping with late binding, so a parameter shadows an enclosing variable:
 
 .. code-block:: python
 
@@ -50,12 +52,12 @@ compile-time *meta* 值，并直接内联到 IR 中，而不是把它解析为 s
 
     add_into(acc, A[tx, j])       # inlined -> acc[0] = acc[0] + A[tx, j]
 
-``@T.meta_class`` — parser 侧状态对象
--------------------------------------
+``@T.meta_class`` — parser-side state objects
+---------------------------------------------
 
-``@T.meta_class`` 标记一个普通 Python class，其 **实例是 parser meta value**：
-它们的字段可以保存 buffer 和 scalar，因此你可以把相关 allocation 和状态打包到
-一个对象中，并在 kernel body 中使用。
+``@T.meta_class`` marks a plain Python class whose **instances are parser meta
+values**: their fields can hold buffers and scalars, so you can bundle related
+allocations and state into one object and use it in the kernel body.
 
 .. code-block:: python
 
@@ -69,11 +71,11 @@ compile-time *meta* 值，并直接内联到 IR 中，而不是把它解析为 s
     s.acc[0] = T.float32(0.0)     # use its fields like ordinary buffers
     # ... s.buf[i] ...
 
-这适合用于组织 kernel 的 pipeline state（barrier、accumulator、scratch view），
-避免在 body 中传递大量分散的 local。
+This is handy for grouping a kernel's pipeline state (barriers, accumulators,
+scratch views) instead of threading many separate locals through the body.
 
 ``T.constexpr``
 ---------------
 
-``T.constexpr`` 标记 compile-time kernel 参数，由 ``@T.jit`` 的
-``.specialize(...)`` 固化进去。详情见 :ref:`chap_tirx_primer`。
+``T.constexpr`` marks a compile-time kernel parameter, baked in by ``@T.jit``'s
+``.specialize(...)``. See :ref:`chap_tirx_primer` for the details.

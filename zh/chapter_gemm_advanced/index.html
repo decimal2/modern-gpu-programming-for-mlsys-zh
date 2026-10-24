@@ -1,0 +1,1495 @@
+
+<!DOCTYPE html>
+
+
+<html lang="zh-CN" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>使用 Warp Specialization 和 Cluster 扩展 GEMM &#8212; 面向 MLSys 的现代 GPU 编程</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=4418a689" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5a4e551b" />
+    <link rel="stylesheet" type="text/css" href="../_static/demo-embed.css?v=654c0d46" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+
+    <script src="../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=f281be69"></script>
+    <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
+    <script src="../_static/translations.js?v=beaddf03"></script>
+    <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'chapter_gemm_advanced/index';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../_static/demo-embed-zh-20260627.js?v=3a4a2ec8"></script>
+    <script src="../_static/chinese-search.js?v=6dcb01bb"></script>
+    <link rel="icon" href="../_static/mlc-favicon.ico"/>
+    <link rel="index" title="索引" href="../genindex.html" />
+    <link rel="search" title="搜索" href="../search.html" />
+    <link rel="next" title="Flash Attention 4" href="../chapter_flash_attention/index.html" />
+    <link rel="prev" title="使用 TMA 为 GEMM 建立 Pipeline" href="../chapter_gemm_async/index.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search..."
+         aria-label="Search..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+    
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+  
+  
+</a></div>
+        <div class="sidebar-primary-item">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">搜索</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button></div>
+        <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
+    <div class="bd-toc-item navbar-nav active">
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分：理解 GPU</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU 执行模型</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">Kernel 性能从何而来</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">数据布局及其记号</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">Tensor Core 数据布局的演进</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">异步数据搬运：TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Blackwell Tensor Core：<code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tmem/index.html">Tensor Memory（TMEM）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">异步协作：mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">进阶调度：Cluster Launch Control</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分：TIRx 概览</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">TIRx 入门</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分：GEMM：从 Tiled 到 SOTA</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">构建 Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">使用 TMA 为 GEMM 建立 Pipeline</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">使用 Warp Specialization 和 Cluster 扩展 GEMM</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分：Flash Attention 4</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../chapter_flash_attention/index.html">Flash Attention 4</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">附录</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">概览</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX Intrinsics</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/benchmarking_gpu_kernels.html">GPU Kernel 性能测量与分析</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/ir_representation.html">TIRx IR 的组织方式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx 编译流水线</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/tile_primitive_layout_lowering.html">Tile Primitive 与 Layout Lowering</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">调试 Warp-Specialized Kernels</a></li>
+</ul>
+
+    </div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+
+<div class="sbt-scroll-pixel-helper"></div>
+
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item"><button class="sidebar-toggle primary-toggle btn btn-sm" title="Toggle primary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <span class="fa-solid fa-bars"></span>
+</button></div>
+      
+    </div>
+  
+  
+    <div class="header-article-items__end">
+      
+        <div class="header-article-item">
+
+<div class="article-header-buttons">
+
+
+<a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button"
+   title="源码库"
+   data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+
+</a>
+
+
+
+
+<button onclick="window.location.href='../../chapter_gemm_advanced/index.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="Switch to English"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
+</button>
+
+
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="亮色"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="暗色"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>亮色</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>暗色</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <i class="fa-solid fa-magnifying-glass fa-lg"></i>
+</button>
+<button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</button>
+</div></div>
+      
+    </div>
+  
+</div>
+</div>
+              
+              
+
+<div id="jb-print-docs-body" class="onlyprint">
+    <h1>使用 Warp Specialization 和 Cluster 扩展 GEMM</h1>
+    <!-- Table of contents -->
+    <div id="print-main-content">
+        <div id="jb-print-toc">
+            
+            <div>
+                <h2> 目录 </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#warp-specialization">第 7 步：Warp Specialization</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pipeline">从串行执行到并发 Pipeline</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#warp">Warp 角色</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#barriers">四个 Barriers</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pipelinestate">PipelineState</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#warpgroup-sync-writeback-warpgroup">使用 <code class="docutils literal notranslate"><span class="pre">warpgroup_sync</span></code> 同步 Writeback Warpgroup</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#epilogue-writeback">Epilogue（Writeback）</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kernel">完整 Kernel</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#barrier">检查 Barrier 交接</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pipeline-depth-smem">Pipeline Depth 的 SMEM 成本</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-cta-cluster">第 8 步：Two-CTA Cluster</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ab-cta">A、B 的 CTA 分工</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#tile">Tile 地址计算</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#cluster">Cluster 中的数据交接</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">完整 Kernel</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-consumer-warp-specialization">第 9 步：Multi-Consumer Warp Specialization</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#consumers-rows">两个 Consumers 计算哪些 Rows</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Warp 角色</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mma-consumer">如何加入第二个 MMA Consumer</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">完整 Kernel</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">完整优化结果</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">练习</a></li>
+</ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="warp-specialization-cluster-gemm">
+<span id="chap-gemm-advanced"></span><h1>使用 Warp Specialization 和 Cluster 扩展 GEMM<a class="headerlink" href="#warp-specialization-cluster-gemm" title="Link to this heading">#</a></h1>
+<div class="overview admonition">
+<p class="admonition-title">概览</p>
+<ul class="simple">
+<li><p>第 7 步将 TMA load、MMA 和 writeback 分配给不同的 warp roles，并用四个 barriers 连接数据准备与 buffer 复用。</p></li>
+<li><p>第 8 步让两个 CTAs 通过 cooperative MMA 共同计算一个更大的 output tile，并处理跨 CTA 的 operand 读取与 barrier 交接。</p></li>
+<li><p>第 9 步增加第二个 MMA consumer，让两组 A blocks 共享同一份 staged B tile；最终版本在本章测试条件下达到 cuBLAS reference 的性能。</p></li>
+</ul>
+</div>
+<p>上一章的 pipelined GEMM（<a class="reference internal" href="../chapter_gemm_async/index.html#chap-gemm-async"><span class="std std-ref">使用 TMA 为 GEMM 建立 Pipeline</span></a>）已经引入 TMA、software pipeline 和 persistent scheduling，但 kernel 中仍然只有一个 warpgroup。它既要发起 TMA load，也要等待 A、B tiles 准备完成并发起 MMA，最后还要完成结果写回。虽然这些操作由不同的硬件单元执行，它们的控制与同步仍集中在同一个 warpgroup 中。</p>
+<p>SMEM ring 和 prefetch 结构已经建立，但所有阶段仍由同一个 warpgroup 控制。它等待数据、发起 MMA 或执行 writeback 时，无法独立推进 pipeline 的其他部分。要让数据搬运、矩阵计算和结果写回持续并行，需要让不同 warps 分别负责固定的工作。</p>
+<p>本章分三步扩大 kernel 的协作范围：第 7 步将 TMA、MMA 和 writeback 分配给不同的 warp roles；第 8 步让两个 CTAs 协作计算一个更大的 output tile；第 9 步增加第二个 MMA consumer。GEMM 的数学计算保持不变，重点转向不同 warps 和 CTAs 如何分工，以及它们如何通过 barriers 交接数据和资源。</p>
+<section id="warp-specialization">
+<span id="chap-warp-specialization"></span><h2>第 7 步：Warp Specialization<a class="headerlink" href="#warp-specialization" title="Link to this heading">#</a></h2>
+<p>单 warpgroup kernel 中，所有 threads 都沿着 load、compute、writeback 的同一条路径执行。加载数据时 Tensor Cores 无事可做，执行计算时 TMA engine 也可能空闲。Warp specialization 将这些工作交给不同 warps，再用 software pipeline 在它们之间传递数据，使多个阶段可以同时运行。</p>
+<blockquote>
+<div><p><strong>第 7 步的执行结构</strong></p>
+<ul class="simple">
+<li><p>Scope：一个 warpgroup 依次执行 load → MMA → writeback，改为由 TMA producer、MMA consumer 和 writeback 三个角色并行工作，并通过 full/empty barriers 交接数据。</p></li>
+<li><p>Layout：不变，继续使用第 6 步中的 SMEM stages 和 TMEM accumulator。</p></li>
+<li><p>Dispatch：不变，仍使用 TMA loads 和 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> MMA。</p></li>
+</ul>
+</div></blockquote>
+<p>多级 SMEM pipeline 和 persistent <code class="docutils literal notranslate"><span class="pre">ClusterPersistentScheduler2D</span></code> 沿用第 5、6 步的实现；第 7 步改变的是这些工作如何分配给不同 warps，以及各个角色如何同步。</p>
+<section id="pipeline">
+<h3>从串行执行到并发 Pipeline<a class="headerlink" href="#pipeline" title="Link to this heading">#</a></h3>
+<p>下图比较 warp specialization 前后的调度方式。上半部分用第 4 步的串行时间线概括第 4 至 6 步尚未拆分角色时的执行方式，下半部分则表示第 7 步的并发调度。</p>
+<p><img alt="Warp specialization 前后的执行时间线" src="../_images/warp_specialization_timeline.png" /></p>
+<p>在上半部分，同一组 threads 同时负责 load 和 MMA，一条路径工作时，另一条路径很容易空闲。第 5、6 步虽然加入了 double buffering 和 persistent scheduling，但尚未把 load 与 compute 拆成独立的 producer 和 consumer。下半部分中，TMA producer 会在 MMA consumer 计算当前 tile 时预取下一个 tile，writeback 也独立执行。Producer warp 3 发起下一次 load 时，consumer warp 0 仍可继续当前 MMA。</p>
+<p>图中的 <code class="docutils literal notranslate"><span class="pre">smem_pipe.full</span></code> 和 <code class="docutils literal notranslate"><span class="pre">smem_pipe.empty</span></code>，在下面的实现中分别对应 <code class="docutils literal notranslate"><span class="pre">tma2mma</span></code> 和 <code class="docutils literal notranslate"><span class="pre">mma2tma</span></code>。</p>
+<p>Load 与 MMA 之间通过两个 barriers 交接 SMEM buffer：</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">tma2mma</span></code></strong>（TMA → MMA）：表示 SMEM data 已经加载完成，可以由 MMA 读取。</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">mma2tma</span></code></strong>（MMA → TMA）：表示 MMA 已经读完当前 buffer，TMA 可以用它加载下一块数据。</p></li>
+</ul>
+<p>图中的 <code class="docutils literal notranslate"><span class="pre">mma2tma</span></code> 箭头会跨过一个 stage，这是由 ring buffer 的复用顺序决定的。<code class="docutils literal notranslate"><span class="pre">PIPE_DEPTH=2</span></code> 时，TMA Load k=0 填充 stage 0，TMA Load k=1 填充 stage 1。MMA Compute k=0 读完 stage 0 后，真正需要复用该位置的是 TMA Load k=2，而不是正在使用 stage 1 的 k=1。因此，从 MMA Compute k=0 发出的 <code class="docutils literal notranslate"><span class="pre">mma2tma</span></code> 信号会对应到 TMA Load k=2。</p>
+</section>
+<section id="warp">
+<h3>Warp 角色<a class="headerlink" href="#warp" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">WG_NUMBER=2</span></code> 时，kernel 使用两个 warpgroups，并将 load、compute 和 writeback 分配如下：</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>角色</p></th>
+<th class="head"><p>位置</p></th>
+<th class="head"><p>工作</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>TMA Producer</strong></p></td>
+<td><p>Warpgroup 1，warp 3</p></td>
+<td><p>持续通过 TMA 加载 A、B tiles</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>MMA Consumer</strong></p></td>
+<td><p>Warpgroup 1，warp 0</p></td>
+<td><p>数据准备好后执行 MMA</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Writeback</strong></p></td>
+<td><p>Warpgroup 0（全部 warps）</p></td>
+<td><p>从 TMEM 读取结果并写回 GMEM</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="barriers">
+<h3>四个 Barriers<a class="headerlink" href="#barriers" title="Link to this heading">#</a></h3>
+<p>三个并发角色之间需要四个 barriers。正向路径 TMA → MMA → Writeback 表示数据已经准备好；反向路径 Writeback → MMA → TMA 则把各自保护的 buffer 或资源交还给前一角色复用。Barrier 名称采用 <code class="docutils literal notranslate"><span class="pre">source2destination</span></code>，例如 <code class="docutils literal notranslate"><span class="pre">tma2mma</span></code> 表示 TMA 向 MMA 发送通知。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Barrier</p></th>
+<th class="head"><p>类型</p></th>
+<th class="head"><p>方向</p></th>
+<th class="head"><p>含义</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>tma2mma</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TMABar</span></code></p></td>
+<td><p>TMA → MMA</p></td>
+<td><p>SMEM data 已准备好</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>mma2tma</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TCGen05Bar</span></code></p></td>
+<td><p>MMA → TMA</p></td>
+<td><p>SMEM buffer 可以复用</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>mma2ld</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TCGen05Bar</span></code></p></td>
+<td><p>MMA → Writeback</p></td>
+<td><p>TMEM results 已准备好</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>ld2mma</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MBarrier</span></code></p></td>
+<td><p>Writeback → MMA</p></td>
+<td><p>TMEM 可以供下一个 tile 使用</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Barrier 类型取决于 producer 如何报告完成。<strong>TMA load</strong> 使用带 byte counting 的 <code class="docutils literal notranslate"><span class="pre">TMABar</span></code>，传输完成后由 TMA hardware 更新 barrier。<strong>TMA store</strong> 的完成状态则由发起指令的 thread 通过 async group 跟踪：先执行 <code class="docutils literal notranslate"><span class="pre">cp_async.bulk.commit_group()</span></code>，再用 <code class="docutils literal notranslate"><span class="pre">wait_group(0)</span></code> 等待写入完成。<strong>MMA operation</strong> 使用 <code class="docutils literal notranslate"><span class="pre">TCGen05Bar</span></code>，<code class="docutils literal notranslate"><span class="pre">tcgen05.commit()</span></code> 会在 MMA 完成后更新该 barrier。</p>
+<p>第 7 步的完成通知只需要更新当前 CTA 的 barrier，因此这些调用使用 <code class="docutils literal notranslate"><span class="pre">cta_mask=0</span></code>。第 8 步组成 two-CTA cluster 后，代码会改用 <code class="docutils literal notranslate"><span class="pre">cta_mask=3</span></code>（二进制 <code class="docutils literal notranslate"><span class="pre">11</span></code>），同时更新两个 CTAs 中对应的 barriers。</p>
+</section>
+<section id="pipelinestate">
+<h3>PipelineState<a class="headerlink" href="#pipelinestate" title="Link to this heading">#</a></h3>
+<p>四个 barriers 说明 buffer 何时可用，<code class="docutils literal notranslate"><span class="pre">PipelineState</span></code> 则记录每个角色当前使用哪个 stage，以及应该等待该 stage 的哪个 phase。手工同时维护这两个值容易产生 off-by-one error，并导致整个 kernel deadlock。<code class="docutils literal notranslate"><span class="pre">PipelineState</span></code> 将它们放在同一个状态对象中：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tma_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>   <span class="c1"># Producer starts ready (phase=1)</span>
+<span class="c1"># tma_ps.stage 表示当前 stage index</span>
+<span class="c1"># tma_ps.phase 表示当前 phase（0 或 1）</span>
+<span class="n">tma_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>                          <span class="c1"># Advance to next stage</span>
+</pre></div>
+</div>
+<p>初始 <code class="docutils literal notranslate"><span class="pre">phase</span></code> 决定一个角色的第一次 <code class="docutils literal notranslate"><span class="pre">wait</span></code> 是直接通过还是等待。Pipeline 两端的初始状态正好相反：</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">phase=1</span></code>（producer）：第一次 <code class="docutils literal notranslate"><span class="pre">wait(phase=1)</span></code> 看到 barrier 仍处于 phase 0，因此会直接通过。Buffer 初始为空，producer 可以立即开始填充。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">phase=0</span></code>（consumer）：第一次 <code class="docutils literal notranslate"><span class="pre">wait(phase=0)</span></code> 看到 barrier 处于 phase 0，因此会等待。此时尚无数据，必须等 producer 完成加载后才能继续。</p></li>
+</ul>
+<p>如果两端使用相同的初始 phase，kernel 可能 deadlock，也可能在数据尚未准备好时继续执行。</p>
+</section>
+<section id="warpgroup-sync-writeback-warpgroup">
+<h3>使用 <code class="docutils literal notranslate"><span class="pre">warpgroup_sync</span></code> 同步 Writeback Warpgroup<a class="headerlink" href="#warpgroup-sync-writeback-warpgroup" title="Link to this heading">#</a></h3>
+<p>第 7 步的 writeback 由 Warpgroup 0 的 128 个 threads 完成。它们先分别把 registers 写入 <code class="docutils literal notranslate"><span class="pre">Dsmem</span></code>，等整块 tile 都写完后，再由其中一个 thread 发起 TMA store。这里需要同步 Warpgroup 0，但不能使用 <code class="docutils literal notranslate"><span class="pre">cta_sync()</span></code>：CTA 中的另一个 warpgroup 正在执行 producer 和 MMA consumer 分支，不会到达这个同步点。如果 Warpgroup 0 在分支内等待整个 CTA，kernel 就会 deadlock。</p>
+<p><code class="docutils literal notranslate"><span class="pre">warpgroup_sync(10)</span></code> 会 lower 为：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>bar.sync 10, 128
+</pre></div>
+</div>
+<p>PTX 将这种通过数字 ID 选择的 CTA barrier 称为 named barrier。这里的 <code class="docutils literal notranslate"><span class="pre">10</span></code> 是 barrier ID，<code class="docutils literal notranslate"><span class="pre">128</span></code> 是这次同步需要收到的 thread arrivals。它与前面用于追踪异步操作完成状态的 <code class="docutils literal notranslate"><span class="pre">mbarrier</span></code> 不同：<code class="docutils literal notranslate"><span class="pre">bar.sync</span></code> 会让执行它的 threads 停下来，直到指定数量的 threads 使用同一个 ID 到达。</p>
+<p>该指令不会自动识别当前 warpgroup；这里之所以只同步 Warpgroup 0，是因为只有它的 128 个 threads 会执行这段代码，并且全部使用 ID 10。第一次 <code class="docutils literal notranslate"><span class="pre">warpgroup_sync(10)</span></code> 保证 <code class="docutils literal notranslate"><span class="pre">Dsmem</span></code> 已经写完整，第二次则保证 selected thread 已经等待 TMA store 完成，其他 threads 才进入下一轮。</p>
+<p>每个 CTA 有 16 个这样的 barrier slots，ID 范围为 0–15。参与同一次同步的 threads 必须使用相同 ID，彼此独立的同步则应使用不同 ID。第 7 步只有 Warpgroup 0 执行 writeback，因此固定使用 ID 10；第 9 步有两个 writeback warpgroups，使用 <code class="docutils literal notranslate"><span class="pre">warpgroup_sync(wg_id</span> <span class="pre">+</span> <span class="pre">10)</span></code> 后，它们分别使用 IDs 10 和 11，避免两组 arrivals 被计入同一轮同步。</p>
+</section>
+<section id="epilogue-writeback">
+<h3>Epilogue（Writeback）<a class="headerlink" href="#epilogue-writeback" title="Link to this heading">#</a></h3>
+<p>第 7 步中 <code class="docutils literal notranslate"><span class="pre">BLK_N=128</span></code>，writeback warpgroup 可以一次将整个 TMEM tile 读入 registers，再发起一次 TMA store。执行顺序如下：</p>
+<ol class="arabic simple">
+<li><p>使用 <code class="docutils literal notranslate"><span class="pre">mma2ld.wait(wb_ps.stage,</span> <span class="pre">wb_ps.phase)</span></code> 等待 MMA 完成，再执行 <code class="docutils literal notranslate"><span class="pre">T.ptx.tcgen05.fence.after_thread_sync()</span></code>，将后续的 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 排在这次跨 thread 的完成通知之后。</p></li>
+<li><p>将 TMEM 读入 registers。每个 thread 接收 128 个 fp32 values；warpgroup 先执行 <code class="docutils literal notranslate"><span class="pre">Tx.wg.copy_async(reg_wg,</span> <span class="pre">tmem[:,</span> <span class="pre">:BLK_N])</span></code>，再使用 <code class="docutils literal notranslate"><span class="pre">T.ptx.tcgen05.wait.ld()</span></code> 等待 load 完成。</p></li>
+<li><p>所有 128 个 writeback threads 执行 <code class="docutils literal notranslate"><span class="pre">ld2mma.arrive(0)</span></code>，通知 MMA 当前 TMEM 已经可以供下一个 tile 使用。没有指定 remote rank 时，<code class="docutils literal notranslate"><span class="pre">arrive()</span></code> 会更新当前 CTA 的 local barrier，每个 writeback thread 都报告一次 arrival。第 8、9 步则使用 <code class="docutils literal notranslate"><span class="pre">remote_view(0)</span></code>，让两个 CTA 都更新 CTA 0 的 barrier。</p></li>
+<li><p>在 registers 中将 fp32 转换为 fp16。</p></li>
+<li><p>将 registers 写入 <code class="docutils literal notranslate"><span class="pre">Dsmem</span></code>，再执行 <code class="docutils literal notranslate"><span class="pre">fence.proxy_async(&quot;shared::cta&quot;)</span></code> 和 <code class="docutils literal notranslate"><span class="pre">warpgroup_sync(10)</span></code>。</p></li>
+<li><p>使用 <code class="docutils literal notranslate"><span class="pre">cp_async.bulk.commit_group()</span></code> 和 <code class="docutils literal notranslate"><span class="pre">wait_group(0)</span></code>，通过 TMA 将 <code class="docutils literal notranslate"><span class="pre">Dsmem</span></code> 写回 GMEM。</p></li>
+</ol>
+<p>这里的 mbarrier wait 和 <code class="docutils literal notranslate"><span class="pre">tcgen05.wait.ld()</span></code> 负责等待两项不同的工作：前者确认 MMA 已经完成，<code class="docutils literal notranslate"><span class="pre">fence.after_thread_sync()</span></code> 建立跨 thread 的 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 执行顺序，后者再确认异步 TMEM load 已经写入目标 registers。</p>
+</section>
+<section id="kernel">
+<h3>完整 Kernel<a class="headerlink" href="#kernel" title="Link to this heading">#</a></h3>
+<p>下面把前面的角色分工、四个 barriers、<code class="docutils literal notranslate"><span class="pre">PipelineState</span></code> 和 writeback path 组合成第 7 步的完整实现。Kernel 沿用第 6 步的 persistent scheduler，并使用 <code class="docutils literal notranslate"><span class="pre">PIPE_DEPTH=2</span></code>；这是能够让 load 与 compute 重叠的最小深度。更深的 pipeline 可以隐藏更多 memory latency，但也会占用更多 SMEM。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">tvm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tvm.script</span><span class="w"> </span><span class="kn">import</span> <span class="n">tirx</span> <span class="k">as</span> <span class="n">T</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tvm.script.tirx</span><span class="w"> </span><span class="kn">import</span> <span class="n">tile</span> <span class="k">as</span> <span class="n">Tx</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tvm.tirx.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">TileLayout</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">TLane</span><span class="p">,</span> <span class="n">TCol</span><span class="p">,</span> <span class="n">tid_in_wg</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tvm.backend.cuda.tile_primitive.tma_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">mma_shared_layout</span><span class="p">,</span> <span class="n">SwizzleMode</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tvm.backend.cuda.lang.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">TMABar</span><span class="p">,</span> <span class="n">TCGen05Bar</span><span class="p">,</span> <span class="n">MBarrier</span><span class="p">,</span> <span class="n">PipelineState</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tvm.backend.cuda.lang.tile_scheduler</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClusterPersistentScheduler2D</span>
+
+<span class="n">SM_COUNT</span> <span class="o">=</span> <span class="mi">148</span>  <span class="c1"># Number of SMs on NVIDIA B200 GPU</span>
+<span class="n">F16_SIZE</span> <span class="o">=</span> <span class="mi">2</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">hgemm_v7</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">K</span><span class="p">):</span>
+    <span class="n">a_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">b_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">d_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">acc_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float32"</span><span class="p">)</span>
+
+    <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span> <span class="o">=</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">64</span>
+    <span class="n">K_TILES</span> <span class="o">=</span> <span class="n">K</span> <span class="o">//</span> <span class="n">BLK_K</span>
+    <span class="n">PIPE_DEPTH</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">WG_NUMBER</span> <span class="o">=</span> <span class="mi">2</span>
+
+    <span class="n">A_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">a_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span> <span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">))</span>
+    <span class="n">B_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">b_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span> <span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">))</span>
+    <span class="n">D_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">d_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span> <span class="p">(</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">))</span>
+
+    <span class="nd">@T</span><span class="o">.</span><span class="n">prim_func</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">kernel</span><span class="p">(</span>
+        <span class="n">A</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="n">a_type</span><span class="p">),</span>
+        <span class="n">B</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="n">b_type</span><span class="p">),</span>
+        <span class="n">D</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">N</span><span class="p">),</span> <span class="n">d_type</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">device_entry</span><span class="p">()</span>
+        <span class="n">bx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id</span><span class="p">([</span><span class="n">SM_COUNT</span><span class="p">])</span>
+        <span class="n">wg_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">warpgroup_id</span><span class="p">([</span><span class="n">WG_NUMBER</span><span class="p">])</span>
+        <span class="n">warp_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">warp_id_in_wg</span><span class="p">([</span><span class="mi">4</span><span class="p">])</span>
+        <span class="n">lane_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">lane_id</span><span class="p">([</span><span class="mi">32</span><span class="p">])</span>
+
+        <span class="c1"># --- Allocation ---</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">SMEMPool</span><span class="p">()</span>
+        <span class="n">tmem_addr</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"uint32"</span><span class="p">)</span>
+        <span class="n">tma2mma</span> <span class="o">=</span> <span class="n">TMABar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">PIPE_DEPTH</span><span class="p">)</span>
+        <span class="n">mma2tma</span> <span class="o">=</span> <span class="n">TCGen05Bar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">PIPE_DEPTH</span><span class="p">)</span>
+        <span class="n">mma2ld</span>  <span class="o">=</span> <span class="n">TCGen05Bar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">ld2mma</span>  <span class="o">=</span> <span class="n">MBarrier</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">pool</span><span class="o">.</span><span class="n">move_base_to</span><span class="p">(</span><span class="mi">1024</span><span class="p">)</span>
+        <span class="n">Asmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">),</span> <span class="n">a_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">A_layout</span><span class="p">)</span>
+        <span class="n">Bsmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">),</span> <span class="n">b_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">B_layout</span><span class="p">)</span>
+        <span class="n">Dsmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">),</span> <span class="n">d_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">D_layout</span><span class="p">)</span>
+
+        <span class="c1"># --- Barrier init ---</span>
+        <span class="n">tma2mma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">mma2tma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">mma2ld</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">ld2mma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">128</span><span class="p">)</span>   <span class="c1"># all 128 Warpgroup 0 threads arrive</span>
+        <span class="n">pool</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+
+        <span class="c1"># --- TMEM alloc + fence ---</span>
+        <span class="k">if</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">alloc</span><span class="p">(</span><span class="n">T</span><span class="o">.</span><span class="n">address_of</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">),</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">proxy_async</span><span class="p">(</span><span class="s2">"shared::cta"</span><span class="p">)</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">mbarrier_init</span><span class="p">()</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cta_sync</span><span class="p">()</span>
+
+        <span class="n">tmem</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">(</span>
+            <span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="n">acc_type</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"tmem"</span><span class="p">,</span> <span class="n">allocated_addr</span><span class="o">=</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">512</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]))</span>
+
+        <span class="c1"># --- Tile scheduler ---</span>
+        <span class="n">tile_scheduler</span> <span class="o">=</span> <span class="n">ClusterPersistentScheduler2D</span><span class="p">(</span>
+            <span class="s2">"ts"</span><span class="p">,</span> <span class="n">num_m_tiles</span><span class="o">=</span><span class="n">M</span> <span class="o">//</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">num_n_tiles</span><span class="o">=</span><span class="n">N</span> <span class="o">//</span> <span class="n">BLK_N</span><span class="p">,</span>
+            <span class="n">l2_group_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">num_clusters</span><span class="o">=</span><span class="n">SM_COUNT</span><span class="p">)</span>
+        <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">bx</span><span class="p">)</span>
+        <span class="n">m_st</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">tile_scheduler</span><span class="o">.</span><span class="n">m_idx</span> <span class="o">*</span> <span class="n">BLK_M</span><span class="p">)</span>
+        <span class="n">n_st</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">tile_scheduler</span><span class="o">.</span><span class="n">n_idx</span> <span class="o">*</span> <span class="n">BLK_N</span><span class="p">)</span>
+
+        <span class="c1"># =============================================</span>
+        <span class="c1"># Warpgroup 1：TMA producer（warp 3）+ MMA consumer（warp 0）</span>
+        <span class="c1"># =============================================</span>
+        <span class="k">if</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="c1"># === TMA Producer ===</span>
+                <span class="n">tma_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+                <span class="nd">@T</span><span class="o">.</span><span class="n">inline</span>
+                <span class="k">def</span><span class="w"> </span><span class="nf">tma_load</span><span class="p">(</span><span class="n">k_offset</span><span class="p">):</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">Asmem</span><span class="p">[</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                  <span class="n">A</span><span class="p">[</span><span class="n">m_st</span><span class="p">:</span><span class="n">m_st</span><span class="o">+</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">k_offset</span><span class="p">:</span><span class="n">k_offset</span><span class="o">+</span><span class="n">BLK_K</span><span class="p">],</span>
+                                  <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                                  <span class="n">mbar</span><span class="o">=</span><span class="n">tma2mma</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">]))</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">Bsmem</span><span class="p">[</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                  <span class="n">B</span><span class="p">[</span><span class="n">n_st</span><span class="p">:</span><span class="n">n_st</span><span class="o">+</span><span class="n">BLK_N</span><span class="p">,</span> <span class="n">k_offset</span><span class="p">:</span><span class="n">k_offset</span><span class="o">+</span><span class="n">BLK_K</span><span class="p">],</span>
+                                  <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                                  <span class="n">mbar</span><span class="o">=</span><span class="n">tma2mma</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">]))</span>
+
+                <span class="k">if</span> <span class="n">T</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">lane_id</span><span class="p">,</span> <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">elect_sync</span><span class="p">()):</span>
+                    <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K_TILES</span><span class="p">):</span>
+                            <span class="n">mma2tma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">tma_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                            <span class="n">tma_load</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">BLK_K</span><span class="p">)</span>
+                            <span class="n">tma2mma</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span>
+                                           <span class="p">(</span><span class="n">BLK_M</span> <span class="o">*</span> <span class="n">BLK_K</span> <span class="o">+</span> <span class="n">BLK_N</span> <span class="o">*</span> <span class="n">BLK_K</span><span class="p">)</span> <span class="o">*</span> <span class="n">F16_SIZE</span><span class="p">)</span>
+                            <span class="n">tma_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+                        <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+            <span class="k">elif</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="c1"># === MMA Consumer ===</span>
+                <span class="n">mma_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">ld_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+                <span class="k">if</span> <span class="n">T</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">lane_id</span><span class="p">,</span> <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">elect_sync</span><span class="p">()):</span>
+                    <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                        <span class="c1"># 等待上一块 tile 的 writeback 释放 TMEM</span>
+                        <span class="n">ld2mma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">ld_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">ld_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                        <span class="n">ld_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+
+                        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K_TILES</span><span class="p">):</span>
+                            <span class="n">tma2mma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">mma_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                            <span class="n">Tx</span><span class="o">.</span><span class="n">gemm_async</span><span class="p">(</span>
+                                <span class="n">tmem</span><span class="p">[:,</span> <span class="p">:</span><span class="n">BLK_N</span><span class="p">],</span>
+                                <span class="n">Asmem</span><span class="p">[</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                <span class="n">Bsmem</span><span class="p">[</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                <span class="n">accum</span><span class="o">=</span><span class="p">(</span><span class="n">k</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tcgen05"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                            <span class="n">mma2tma</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                            <span class="n">mma_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+
+                        <span class="c1"># 通知 writeback：结果已经准备好</span>
+                        <span class="n">mma2ld</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                        <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+        <span class="c1"># =============================================</span>
+        <span class="c1"># Warpgroup 0：writeback</span>
+        <span class="c1"># =============================================</span>
+        <span class="k">elif</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">wb_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">reg_f16</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="n">BLK_N</span><span class="p">,),</span> <span class="n">d_type</span><span class="p">)</span>
+
+            <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                <span class="c1"># 等待 MMA 结果</span>
+                <span class="n">mma2ld</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">wb_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">wb_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                <span class="n">wb_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">after_thread_sync</span><span class="p">()</span>
+
+                <span class="c1"># 以 warpgroup scope 读取 TMEM -&gt; registers</span>
+                <span class="n">reg</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="n">BLK_N</span><span class="p">,),</span> <span class="n">acc_type</span><span class="p">)</span>
+                <span class="n">reg_wg</span> <span class="o">=</span> <span class="n">reg</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span>
+                    <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@tid_in_wg</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span>
+                <span class="n">Tx</span><span class="o">.</span><span class="n">wg</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">reg_wg</span><span class="p">[:],</span> <span class="n">tmem</span><span class="p">[:,</span> <span class="p">:</span><span class="n">BLK_N</span><span class="p">])</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">wait</span><span class="o">.</span><span class="n">ld</span><span class="p">()</span>
+
+                <span class="c1"># 所有 128 个 threads 报告 arrival，通知 MMA 可以复用 TMEM</span>
+                <span class="n">ld2mma</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+                <span class="c1"># 转换 fp32 -&gt; fp16</span>
+                <span class="n">Tx</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">reg_f16</span><span class="p">[:],</span> <span class="n">reg</span><span class="p">[:])</span>
+
+                <span class="c1"># 写入 Dsmem，再执行 TMA store</span>
+                <span class="n">Tx</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">Dsmem</span><span class="p">[</span><span class="n">warp_id</span> <span class="o">*</span> <span class="mi">32</span> <span class="o">+</span> <span class="n">lane_id</span><span class="p">,</span> <span class="p">:],</span> <span class="n">reg_f16</span><span class="p">[:])</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">proxy_async</span><span class="p">(</span><span class="s2">"shared::cta"</span><span class="p">)</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">warpgroup_sync</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">lane_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                        <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">D</span><span class="p">[</span><span class="n">m_st</span><span class="p">:</span><span class="n">m_st</span><span class="o">+</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">n_st</span><span class="p">:</span><span class="n">n_st</span><span class="o">+</span><span class="n">BLK_N</span><span class="p">],</span>
+                                      <span class="n">Dsmem</span><span class="p">[:,</span> <span class="p">:],</span> <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">)</span>
+                        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">cp_async</span><span class="o">.</span><span class="n">bulk</span><span class="o">.</span><span class="n">commit_group</span><span class="p">()</span>
+                        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">cp_async</span><span class="o">.</span><span class="n">bulk</span><span class="o">.</span><span class="n">wait_group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">warpgroup_sync</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+
+                <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+        <span class="c1"># --- Cleanup ---</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cta_sync</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">relinquish_alloc_permit</span><span class="p">(</span><span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">dealloc</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">kernel</span>
+</pre></div>
+</div>
+</section>
+<section id="barrier">
+<h3>检查 Barrier 交接<a class="headerlink" href="#barrier" title="Link to this heading">#</a></h3>
+<p>第 7 步用四条 barriers 连接三个角色。若 kernel 一直等待，先逐条确认 barrier 的两端：谁在执行 <code class="docutils literal notranslate"><span class="pre">wait</span></code>，谁负责 <code class="docutils literal notranslate"><span class="pre">arrive</span></code>，初始化时设置的 arrival count 是否与实际通知次数一致。若 kernel 能结束但结果错误，则应检查 consumer 是否在 wait 和 fence 完成前读取数据。</p>
+<p>还要确认每块存储何时可以复用：TMA 只能在 <code class="docutils literal notranslate"><span class="pre">mma2tma</span></code> 完成后覆盖当前 <code class="docutils literal notranslate"><span class="pre">Asmem</span></code>、<code class="docutils literal notranslate"><span class="pre">Bsmem</span></code> stage；MMA 只能在 <code class="docutils literal notranslate"><span class="pre">ld2mma</span></code> 完成后覆盖 TMEM accumulator；下一轮 writeback 也必须等前一次 TMA store 完成后才能复用 <code class="docutils literal notranslate"><span class="pre">Dsmem</span></code>。这样可以把一次 deadlock 或错误结果定位到具体的数据交接，而不必同时检查整条 pipeline。</p>
+<p><strong>Barrier 推演</strong>：追踪一个 K tile 依次经过 <code class="docutils literal notranslate"><span class="pre">tma2mma</span></code>、<code class="docutils literal notranslate"><span class="pre">mma2tma</span></code>、<code class="docutils literal notranslate"><span class="pre">mma2ld</span></code> 和 <code class="docutils literal notranslate"><span class="pre">ld2mma</span></code> 的过程。对于每个 barrier，说明谁执行 wait、谁执行 arrival、哪份数据随后可以安全读取，以及哪个 buffer 可以复用。</p>
+</section>
+<section id="pipeline-depth-smem">
+<h3>Pipeline Depth 的 SMEM 成本<a class="headerlink" href="#pipeline-depth-smem" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">PIPE_DEPTH=2</span></code> 包含两组 A、B stages：MMA 读取其中一组时，TMA 可以填充另一组。增加 depth 可以让 producer 提前准备更多 tiles，但每增加一个 stage 都要多分配一组 <code class="docutils literal notranslate"><span class="pre">Asmem</span></code> 和 <code class="docutils literal notranslate"><span class="pre">Bsmem</span></code>。</p>
+<p>当前 tile shape 为 <code class="docutils literal notranslate"><span class="pre">BLK_M=BLK_N=128</span></code>、<code class="docutils literal notranslate"><span class="pre">BLK_K=64</span></code>，元素类型为 fp16，因此每个 stage 占用：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(128×64 + 128×64) × 2 bytes = 32 KB
+</pre></div>
+</div>
+<p>此外，<code class="docutils literal notranslate"><span class="pre">Dsmem</span></code> writeback buffer 还需要 32 KB。于是 <code class="docutils literal notranslate"><span class="pre">PIPE_DEPTH=4</span></code> 共使用约 <code class="docutils literal notranslate"><span class="pre">4×32+32=160</span> <span class="pre">KB</span></code>，<code class="docutils literal notranslate"><span class="pre">PIPE_DEPTH=6</span></code> 则约为 <code class="docutils literal notranslate"><span class="pre">6×32+32=224</span> <span class="pre">KB</span></code>，尚未计入 barriers 等少量 metadata。B200 每个 SM 提供 228 KB shared memory，因此 depth 6 已经几乎用完可用容量。更深的 pipeline 不一定更快，还可能因 SMEM 不足而无法使用当前 tile shape。</p>
+</section>
+</section>
+<section id="two-cta-cluster">
+<span id="chap-cta-cluster"></span><h2>第 8 步：Two-CTA Cluster<a class="headerlink" href="#two-cta-cluster" title="Link to this heading">#</a></h2>
+<p>第 7 步的协作范围仍然局限在一个 CTA 内。第 8 步把这个范围扩展到由两个 CTAs 组成的 cluster。</p>
+<blockquote>
+<div><p><strong>第 8 步的执行结构</strong></p>
+<ul class="simple">
+<li><p>Scope：协作范围由一个 CTA 扩展到 cluster 中的两个 CTAs。</p></li>
+<li><p>Layout：A、B slices 分布在两个 CTAs 的 SMEM 中，accumulator 也分布在两侧的 TMEM 中。</p></li>
+<li><p>Dispatch：<code class="docutils literal notranslate"><span class="pre">Tx.gemm_async</span></code> 使用 <code class="docutils literal notranslate"><span class="pre">cta_group=2</span></code> 发起 two-CTA cooperative MMA；完成通知通过 <code class="docutils literal notranslate"><span class="pre">cta_mask=3</span></code> 同时发送到两侧。</p></li>
+</ul>
+</div></blockquote>
+<section id="ab-cta">
+<h3>A、B 的 CTA 分工<a class="headerlink" href="#ab-cta" title="Link to this heading">#</a></h3>
+<p>下图把一个 <span class="math notranslate nohighlight">\(256\times256\)</span> output tile 分到左右两个 CTAs。先看两侧的 <code class="docutils literal notranslate"><span class="pre">Asmem</span></code>：CTA 0 加载 A 的 rows 0–127，CTA 1 加载 rows 128–255。这两份 A slices 决定各自负责的 output rows，因此图中的两个橙色区域分别是 <code class="docutils literal notranslate"><span class="pre">D[0:128,</span> <span class="pre">0:256]</span></code> 和 <code class="docutils literal notranslate"><span class="pre">D[128:256,</span> <span class="pre">0:256]</span></code>。</p>
+<p>再看两侧的 <code class="docutils literal notranslate"><span class="pre">Bsmem</span></code>。B 在内存中的 shape 为 <code class="docutils literal notranslate"><span class="pre">N×K</span></code>，所以 CTA 0 和 CTA 1 加载的两组 stored-B rows 经过 <code class="docutils literal notranslate"><span class="pre">B.T</span></code> 后，分别对应 output 的前 128 列和后 128 列。每个 CTA 都要计算自己 128 行上的全部 256 列，因此 cooperative MMA 还会通过图中央的跨 CTA 读取取得另一侧的 <code class="docutils literal notranslate"><span class="pre">Bsmem</span></code>。这样，每份 A slice 都会同时与两份 B slices 相乘。</p>
+<div style="overflow-x:auto;">
+<iframe src="../demo_zh/cta_cluster.html" title="A 2-CTA cluster: cooperative MMA via cross-CTA SMEM read" loading="lazy"
+        style="width:100%; min-width:720px; height:580px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+</div><p><em>点击两侧的 <code class="docutils literal notranslate"><span class="pre">Asmem</span></code>、<code class="docutils literal notranslate"><span class="pre">Bsmem</span></code> 或图中央的跨 CTA 读取，可以查看各部分在 cooperative MMA 中的作用。</em></p>
+<p>Tile scheduler 返回的 <code class="docutils literal notranslate"><span class="pre">(m_idx,</span> <span class="pre">n_idx)</span></code> 表示一个 <span class="math notranslate nohighlight">\(256\times256\)</span> cluster output tile。令它的左上角为 <code class="docutils literal notranslate"><span class="pre">m_base</span> <span class="pre">=</span> <span class="pre">m_idx</span> <span class="pre">*</span> <span class="pre">256</span></code>、<code class="docutils literal notranslate"><span class="pre">n_base</span> <span class="pre">=</span> <span class="pre">n_idx</span> <span class="pre">*</span> <span class="pre">256</span></code>，两个 CTAs 的分工如下：</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>CTA</p></th>
+<th class="head"><p>加载的 A slice</p></th>
+<th class="head"><p>加载的 stored-B slice</p></th>
+<th class="head"><p>写回的 D 区域</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CTA 0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">A[m_base:m_base+128,</span> <span class="pre">:]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">B[n_base:n_base+128,</span> <span class="pre">:]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">D[m_base:m_base+128,</span> <span class="pre">n_base:n_base+256]</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>CTA 1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">A[m_base+128:m_base+256,</span> <span class="pre">:]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">B[n_base+128:n_base+256,</span> <span class="pre">:]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">D[m_base+128:m_base+256,</span> <span class="pre">n_base:n_base+256]</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>第 7 步的单个 CTA 加载一份 <span class="math notranslate nohighlight">\(128\times K\)</span> 的 A 和一份 <span class="math notranslate nohighlight">\(128\times K\)</span> 的 B，计算一个 <span class="math notranslate nohighlight">\(128\times128\)</span> output tile。这里的 cluster 加载两份 A 和两份 B，operand data 增加到两倍；output tile 则扩大为 <span class="math notranslate nohighlight">\(256\times256\)</span>，元素数量增加到四倍。两份 A slices 都会分别与两份 B slices 相乘，因此每份 staged operand 参与的计算量约为原来的两倍。</p>
+</section>
+<section id="tile">
+<h3>Tile 地址计算<a class="headerlink" href="#tile" title="Link to this heading">#</a></h3>
+<p>因为 scheduler 以 <span class="math notranslate nohighlight">\(256\times256\)</span> cluster tile 为单位，所以 M、N 方向的 tile 数量分别是 <code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">//</span> <span class="pre">256</span></code> 和 <code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">//</span> <span class="pre">256</span></code>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">cbx</span></code> 表示 CTA 在 cluster 中的位置，取值为 0 或 1。基于上面的 <code class="docutils literal notranslate"><span class="pre">m_base</span></code> 和 <code class="docutils literal notranslate"><span class="pre">n_base</span></code>，两个 CTAs 使用 <code class="docutils literal notranslate"><span class="pre">cbx</span></code> 选择各自负责加载的 A、B slices：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cbx</span><span class="p">,</span> <span class="n">cby</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id_in_cluster</span><span class="p">([</span><span class="n">CTA_GROUP</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="n">m_st</span> <span class="o">=</span> <span class="n">m_base</span> <span class="o">+</span> <span class="n">cbx</span> <span class="o">*</span> <span class="n">BLK_M</span>
+<span class="n">n_st</span> <span class="o">=</span> <span class="n">n_base</span> <span class="o">+</span> <span class="n">cbx</span> <span class="o">*</span> <span class="n">BLK_N</span>
+</pre></div>
+</div>
+<p>因此，CTA 0 从 <code class="docutils literal notranslate"><span class="pre">m_base</span></code> 和 <code class="docutils literal notranslate"><span class="pre">n_base</span></code> 开始加载，CTA 1 则分别向后移动 128 行。<code class="docutils literal notranslate"><span class="pre">m_st</span></code> 同时也是该 CTA 最终写回的 output row 起点；<code class="docutils literal notranslate"><span class="pre">n_st</span></code> 只用于选择它提供给 cooperative MMA 的 stored-B rows。</p>
+<p>两份 B slices 会共同参与 MMA，所以每个 CTA 都会得到自己 128 行上的全部 256 个 output columns。Epilogue 分两次写回这 256 列，<code class="docutils literal notranslate"><span class="pre">no=0,1</span></code> 分别选择前后两个 128-column chunks：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">n_st_epi</span> <span class="o">=</span> <span class="n">n_base</span> <span class="o">+</span> <span class="n">no</span> <span class="o">*</span> <span class="n">BLK_N</span>
+</pre></div>
+</div>
+<p>这里不使用 <code class="docutils literal notranslate"><span class="pre">cbx</span></code>，因为 <code class="docutils literal notranslate"><span class="pre">cbx</span></code> 选择的是当前 CTA 加载的 B slice，而不是它最终写回的 output columns。</p>
+</section>
+<section id="cluster">
+<h3>Cluster 中的数据交接<a class="headerlink" href="#cluster" title="Link to this heading">#</a></h3>
+<p>两个 CTAs 各自拥有 SMEM 和 barriers。为了让一次 cooperative MMA 等到两侧的数据都准备好，并在完成后通知两侧继续执行，这里需要完成三次交接。</p>
+<p><strong>TMA → MMA。</strong> 当前实现使用 CTA 0 的 <code class="docutils literal notranslate"><span class="pre">tma2mma</span></code> 统一记录两侧 TMA loads 的完成状态，两个 CTAs 都通过同一个 remote view 引用它：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tma2mma_cta0</span> <span class="o">=</span> <span class="n">tma2mma</span><span class="o">.</span><span class="n">remote_view</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>两侧的 TMA loads 都将完成状态报告到这份 barrier，CTA 0 中选出的 producer thread 则通过一次 <code class="docutils literal notranslate"><span class="pre">arrive</span></code> 登记两个 CTAs 搬运的总字节数。每个 CTA 加载一份 <code class="docutils literal notranslate"><span class="pre">BLK_M×BLK_K</span></code> 的 A 和一份 <code class="docutils literal notranslate"><span class="pre">BLK_N×BLK_K</span></code> 的 B，因此登记的 byte count 为：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">CTA_GROUP</span> <span class="o">*</span> <span class="p">(</span><span class="n">BLK_M</span> <span class="o">*</span> <span class="n">BLK_K</span> <span class="o">+</span> <span class="n">BLK_N</span> <span class="o">*</span> <span class="n">BLK_K</span><span class="p">)</span> <span class="o">*</span> <span class="n">F16_SIZE</span>
+</pre></div>
+</div>
+<p>只有这些 bytes 全部传输完成，CTA 0 中的 MMA consumer 才能通过 wait。</p>
+<p><strong>MMA → TMA 和 writeback。</strong> Cooperative MMA 只需发起一次。代码用 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">cbx</span> <span class="pre">==</span> <span class="pre">0:</span></code> 保留 CTA 0 的 MMA path，其中选出的一个 thread 使用 <code class="docutils literal notranslate"><span class="pre">cta_group=2</span></code> 发出指令：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">cbx</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">Tx</span><span class="o">.</span><span class="n">gemm_async</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>硬件会读取两个 CTAs 的 SMEM，并更新两侧的 TMEM accumulator。每次 K iteration 发出异步 MMA 后，同一个 thread 都通过 <code class="docutils literal notranslate"><span class="pre">mma2tma</span></code> 登记完成通知；整个 K-loop 发完后，再通过 <code class="docutils literal notranslate"><span class="pre">mma2ld</span></code> 登记最终 accumulator 的完成通知：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K_TILES</span><span class="p">):</span>
+    <span class="n">Tx</span><span class="o">.</span><span class="n">gemm_async</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">mma2tma</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+
+<span class="n">mma2ld</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">cta_mask=3</span></code> 的二进制形式是 <code class="docutils literal notranslate"><span class="pre">11</span></code>，表示 CTA 0 和 CTA 1 都是通知目标。每次 MMA 完成后，<code class="docutils literal notranslate"><span class="pre">mma2tma</span></code> 允许两侧 TMA producer 复用已经读完的 SMEM stage；整个 K-loop 完成后，<code class="docutils literal notranslate"><span class="pre">mma2ld</span></code> 则通知每个 CTA 中的 writeback warpgroup，TMEM accumulator 已经可以读取。</p>
+<p><strong>Writeback → 下一块 tile 的 MMA。</strong> 两侧 writeback warpgroups 使用完 TMEM 后，各有 128 个 threads 向 CTA 0 的 <code class="docutils literal notranslate"><span class="pre">ld2mma</span></code> barrier 报告 arrival。该 barrier 因此初始化为 <code class="docutils literal notranslate"><span class="pre">128</span> <span class="pre">*</span> <span class="pre">CTA_GROUP</span></code>，也就是 256。收到全部 arrivals 后，CTA 0 才能让下一块 output tile 的 MMA 复用这片 TMEM。</p>
+<p>TMEM 的申请和释放同样使用 <code class="docutils literal notranslate"><span class="pre">cta_group=2</span></code>。释放前执行 <code class="docutils literal notranslate"><span class="pre">cluster_sync()</span></code>，确保两个 CTAs 都已结束当前访问。Writeback 则将 256 列结果拆成两个 128-column chunks，每轮只读回一半 TMEM 数据并完成一次 TMA store，避免每个 thread 同时保存 256 个 fp32 values。</p>
+</section>
+<section id="id1">
+<h3>完整 Kernel<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<p>下面将 tile 分工、cooperative MMA 和跨 CTA barrier 协议组合成完整 kernel：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">hgemm_v8</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">K</span><span class="p">):</span>
+    <span class="n">a_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">b_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">d_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">acc_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float32"</span><span class="p">)</span>
+
+    <span class="n">CTA_GROUP</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span> <span class="o">=</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">64</span>
+    <span class="n">MMA_M</span><span class="p">,</span> <span class="n">MMA_N</span> <span class="o">=</span> <span class="mi">256</span><span class="p">,</span> <span class="mi">256</span>
+    <span class="n">K_TILES</span> <span class="o">=</span> <span class="n">K</span> <span class="o">//</span> <span class="n">BLK_K</span>
+    <span class="n">PIPE_DEPTH</span> <span class="o">=</span> <span class="mi">4</span>
+    <span class="n">WG_NUMBER</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">F16_SIZE</span> <span class="o">=</span> <span class="mi">2</span>  <span class="c1"># fp16</span>
+
+    <span class="n">A_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">a_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span> <span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">))</span>
+    <span class="n">B_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">b_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span> <span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">))</span>
+    <span class="n">D_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">d_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span> <span class="p">(</span><span class="n">BLK_M</span><span class="p">,</span> <span class="mi">128</span><span class="p">))</span>
+
+    <span class="nd">@T</span><span class="o">.</span><span class="n">prim_func</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">kernel</span><span class="p">(</span>
+        <span class="n">A</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="n">a_type</span><span class="p">),</span>
+        <span class="n">B</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="n">b_type</span><span class="p">),</span>
+        <span class="n">D</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">N</span><span class="p">),</span> <span class="n">d_type</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">device_entry</span><span class="p">()</span>
+        <span class="n">bx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id</span><span class="p">([</span><span class="n">SM_COUNT</span><span class="p">])</span>
+        <span class="n">cbx</span><span class="p">,</span> <span class="n">cby</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id_in_cluster</span><span class="p">([</span><span class="n">CTA_GROUP</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+        <span class="n">wg_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">warpgroup_id</span><span class="p">([</span><span class="n">WG_NUMBER</span><span class="p">])</span>
+        <span class="n">warp_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">warp_id_in_wg</span><span class="p">([</span><span class="mi">4</span><span class="p">])</span>
+        <span class="n">lane_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">lane_id</span><span class="p">([</span><span class="mi">32</span><span class="p">])</span>
+
+        <span class="c1"># --- Allocation ---</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">SMEMPool</span><span class="p">()</span>
+        <span class="n">tmem_addr</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"uint32"</span><span class="p">)</span>
+        <span class="n">tma2mma</span> <span class="o">=</span> <span class="n">TMABar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">PIPE_DEPTH</span><span class="p">)</span>
+        <span class="n">mma2tma</span> <span class="o">=</span> <span class="n">TCGen05Bar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">PIPE_DEPTH</span><span class="p">)</span>
+        <span class="n">mma2ld</span>  <span class="o">=</span> <span class="n">TCGen05Bar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">ld2mma</span>  <span class="o">=</span> <span class="n">MBarrier</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">pool</span><span class="o">.</span><span class="n">move_base_to</span><span class="p">(</span><span class="mi">1024</span><span class="p">)</span>
+        <span class="n">Asmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">),</span> <span class="n">a_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">A_layout</span><span class="p">)</span>
+        <span class="n">Bsmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">),</span> <span class="n">b_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">B_layout</span><span class="p">)</span>
+        <span class="n">Dsmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">BLK_M</span><span class="p">,</span> <span class="mi">128</span><span class="p">),</span> <span class="n">d_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">D_layout</span><span class="p">)</span>
+
+        <span class="c1"># --- Barrier init ---</span>
+        <span class="n">tma2mma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">mma2tma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">mma2ld</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">ld2mma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">128</span> <span class="o">*</span> <span class="n">CTA_GROUP</span><span class="p">)</span>  <span class="c1"># both CTAs' writeback threads</span>
+        <span class="n">pool</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+
+        <span class="c1"># --- TMEM alloc (cooperative) ---</span>
+        <span class="k">if</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">alloc</span><span class="p">(</span><span class="n">T</span><span class="o">.</span><span class="n">address_of</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">),</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">proxy_async</span><span class="p">(</span><span class="s2">"shared::cta"</span><span class="p">)</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">mbarrier_init</span><span class="p">()</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cta_sync</span><span class="p">()</span>
+
+        <span class="n">tmem</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">(</span>
+            <span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="n">acc_type</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"tmem"</span><span class="p">,</span> <span class="n">allocated_addr</span><span class="o">=</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">512</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]))</span>
+
+        <span class="c1"># --- Tile scheduler (cluster tiles) ---</span>
+        <span class="n">tile_scheduler</span> <span class="o">=</span> <span class="n">ClusterPersistentScheduler2D</span><span class="p">(</span>
+            <span class="s2">"ts"</span><span class="p">,</span> <span class="n">num_m_tiles</span><span class="o">=</span><span class="n">M</span> <span class="o">//</span> <span class="mi">256</span><span class="p">,</span> <span class="n">num_n_tiles</span><span class="o">=</span><span class="n">N</span> <span class="o">//</span> <span class="mi">256</span><span class="p">,</span>
+            <span class="n">l2_group_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">num_clusters</span><span class="o">=</span><span class="n">SM_COUNT</span> <span class="o">//</span> <span class="n">CTA_GROUP</span><span class="p">)</span>
+        <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">bx</span> <span class="o">//</span> <span class="n">CTA_GROUP</span><span class="p">)</span>
+        <span class="n">m_idx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">tile_scheduler</span><span class="o">.</span><span class="n">m_idx</span><span class="p">)</span>
+        <span class="n">n_idx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">tile_scheduler</span><span class="o">.</span><span class="n">n_idx</span><span class="p">)</span>
+        <span class="n">m_st</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">((</span><span class="n">m_idx</span> <span class="o">*</span> <span class="n">CTA_GROUP</span> <span class="o">+</span> <span class="n">cbx</span><span class="p">)</span> <span class="o">*</span> <span class="n">BLK_M</span><span class="p">)</span>
+        <span class="n">n_st</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">((</span><span class="n">n_idx</span> <span class="o">*</span> <span class="n">CTA_GROUP</span> <span class="o">+</span> <span class="n">cbx</span><span class="p">)</span> <span class="o">*</span> <span class="n">BLK_N</span><span class="p">)</span>
+
+        <span class="c1"># --- Cross-CTA barrier view ---</span>
+        <span class="n">tma2mma_cta0</span> <span class="o">=</span> <span class="n">tma2mma</span><span class="o">.</span><span class="n">remote_view</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">ld2mma_cta0</span> <span class="o">=</span> <span class="n">ld2mma</span><span class="o">.</span><span class="n">remote_view</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+        <span class="c1"># =============================================</span>
+        <span class="c1"># Warpgroup 1：TMA producer（warp 3）+ MMA consumer（warp 0）</span>
+        <span class="c1"># =============================================</span>
+        <span class="k">if</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="n">tma_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+                <span class="nd">@T</span><span class="o">.</span><span class="n">inline</span>
+                <span class="k">def</span><span class="w"> </span><span class="nf">tma_load</span><span class="p">(</span><span class="n">k_offset</span><span class="p">):</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">Asmem</span><span class="p">[</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                  <span class="n">A</span><span class="p">[</span><span class="n">m_st</span><span class="p">:</span><span class="n">m_st</span><span class="o">+</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">k_offset</span><span class="p">:</span><span class="n">k_offset</span><span class="o">+</span><span class="n">BLK_K</span><span class="p">],</span>
+                                  <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span>
+                                  <span class="n">mbar</span><span class="o">=</span><span class="n">tma2mma_cta0</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">]))</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">Bsmem</span><span class="p">[</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                  <span class="n">B</span><span class="p">[</span><span class="n">n_st</span><span class="p">:</span><span class="n">n_st</span><span class="o">+</span><span class="n">BLK_N</span><span class="p">,</span> <span class="n">k_offset</span><span class="p">:</span><span class="n">k_offset</span><span class="o">+</span><span class="n">BLK_K</span><span class="p">],</span>
+                                  <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span>
+                                  <span class="n">mbar</span><span class="o">=</span><span class="n">tma2mma_cta0</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">]))</span>
+
+                <span class="k">if</span> <span class="n">T</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">lane_id</span><span class="p">,</span> <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">elect_sync</span><span class="p">()):</span>
+                    <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K_TILES</span><span class="p">):</span>
+                            <span class="n">mma2tma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">tma_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                            <span class="n">tma_load</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">BLK_K</span><span class="p">)</span>
+                            <span class="k">if</span> <span class="n">cbx</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                                <span class="n">tma2mma_cta0</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span>
+                                    <span class="n">CTA_GROUP</span> <span class="o">*</span> <span class="p">(</span><span class="n">BLK_M</span> <span class="o">*</span> <span class="n">BLK_K</span> <span class="o">+</span> <span class="n">BLK_N</span> <span class="o">*</span> <span class="n">BLK_K</span><span class="p">)</span> <span class="o">*</span> <span class="n">F16_SIZE</span><span class="p">)</span>
+                            <span class="n">tma_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+                        <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+            <span class="k">elif</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">mma_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">ld_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+                <span class="k">if</span> <span class="n">cbx</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">T</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">lane_id</span><span class="p">,</span> <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">elect_sync</span><span class="p">()):</span>
+                        <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                            <span class="n">ld2mma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">ld_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">ld_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                            <span class="n">ld_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+
+                            <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K_TILES</span><span class="p">):</span>
+                                <span class="n">tma2mma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">mma_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                                <span class="n">Tx</span><span class="o">.</span><span class="n">gemm_async</span><span class="p">(</span>
+                                    <span class="n">tmem</span><span class="p">[:,</span> <span class="p">:</span><span class="n">MMA_N</span><span class="p">],</span>
+                                    <span class="n">Asmem</span><span class="p">[</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                    <span class="n">Bsmem</span><span class="p">[</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                    <span class="n">accum</span><span class="o">=</span><span class="p">(</span><span class="n">k</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tcgen05"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+                                <span class="n">mma2tma</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+                                <span class="n">mma_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+
+                            <span class="n">mma2ld</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+                            <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+        <span class="c1"># =============================================</span>
+        <span class="c1"># Warpgroup 0：writeback（将 256 columns 分成两个 128-column chunks）</span>
+        <span class="c1"># =============================================</span>
+        <span class="k">elif</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">wb_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">reg_f16</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">128</span><span class="p">,),</span> <span class="n">d_type</span><span class="p">)</span>
+
+            <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                <span class="n">mma2ld</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">wb_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">wb_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                <span class="n">wb_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">after_thread_sync</span><span class="p">()</span>
+
+                <span class="k">for</span> <span class="n">no</span> <span class="ow">in</span> <span class="n">T</span><span class="o">.</span><span class="n">unroll</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>  <span class="c1"># 2 chunks of 128 columns = 256 total</span>
+                    <span class="n">reg</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="mi">128</span><span class="p">,),</span> <span class="n">acc_type</span><span class="p">)</span>
+                    <span class="n">reg_wg</span> <span class="o">=</span> <span class="n">reg</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span>
+                        <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@tid_in_wg</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">wg</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">reg_wg</span><span class="p">[:],</span> <span class="n">tmem</span><span class="p">[:,</span> <span class="n">no</span> <span class="o">*</span> <span class="mi">128</span><span class="p">:(</span><span class="n">no</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="mi">128</span><span class="p">])</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">wait</span><span class="o">.</span><span class="n">ld</span><span class="p">()</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">reg_f16</span><span class="p">[:],</span> <span class="n">reg</span><span class="p">[:])</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">Dsmem</span><span class="p">[</span><span class="n">warp_id</span> <span class="o">*</span> <span class="mi">32</span> <span class="o">+</span> <span class="n">lane_id</span><span class="p">,</span> <span class="p">:],</span> <span class="n">reg_f16</span><span class="p">[:])</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">proxy_async</span><span class="p">(</span><span class="s2">"shared::cta"</span><span class="p">)</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">warpgroup_sync</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">lane_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                            <span class="n">n_st_epi</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">n_idx</span> <span class="o">*</span> <span class="mi">256</span> <span class="o">+</span> <span class="n">no</span> <span class="o">*</span> <span class="mi">128</span><span class="p">)</span>
+                            <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">D</span><span class="p">[</span><span class="n">m_st</span><span class="p">:</span><span class="n">m_st</span><span class="o">+</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">n_st_epi</span><span class="p">:</span><span class="n">n_st_epi</span><span class="o">+</span><span class="mi">128</span><span class="p">],</span>
+                                          <span class="n">Dsmem</span><span class="p">[:,</span> <span class="p">:],</span> <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">)</span>
+                            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">cp_async</span><span class="o">.</span><span class="n">bulk</span><span class="o">.</span><span class="n">commit_group</span><span class="p">()</span>
+                            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">cp_async</span><span class="o">.</span><span class="n">bulk</span><span class="o">.</span><span class="n">wait_group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">warpgroup_sync</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+
+                <span class="n">ld2mma_cta0</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+        <span class="c1"># --- Cleanup ---</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cluster_sync</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">relinquish_alloc_permit</span><span class="p">(</span><span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">dealloc</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">kernel</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="multi-consumer-warp-specialization">
+<span id="chap-multi-consumer"></span><h2>第 9 步：Multi-Consumer Warp Specialization<a class="headerlink" href="#multi-consumer-warp-specialization" title="Link to this heading">#</a></h2>
+<p>第 8 步中，一次 cooperative MMA 使用两个 CTAs 提供的 A、B slices，计算一个 <span class="math notranslate nohighlight">\(256\times256\)</span> output tile。第 9 步在同一个 two-CTA cluster 中发起两次这样的 MMA：它们读取不同的 A rows，但共用同一组 B slices。这样，每个 stage 的 B load 保持不变，cluster output 则沿 M 维扩展为 <span class="math notranslate nohighlight">\(512\times256\)</span>。</p>
+<blockquote>
+<div><p><strong>第 9 步的执行结构</strong></p>
+<ul class="simple">
+<li><p>Scope：CTA 0 中负责发起 MMA 的 consumer warps 由一个增加到两个，并通过 <code class="docutils literal notranslate"><span class="pre">warp_id</span></code> 区分。</p></li>
+<li><p>Layout：A layout 增加 consumer axis，TMEM 也分成两个独立的 accumulator ranges；两个 consumers 复用同一个 staged B tile。</p></li>
+<li><p>Dispatch：仍使用 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 和 <code class="docutils literal notranslate"><span class="pre">cta_group=2</span></code>，但现在会为两个 consumers 分别发起一次 cooperative MMA。</p></li>
+</ul>
+</div></blockquote>
+<section id="consumers-rows">
+<h3>两个 Consumers 计算哪些 Rows<a class="headerlink" href="#consumers-rows" title="Link to this heading">#</a></h3>
+<p>令当前 cluster tile 的起点为 <code class="docutils literal notranslate"><span class="pre">m_base</span></code> 和 <code class="docutils literal notranslate"><span class="pre">n_base</span></code>。Consumer 0 计算前 256 行，consumer 1 计算后 256 行；每个 consumer 内部再由 CTA 0 和 CTA 1 各负责 128 行。两次 MMA 都使用 <code class="docutils literal notranslate"><span class="pre">B[n_base:n_base+256,</span> <span class="pre">:]</span></code>，所以覆盖相同的 256 个 output columns：</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Consumer</p></th>
+<th class="head"><p>CTA 0 使用的 A / 写回的 D rows</p></th>
+<th class="head"><p>CTA 1 使用的 A / 写回的 D rows</p></th>
+<th class="head"><p>两侧共同提供的 B rows</p></th>
+<th class="head"><p>两侧 TMEM 中的 TCol range</p></th>
+<th class="head"><p>Writeback</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>0</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">m_base:m_base+128</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">m_base+128:m_base+256</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">n_base:n_base+256</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[0:256]</span></code></p></td>
+<td><p>WG 0</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>1</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">m_base+256:m_base+384</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">m_base+384:m_base+512</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">n_base:n_base+256</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[256:512]</span></code></p></td>
+<td><p>WG 1</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>表中的一个 consumer 表示一次跨两个 CTAs 的 cooperative MMA。CTA 0 中对应的 MMA issue warp 只负责发出指令；硬件随后读取两侧 CTA 的 A、B slices，并将各自负责的 128 行结果写入两侧 TMEM。两个 consumers 合起来覆盖 <code class="docutils literal notranslate"><span class="pre">D[m_base:m_base+512,</span> <span class="pre">n_base:n_base+256]</span></code>。</p>
+</section>
+<section id="id2">
+<h3>Warp 角色<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
+<p>Kernel 使用两个 MMA issue warps 发起上述两次 cooperative MMA，并使用两个 writeback warpgroups 分别处理对应的 accumulator。每个 issue warp 中仍然只有 <code class="docutils literal notranslate"><span class="pre">elect_sync()</span></code> 选出的一个 thread 发出指令。设置 <code class="docutils literal notranslate"><span class="pre">NUM_CONSUMER=2</span></code> 和 <code class="docutils literal notranslate"><span class="pre">WG_NUMBER=3</span></code> 后，各个角色分配如下：</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Warpgroup</p></th>
+<th class="head"><p>Warp</p></th>
+<th class="head"><p>角色</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>WG 2</strong></p></td>
+<td><p>warp 0</p></td>
+<td><p>MMA issue warp 0：CTA 0 中选出的 thread 发起 consumer 0 的 MMA，使用 <code class="docutils literal notranslate"><span class="pre">Asmem[...,</span> <span class="pre">0]</span></code>，写入 TMEM <code class="docutils literal notranslate"><span class="pre">[0:256]</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>WG 2</strong></p></td>
+<td><p>warp 1</p></td>
+<td><p>MMA issue warp 1：CTA 0 中选出的 thread 发起 consumer 1 的 MMA，使用 <code class="docutils literal notranslate"><span class="pre">Asmem[...,</span> <span class="pre">1]</span></code>，写入 TMEM <code class="docutils literal notranslate"><span class="pre">[256:512]</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>WG 2</strong></p></td>
+<td><p>warp 3</p></td>
+<td><p>TMA producer：两个 CTAs 各自加载本地的 2 个 A blocks 和 1 个 B block</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>WG 0</strong></p></td>
+<td><p>全部 warps</p></td>
+<td><p>两个 CTAs 分别写回 consumer 0 的本地 output rows，读取 TMEM <code class="docutils literal notranslate"><span class="pre">[0:256]</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>WG 1</strong></p></td>
+<td><p>全部 warps</p></td>
+<td><p>两个 CTAs 分别写回 consumer 1 的本地 output rows，读取 TMEM <code class="docutils literal notranslate"><span class="pre">[256:512]</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>两个 consumers 需要不同的 A blocks，是因为它们计算不同的 output rows；它们使用同一组 B slices，是因为两组结果覆盖相同的 output columns。这样，同一组 staged B slices 可以参与两次 cooperative MMA，B 相对于计算量的加载成本也近似减半。</p>
+</section>
+<section id="mma-consumer">
+<h3>如何加入第二个 MMA Consumer<a class="headerlink" href="#mma-consumer" title="Link to this heading">#</a></h3>
+<p>加入第二个 MMA consumer，需要同时调整 layout、barriers 和 tile 调度。</p>
+<p><strong>扩展 operand 和 accumulator layout。</strong> <code class="docutils literal notranslate"><span class="pre">Asmem</span></code> 增加一个长度为 <code class="docutils literal notranslate"><span class="pre">NUM_CONSUMER</span></code> 的维度，使每个 stage 能够保存两份 A blocks：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">Asmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">(</span>
+    <span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">NUM_CONSUMER</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">),</span> <span class="o">...</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>两个 CTAs 的 TMA producers 每轮都加载 <code class="docutils literal notranslate"><span class="pre">Asmem[stage,</span> <span class="pre">0]</span></code>、<code class="docutils literal notranslate"><span class="pre">Asmem[stage,</span> <span class="pre">1]</span></code> 和本地的 <code class="docutils literal notranslate"><span class="pre">Bsmem[stage]</span></code>。两个 consumers 会复用这组 B slices，因此无需再增加 B block。两侧 TMA loads 登记的总 byte count 为：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">CTA_GROUP</span> <span class="o">*</span> <span class="p">(</span>
+    <span class="n">NUM_CONSUMER</span> <span class="o">*</span> <span class="n">BLK_M</span> <span class="o">*</span> <span class="n">BLK_K</span> <span class="o">+</span> <span class="n">BLK_N</span> <span class="o">*</span> <span class="n">BLK_K</span>
+<span class="p">)</span> <span class="o">*</span> <span class="n">F16_SIZE</span>
+</pre></div>
+</div>
+<p>两个 MMA warps 使用 <code class="docutils literal notranslate"><span class="pre">warp_id</span></code> 选择自己的 A block，并分别写入 TMEM cols <code class="docutils literal notranslate"><span class="pre">[0:256]</span></code> 和 <code class="docutils literal notranslate"><span class="pre">[256:512]</span></code>。</p>
+<p><strong>更新 barriers。</strong> <code class="docutils literal notranslate"><span class="pre">tma2mma</span></code> 和 <code class="docutils literal notranslate"><span class="pre">mma2tma</span></code> 仍然按 pipeline stage 索引。TMA 完成一个 stage 的两份 A 和一份 B load 后，两个 MMA issue warps 都等待同一个 <code class="docutils literal notranslate"><span class="pre">tma2mma[stage]</span></code>。反方向上，两个 consumers 都读完这个 stage 后，TMA producer 才能覆盖它，因此 <code class="docutils literal notranslate"><span class="pre">mma2tma[stage]</span></code> 的 expected arrival count 改为 <code class="docutils literal notranslate"><span class="pre">NUM_CONSUMER</span></code>。</p>
+<p><code class="docutils literal notranslate"><span class="pre">mma2ld</span></code> 和 <code class="docutils literal notranslate"><span class="pre">ld2mma</span></code> 则按 consumer 索引，而不是按 pipeline stage 索引。Slot 0 保护 consumer 0 使用的 TMEM <code class="docutils literal notranslate"><span class="pre">[0:256]</span></code>，slot 1 保护 consumer 1 使用的 TMEM <code class="docutils literal notranslate"><span class="pre">[256:512]</span></code>。Consumer 0 通过 <code class="docutils literal notranslate"><span class="pre">mma2ld[0]</span></code> 通知两侧 CTA 的 WG 0，consumer 1 通过 <code class="docutils literal notranslate"><span class="pre">mma2ld[1]</span></code> 通知 WG 1；对应的 <code class="docutils literal notranslate"><span class="pre">ld2mma</span></code> slot 再收集两侧 writeback threads 的 arrivals。只有这些 arrivals 全部到达，相应 consumer 才能复用自己的 TMEM range。MMA 侧使用 <code class="docutils literal notranslate"><span class="pre">warp_id</span></code> 选择 slot，writeback 侧使用 <code class="docutils literal notranslate"><span class="pre">wg_id</span></code> 选择同一个 slot。</p>
+<p><strong>调整 scheduler 和 writeback。</strong> Cluster output tile 的 shape 现在是 <span class="math notranslate nohighlight">\(512\times256\)</span>，因此 scheduler 使用：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">num_m_tiles</span> <span class="o">=</span> <span class="n">M</span> <span class="o">//</span> <span class="p">(</span><span class="n">NUM_CONSUMER</span> <span class="o">*</span> <span class="n">CTA_GROUP</span> <span class="o">*</span> <span class="n">BLK_M</span><span class="p">)</span>  <span class="c1"># M // 512</span>
+<span class="n">num_n_tiles</span> <span class="o">=</span> <span class="n">N</span> <span class="o">//</span> <span class="p">(</span><span class="n">CTA_GROUP</span> <span class="o">*</span> <span class="n">BLK_N</span><span class="p">)</span>                 <span class="c1"># N // 256</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">m_st</span></code> 指向 consumer 0 的 A rows；consumer <code class="docutils literal notranslate"><span class="pre">c</span></code> 的起点为 <code class="docutils literal notranslate"><span class="pre">m_st</span> <span class="pre">+</span> <span class="pre">c</span> <span class="pre">*</span> <span class="pre">CTA_GROUP</span> <span class="pre">*</span> <span class="pre">BLK_M</span></code>，所以 consumer 1 会再向后移动 256 行。Writeback 时，每个 consumer 的 256 列按 <code class="docutils literal notranslate"><span class="pre">EPI_N=64</span></code> 分成四轮。每个 thread 一轮只处理其中 64 列，完成转换和写回后再进入下一轮。</p>
+</section>
+<section id="id3">
+<h3>完整 Kernel<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<p>下面的完整实现继续沿用第 8 步的 two-CTA cluster，并加入第二组 A tile、MMA consumer 和 writeback warpgroup。两个 consumers 共享同一份 B tile，分别更新各自的 TMEM accumulator range。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">hgemm_v9</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">K</span><span class="p">):</span>
+    <span class="n">a_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">b_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">d_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float16"</span><span class="p">)</span>
+    <span class="n">acc_type</span> <span class="o">=</span> <span class="n">tvm</span><span class="o">.</span><span class="n">DataType</span><span class="p">(</span><span class="s2">"float32"</span><span class="p">)</span>
+
+    <span class="n">CTA_GROUP</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">NUM_CONSUMER</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span> <span class="o">=</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">64</span>
+    <span class="n">MMA_N</span> <span class="o">=</span> <span class="n">BLK_N</span> <span class="o">*</span> <span class="n">CTA_GROUP</span>   <span class="c1"># 256</span>
+    <span class="n">K_TILES</span> <span class="o">=</span> <span class="n">K</span> <span class="o">//</span> <span class="n">BLK_K</span>
+    <span class="n">PIPE_DEPTH</span> <span class="o">=</span> <span class="mi">4</span>
+    <span class="n">EPI_N</span> <span class="o">=</span> <span class="mi">64</span>
+    <span class="n">WG_NUMBER</span> <span class="o">=</span> <span class="mi">3</span>
+    <span class="n">F16_SIZE</span> <span class="o">=</span> <span class="mi">2</span>  <span class="c1"># fp16</span>
+
+    <span class="n">A_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">a_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span>
+                                 <span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">NUM_CONSUMER</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">))</span>
+    <span class="n">B_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">b_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span>
+                                 <span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">))</span>
+    <span class="n">D_layout</span> <span class="o">=</span> <span class="n">mma_shared_layout</span><span class="p">(</span><span class="n">d_type</span><span class="p">,</span> <span class="n">SwizzleMode</span><span class="o">.</span><span class="n">SWIZZLE_128B_ATOM</span><span class="p">,</span>
+                                 <span class="p">(</span><span class="n">NUM_CONSUMER</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">EPI_N</span><span class="p">))</span>
+
+    <span class="nd">@T</span><span class="o">.</span><span class="n">prim_func</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">kernel</span><span class="p">(</span>
+        <span class="n">A</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="n">a_type</span><span class="p">),</span>
+        <span class="n">B</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">K</span><span class="p">),</span> <span class="n">b_type</span><span class="p">),</span>
+        <span class="n">D</span><span class="p">:</span> <span class="n">T</span><span class="o">.</span><span class="n">Buffer</span><span class="p">((</span><span class="n">M</span><span class="p">,</span> <span class="n">N</span><span class="p">),</span> <span class="n">d_type</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">device_entry</span><span class="p">()</span>
+        <span class="n">bx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id</span><span class="p">([</span><span class="n">SM_COUNT</span><span class="p">])</span>
+        <span class="n">cbx</span><span class="p">,</span> <span class="n">cby</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">cta_id_in_cluster</span><span class="p">([</span><span class="n">CTA_GROUP</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+        <span class="n">wg_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">warpgroup_id</span><span class="p">([</span><span class="n">WG_NUMBER</span><span class="p">])</span>
+        <span class="n">warp_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">warp_id_in_wg</span><span class="p">([</span><span class="mi">4</span><span class="p">])</span>
+        <span class="n">lane_id</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">lane_id</span><span class="p">([</span><span class="mi">32</span><span class="p">])</span>
+
+        <span class="c1"># --- Allocation ---</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">SMEMPool</span><span class="p">()</span>
+        <span class="n">tmem_addr</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"uint32"</span><span class="p">)</span>
+        <span class="n">tma2mma</span> <span class="o">=</span> <span class="n">TMABar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">PIPE_DEPTH</span><span class="p">)</span>
+        <span class="n">mma2tma</span> <span class="o">=</span> <span class="n">TCGen05Bar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">PIPE_DEPTH</span><span class="p">)</span>
+        <span class="n">mma2ld</span>  <span class="o">=</span> <span class="n">TCGen05Bar</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">NUM_CONSUMER</span><span class="p">)</span>   <span class="c1"># depth=2, one slot per consumer</span>
+        <span class="n">ld2mma</span>  <span class="o">=</span> <span class="n">MBarrier</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">NUM_CONSUMER</span><span class="p">)</span>     <span class="c1"># depth=2, one slot per consumer</span>
+        <span class="n">pool</span><span class="o">.</span><span class="n">move_base_to</span><span class="p">(</span><span class="mi">1024</span><span class="p">)</span>
+        <span class="n">Asmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">NUM_CONSUMER</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">),</span> <span class="n">a_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">A_layout</span><span class="p">)</span>
+        <span class="n">Bsmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">BLK_N</span><span class="p">,</span> <span class="n">BLK_K</span><span class="p">),</span> <span class="n">b_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">B_layout</span><span class="p">)</span>
+        <span class="n">Dsmem</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="n">NUM_CONSUMER</span><span class="p">,</span> <span class="n">BLK_M</span><span class="p">,</span> <span class="n">EPI_N</span><span class="p">),</span> <span class="n">d_type</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">D_layout</span><span class="p">)</span>
+
+        <span class="c1"># --- Barrier init ---</span>
+        <span class="n">tma2mma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">mma2tma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">NUM_CONSUMER</span><span class="p">)</span>  <span class="c1"># each stage expects 2 arrivals</span>
+        <span class="n">mma2ld</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>              <span class="c1"># each slot gets 1 arrival</span>
+        <span class="n">ld2mma</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="mi">128</span> <span class="o">*</span> <span class="n">CTA_GROUP</span><span class="p">)</span>  <span class="c1"># both CTAs' writeback threads</span>
+        <span class="n">pool</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+
+        <span class="c1"># --- TMEM alloc (cooperative) ---</span>
+        <span class="k">if</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">alloc</span><span class="p">(</span><span class="n">T</span><span class="o">.</span><span class="n">address_of</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">),</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">proxy_async</span><span class="p">(</span><span class="s2">"shared::cta"</span><span class="p">)</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">mbarrier_init</span><span class="p">()</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cta_sync</span><span class="p">()</span>
+
+        <span class="n">tmem</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">(</span>
+            <span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="n">acc_type</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"tmem"</span><span class="p">,</span> <span class="n">allocated_addr</span><span class="o">=</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">512</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]))</span>
+
+        <span class="c1"># --- Tile scheduler (512x256 cluster tiles) ---</span>
+        <span class="n">tile_scheduler</span> <span class="o">=</span> <span class="n">ClusterPersistentScheduler2D</span><span class="p">(</span>
+            <span class="s2">"ts"</span><span class="p">,</span> <span class="n">num_m_tiles</span><span class="o">=</span><span class="n">M</span> <span class="o">//</span> <span class="mi">256</span> <span class="o">//</span> <span class="n">NUM_CONSUMER</span><span class="p">,</span> <span class="n">num_n_tiles</span><span class="o">=</span><span class="n">N</span> <span class="o">//</span> <span class="mi">256</span><span class="p">,</span>
+            <span class="n">l2_group_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">num_clusters</span><span class="o">=</span><span class="n">SM_COUNT</span> <span class="o">//</span> <span class="n">CTA_GROUP</span><span class="p">)</span>
+        <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">bx</span> <span class="o">//</span> <span class="n">CTA_GROUP</span><span class="p">)</span>
+        <span class="n">m_idx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">tile_scheduler</span><span class="o">.</span><span class="n">m_idx</span><span class="p">)</span>
+        <span class="n">n_idx</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">tile_scheduler</span><span class="o">.</span><span class="n">n_idx</span><span class="p">)</span>
+        <span class="n">m_st</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">((</span><span class="n">m_idx</span> <span class="o">*</span> <span class="n">NUM_CONSUMER</span> <span class="o">*</span> <span class="n">CTA_GROUP</span> <span class="o">+</span> <span class="n">cbx</span><span class="p">)</span> <span class="o">*</span> <span class="n">BLK_M</span><span class="p">)</span>
+        <span class="n">n_st</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">((</span><span class="n">n_idx</span> <span class="o">*</span> <span class="n">CTA_GROUP</span> <span class="o">+</span> <span class="n">cbx</span><span class="p">)</span> <span class="o">*</span> <span class="n">BLK_N</span><span class="p">)</span>
+
+        <span class="n">tma2mma_cta0</span> <span class="o">=</span> <span class="n">tma2mma</span><span class="o">.</span><span class="n">remote_view</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">ld2mma_cta0</span> <span class="o">=</span> <span class="n">ld2mma</span><span class="o">.</span><span class="n">remote_view</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+        <span class="c1"># =============================================</span>
+        <span class="c1"># Warpgroup 2：TMA producer（warp 3）+ 两个 MMA consumers（warp 0、1）</span>
+        <span class="c1"># =============================================</span>
+        <span class="k">if</span> <span class="n">wg_id</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="c1"># === TMA Producer: loads 2 A blocks + 1 B block per stage ===</span>
+                <span class="n">tma_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+                <span class="nd">@T</span><span class="o">.</span><span class="n">inline</span>
+                <span class="k">def</span><span class="w"> </span><span class="nf">tma_load</span><span class="p">(</span><span class="n">k_offset</span><span class="p">):</span>
+                    <span class="n">m_st_c1</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">m_st</span> <span class="o">+</span> <span class="n">CTA_GROUP</span> <span class="o">*</span> <span class="n">BLK_M</span><span class="p">)</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">Asmem</span><span class="p">[</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                  <span class="n">A</span><span class="p">[</span><span class="n">m_st</span><span class="p">:</span><span class="n">m_st</span><span class="o">+</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">k_offset</span><span class="p">:</span><span class="n">k_offset</span><span class="o">+</span><span class="n">BLK_K</span><span class="p">],</span>
+                                  <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span>
+                                  <span class="n">mbar</span><span class="o">=</span><span class="n">tma2mma_cta0</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">]))</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">Asmem</span><span class="p">[</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                  <span class="n">A</span><span class="p">[</span><span class="n">m_st_c1</span><span class="p">:</span><span class="n">m_st_c1</span><span class="o">+</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">k_offset</span><span class="p">:</span><span class="n">k_offset</span><span class="o">+</span><span class="n">BLK_K</span><span class="p">],</span>
+                                  <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span>
+                                  <span class="n">mbar</span><span class="o">=</span><span class="n">tma2mma_cta0</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">]))</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">Bsmem</span><span class="p">[</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                  <span class="n">B</span><span class="p">[</span><span class="n">n_st</span><span class="p">:</span><span class="n">n_st</span><span class="o">+</span><span class="n">BLK_N</span><span class="p">,</span> <span class="n">k_offset</span><span class="p">:</span><span class="n">k_offset</span><span class="o">+</span><span class="n">BLK_K</span><span class="p">],</span>
+                                  <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span>
+                                  <span class="n">mbar</span><span class="o">=</span><span class="n">tma2mma_cta0</span><span class="o">.</span><span class="n">ptr_to</span><span class="p">([</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">]))</span>
+
+                <span class="k">if</span> <span class="n">T</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">lane_id</span><span class="p">,</span> <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">elect_sync</span><span class="p">()):</span>
+                    <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K_TILES</span><span class="p">):</span>
+                            <span class="n">mma2tma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">tma_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                            <span class="n">tma_load</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">BLK_K</span><span class="p">)</span>
+                            <span class="k">if</span> <span class="n">cbx</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                                <span class="n">tma2mma_cta0</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">tma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span>
+                                    <span class="n">CTA_GROUP</span> <span class="o">*</span> <span class="p">(</span><span class="n">NUM_CONSUMER</span> <span class="o">*</span> <span class="n">BLK_M</span> <span class="o">*</span> <span class="n">BLK_K</span> <span class="o">+</span> <span class="n">BLK_N</span> <span class="o">*</span> <span class="n">BLK_K</span><span class="p">)</span> <span class="o">*</span> <span class="n">F16_SIZE</span><span class="p">)</span>
+                            <span class="n">tma_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+                        <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+            <span class="k">elif</span> <span class="n">warp_id</span> <span class="o">&lt;</span> <span class="n">NUM_CONSUMER</span><span class="p">:</span>
+                <span class="c1"># === MMA Consumer: warp_id selects A block and TMEM range ===</span>
+                <span class="n">mma_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="n">PIPE_DEPTH</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">ld_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+                <span class="k">if</span> <span class="n">cbx</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">T</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">lane_id</span><span class="p">,</span> <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">elect_sync</span><span class="p">()):</span>
+                        <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                            <span class="n">ld2mma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">warp_id</span><span class="p">,</span> <span class="n">ld_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                            <span class="n">ld_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+
+                            <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K_TILES</span><span class="p">):</span>
+                                <span class="n">tma2mma</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">mma_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>
+                                <span class="n">Tx</span><span class="o">.</span><span class="n">gemm_async</span><span class="p">(</span>
+                                    <span class="n">tmem</span><span class="p">[:,</span> <span class="n">warp_id</span> <span class="o">*</span> <span class="n">MMA_N</span><span class="p">:</span><span class="n">warp_id</span> <span class="o">*</span> <span class="n">MMA_N</span> <span class="o">+</span> <span class="n">MMA_N</span><span class="p">],</span>
+                                    <span class="n">Asmem</span><span class="p">[</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">warp_id</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                    <span class="n">Bsmem</span><span class="p">[</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
+                                    <span class="n">accum</span><span class="o">=</span><span class="p">(</span><span class="n">k</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tcgen05"</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+                                <span class="n">mma2tma</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">mma_ps</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+                                <span class="n">mma_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+
+                            <span class="n">mma2ld</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">warp_id</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">,</span> <span class="n">cta_mask</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+                            <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+        <span class="c1"># =============================================</span>
+        <span class="c1"># Warpgroup 0/1：writeback（分别读取对应 consumer 的 TMEM range）</span>
+        <span class="c1"># =============================================</span>
+        <span class="k">elif</span> <span class="n">wg_id</span> <span class="o">&lt;</span> <span class="n">NUM_CONSUMER</span><span class="p">:</span>
+            <span class="n">wb_ps</span> <span class="o">=</span> <span class="n">PipelineState</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">reg_f16</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="n">EPI_N</span><span class="p">,),</span> <span class="n">d_type</span><span class="p">)</span>
+
+            <span class="k">while</span> <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">valid</span><span class="p">():</span>
+                <span class="n">mma2ld</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">wg_id</span><span class="p">,</span> <span class="n">wb_ps</span><span class="o">.</span><span class="n">phase</span><span class="p">)</span>  <span class="c1"># wait for THIS consumer</span>
+                <span class="n">wb_ps</span><span class="o">.</span><span class="n">advance</span><span class="p">()</span>
+                <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">after_thread_sync</span><span class="p">()</span>
+
+                <span class="c1"># 以 EPI_N=64 为单位分块读取 TMEM（256 columns 共需四轮）</span>
+                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">T</span><span class="o">.</span><span class="n">unroll</span><span class="p">(</span><span class="n">MMA_N</span> <span class="o">//</span> <span class="n">EPI_N</span><span class="p">):</span>
+                    <span class="n">reg</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">alloc_local</span><span class="p">((</span><span class="n">EPI_N</span><span class="p">,),</span> <span class="n">acc_type</span><span class="p">)</span>
+                    <span class="n">reg_wg</span> <span class="o">=</span> <span class="n">reg</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="n">EPI_N</span><span class="p">,</span>
+                        <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span><span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="n">EPI_N</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@tid_in_wg</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span>
+                    <span class="n">col_st</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">wg_id</span> <span class="o">*</span> <span class="n">MMA_N</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="n">EPI_N</span><span class="p">)</span>
+                    <span class="n">col_end</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">wg_id</span> <span class="o">*</span> <span class="n">MMA_N</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="n">EPI_N</span> <span class="o">+</span> <span class="n">EPI_N</span><span class="p">)</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">wg</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span><span class="n">reg_wg</span><span class="p">[:],</span> <span class="n">tmem</span><span class="p">[:,</span> <span class="n">col_st</span><span class="p">:</span><span class="n">col_end</span><span class="p">])</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">wait</span><span class="o">.</span><span class="n">ld</span><span class="p">()</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">reg_f16</span><span class="p">[:],</span> <span class="n">reg</span><span class="p">[:])</span>
+                    <span class="n">Tx</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">Dsmem</span><span class="p">[</span><span class="n">wg_id</span><span class="p">,</span> <span class="n">warp_id</span> <span class="o">*</span> <span class="mi">32</span> <span class="o">+</span> <span class="n">lane_id</span><span class="p">,</span> <span class="p">:],</span> <span class="n">reg_f16</span><span class="p">[:])</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">fence</span><span class="o">.</span><span class="n">proxy_async</span><span class="p">(</span><span class="s2">"shared::cta"</span><span class="p">)</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">warpgroup_sync</span><span class="p">(</span><span class="n">wg_id</span> <span class="o">+</span> <span class="mi">10</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">lane_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                            <span class="n">m_st_epi</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span>
+                                <span class="p">(</span><span class="n">m_idx</span> <span class="o">*</span> <span class="n">NUM_CONSUMER</span> <span class="o">*</span> <span class="n">CTA_GROUP</span> <span class="o">+</span> <span class="n">wg_id</span> <span class="o">*</span> <span class="n">CTA_GROUP</span> <span class="o">+</span> <span class="n">cbx</span><span class="p">)</span> <span class="o">*</span> <span class="n">BLK_M</span><span class="p">)</span>
+                            <span class="n">n_st_epi</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">meta_var</span><span class="p">(</span><span class="n">n_idx</span> <span class="o">*</span> <span class="n">MMA_N</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="n">EPI_N</span><span class="p">)</span>
+                            <span class="n">Tx</span><span class="o">.</span><span class="n">copy_async</span><span class="p">(</span>
+                                <span class="n">D</span><span class="p">[</span><span class="n">m_st_epi</span><span class="p">:</span><span class="n">m_st_epi</span><span class="o">+</span><span class="n">BLK_M</span><span class="p">,</span> <span class="n">n_st_epi</span><span class="p">:</span><span class="n">n_st_epi</span><span class="o">+</span><span class="n">EPI_N</span><span class="p">],</span>
+                                <span class="n">Dsmem</span><span class="p">[</span><span class="n">wg_id</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span> <span class="n">dispatch</span><span class="o">=</span><span class="s2">"tma_auto"</span><span class="p">)</span>
+                            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">cp_async</span><span class="o">.</span><span class="n">bulk</span><span class="o">.</span><span class="n">commit_group</span><span class="p">()</span>
+                            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">cp_async</span><span class="o">.</span><span class="n">bulk</span><span class="o">.</span><span class="n">wait_group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">warpgroup_sync</span><span class="p">(</span><span class="n">wg_id</span> <span class="o">+</span> <span class="mi">10</span><span class="p">)</span>
+
+                <span class="n">ld2mma_cta0</span><span class="o">.</span><span class="n">arrive</span><span class="p">(</span><span class="n">wg_id</span><span class="p">)</span>
+                <span class="n">tile_scheduler</span><span class="o">.</span><span class="n">next_tile</span><span class="p">()</span>
+
+        <span class="c1"># --- Cleanup ---</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">cluster_sync</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">relinquish_alloc_permit</span><span class="p">(</span><span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+            <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">dealloc</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="n">CTA_GROUP</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">kernel</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="id4">
+<h2>完整优化结果<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p>下表列出从朴素 baseline 到 warp-specialized cluster kernel 的各个阶段，并给出 cuBLAS 作为参考。测试使用 NVIDIA B200、<code class="docutils literal notranslate"><span class="pre">M=N=K=4096</span></code>、fp16 和固定 clocks，每个版本计时 1000 次。新增测量或尝试复现这组结果时，应遵循 <a class="reference internal" href="../appendix/benchmarking_gpu_kernels.html#chap-benchmarking"><span class="std std-ref">GPU Kernel 性能测量与分析</span></a> 中的完整协议。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>步骤</p></th>
+<th class="head"><p>优化方法</p></th>
+<th class="head"><p>时间</p></th>
+<th class="head"><p>相对第 1 步的累计加速比</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>Sync load + MMA</p></td>
+<td><p>70 ms</p></td>
+<td><p>1×</p></td>
+</tr>
+<tr class="row-odd"><td><p>2</p></td>
+<td><p>K-loop accumulation</p></td>
+<td><p>—</p></td>
+<td><p>—</p></td>
+</tr>
+<tr class="row-even"><td><p>3</p></td>
+<td><p>Spatial tiling</p></td>
+<td><p>53.6 ms</p></td>
+<td><p>~1.3×</p></td>
+</tr>
+<tr class="row-odd"><td><p>4</p></td>
+<td><p>TMA async load</p></td>
+<td><p>0.49 ms</p></td>
+<td><p>~142×</p></td>
+</tr>
+<tr class="row-even"><td><p>5</p></td>
+<td><p>Software pipeline</p></td>
+<td><p>—</p></td>
+<td><p>—</p></td>
+</tr>
+<tr class="row-odd"><td><p>6</p></td>
+<td><p>Persistent kernel</p></td>
+<td><p>—</p></td>
+<td><p>—</p></td>
+</tr>
+<tr class="row-even"><td><p>7</p></td>
+<td><p>Warp specialization</p></td>
+<td><p>0.23 ms</p></td>
+<td><p>~309×</p></td>
+</tr>
+<tr class="row-odd"><td><p>8</p></td>
+<td><p>Two-CTA cluster</p></td>
+<td><p>0.104 ms</p></td>
+<td><p>~676×</p></td>
+</tr>
+<tr class="row-even"><td><p>9</p></td>
+<td><p>Multi-consumer</p></td>
+<td><p>0.094 ms</p></td>
+<td><p>~744×</p></td>
+</tr>
+<tr class="row-odd"><td><p>---</p></td>
+<td><p>cuBLAS（参考）</p></td>
+<td><p>0.094 ms</p></td>
+<td><p>~744×</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>表中给出具体时间的版本都在相同的 <code class="docutils literal notranslate"><span class="pre">M=N=K=4096</span></code> 规模下测量，因此可以直接比较。第 1 步的 70 ms 来自一个采用相同串行数据路径的完整矩阵 baseline，并不是直接运行 <a class="reference internal" href="../chapter_gemm_basics/index.html#chap-gemm-basics"><span class="std std-ref">构建 Tiled GEMM</span></a> 中只计算一个 <span class="math notranslate nohighlight">\(128\times128\)</span> tile 的 <code class="docutils literal notranslate"><span class="pre">hgemm_v1</span></code>。基础章节使用较小规模讲解第 1 至 3 步；表中的第 1、3 步则是相应思路扩展到完整矩阵后的测量结果。</p>
+<p>第 2 步仍然只计算一个 output tile，不能与表中的完整矩阵结果直接比较。第 5、6 步则是从 TMA load 逐步过渡到 warp specialization 的中间版本，相关机制都包含在第 7 步中；表格只保留这一段的起点和终点。因此，第 2、5、6 步以横线表示，不展示它们相对第 1 步的累计加速比。</p>
+<p>这些数字来自同一次 B200 reference run，只用于比较本章各版本在相同条件下的相对变化，不代表其他输入规模或测试环境下的硬件峰值。</p>
+<p>从已经测量的版本可以作四组比较：</p>
+<ol class="arabic simple">
+<li><p><strong>第 1 步 → 第 4 步</strong>：时间从 70 ms 降到 0.49 ms，累计约快 142 倍。这一区间同时加入了 K-loop、spatial tiling、多 CTA 并行和 TMA，不能把全部提升单独归因于 TMA。</p></li>
+<li><p><strong>第 4 步 → 第 7 步</strong>：software pipeline、persistent scheduling 和 warp specialization 将时间从 0.49 ms 降到 0.23 ms，约快 2.2 倍。</p></li>
+<li><p><strong>第 7 步 → 第 8 步</strong>：two-CTA cooperative MMA 提高 staged operands 的复用，时间从 0.23 ms 降到 0.104 ms，约快 2.2 倍。</p></li>
+<li><p><strong>第 8 步 → 第 9 步</strong>：第二个 MMA consumer 复用同一组 staged B slices，时间从 0.104 ms 降到 0.094 ms，约快 10%。</p></li>
+</ol>
+<p>下图将已测量的几个版本与 cuBLAS reference 放在一起：</p>
+<p><img alt="GEMM 的逐步优化结果" src="../_images/gemm_perf.png" /></p>
+<p>回头看这九个版本，优化目标其实只有两个：让 Tensor Core 少等数据，并让搬到片上的数据参与更多计算。</p>
+<p>第 1 至第 3 步先从一个 <span class="math notranslate nohighlight">\(128\times128\)</span> output tile 出发，补上 K-loop 和 M、N 方向的 tiling，得到能够处理完整矩阵的 GEMM。接下来的第 4 至第 7 步逐步解决数据供应问题：TMA 负责搬运 tiles，双缓冲隐藏下一块数据的加载时间，persistent scheduler 让 CTAs 连续工作，warp specialization 则让 load、MMA 和 writeback 由不同角色同时推进。到第 7 步，Tensor Core 已经不必等整条 load 或 writeback 路径结束后才继续计算。</p>
+<p>最后两步提高的是数据复用。Two-CTA cluster 让两个 CTAs 共同计算一个更大的 tile，使每份 A、B tile 参与更多乘加；第二个 MMA consumer 又让两组 A blocks 共用同一份 B tile。数据从 GMEM 搬到片上一次，能够完成的计算随之增加。</p>
+<p>在这组 B200 测试中，我们从顺序执行的 baseline 出发，逐步加入 TMA、software pipeline、persistent scheduling、warp specialization 和 cluster 等优化，最终将运行时间从 70 ms 降到 0.094 ms，达到相同测试条件下的 cuBLAS 水平。这个结果也说明，高性能 GEMM 并不依赖某一个单独的技巧，而是来自数据搬运、计算重叠和片上数据复用等多项优化的配合。</p>
+</section>
+<section id="id5">
+<h2>练习<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>第 7 步中，如果 TMA 和 MMA 的 <code class="docutils literal notranslate"><span class="pre">PipelineState</span></code> 都将初始 <code class="docutils literal notranslate"><span class="pre">phase</span></code> 设为 <code class="docutils literal notranslate"><span class="pre">0</span></code>，会发生什么？画出 deadlock 过程。</p></li>
+<li><p>第 8 步使用 <code class="docutils literal notranslate"><span class="pre">cta_group=2</span></code> 时，TMA arrival byte count 为 <code class="docutils literal notranslate"><span class="pre">CTA_GROUP</span> <span class="pre">*</span> <span class="pre">(BLK_M*BLK_K</span> <span class="pre">+</span> <span class="pre">BLK_N*BLK_K)</span> <span class="pre">*</span> <span class="pre">F16_SIZE</span></code>。既然每个 CTA 分别加载自己的数据，为什么还要乘以 <code class="docutils literal notranslate"><span class="pre">CTA_GROUP</span></code>？</p></li>
+<li><p>第 9 步让两个 consumers 沿 M 维扩展输出：它们处理不同的 M rows，但覆盖相同的 N columns。为什么这种映射可以复用 B？如果改为沿 N 维扩展，哪个操作数可以被复用？</p></li>
+</ol>
+</section>
+</section>
+
+
+                </article>
+              
+
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="../chapter_gemm_async/index.html"
+       title="上一页">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">上一页</p>
+        <p class="prev-next-title">使用 TMA 为 GEMM 建立 Pipeline</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../chapter_flash_attention/index.html"
+       title="下一页">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">下一页</p>
+        <p class="prev-next-title">Flash Attention 4</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item"><div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> 目录
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#warp-specialization">第 7 步：Warp Specialization</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pipeline">从串行执行到并发 Pipeline</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#warp">Warp 角色</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#barriers">四个 Barriers</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pipelinestate">PipelineState</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#warpgroup-sync-writeback-warpgroup">使用 <code class="docutils literal notranslate"><span class="pre">warpgroup_sync</span></code> 同步 Writeback Warpgroup</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#epilogue-writeback">Epilogue（Writeback）</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kernel">完整 Kernel</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#barrier">检查 Barrier 交接</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pipeline-depth-smem">Pipeline Depth 的 SMEM 成本</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-cta-cluster">第 8 步：Two-CTA Cluster</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ab-cta">A、B 的 CTA 分工</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#tile">Tile 地址计算</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#cluster">Cluster 中的数据交接</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">完整 Kernel</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-consumer-warp-specialization">第 9 步：Multi-Consumer Warp Specialization</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#consumers-rows">两个 Consumers 计算哪些 Rows</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Warp 角色</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mma-consumer">如何加入第二个 MMA Consumer</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">完整 Kernel</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">完整优化结果</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">练习</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+<div class="bd-footer-content__inner container">
+  
+  <div class="footer-item">
+    
+<p class="component-author">
+作者： MLC Community
+</p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+
+  <p class="copyright">
+    
+      © Copyright 2026, MLC Community.
+      <br/>
+    
+  </p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+</div>
+          </footer>
+        
+
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+
+  <footer class="bd-footer">
+  </footer>
+  </body>
+</html>

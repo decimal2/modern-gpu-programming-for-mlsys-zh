@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 
 
-<html lang="zh-CN" data-content_root="./" >
+<html lang="en" data-content_root="./" >
 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>面向 MLSys 的现代 GPU 编程 &#8212; 面向 MLSys 的现代 GPU 编程</title>
+    <title>Modern GPU Programming For MLSys &#8212; Modern GPU Programming For MLSys</title>
   
   
   
@@ -27,51 +27,57 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=4418a689" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/custom.css?v=5a4e551b" />
     <link rel="stylesheet" type="text/css" href="_static/demo-embed.css?v=654c0d46" />
   
   <!-- So that users can add custom icons -->
-  <script src="_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="_static/documentation_options.js?v=e645c8fa"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="_static/copybutton.js?v=f281be69"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
-    <script src="_static/translations.js?v=beaddf03"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'index';</script>
-    <script src="_static/demo-embed.js?v=a8fcca60"></script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/demo-embed.js?v=2d63667d"></script>
     <link rel="icon" href="_static/mlc-favicon.ico"/>
-    <link rel="index" title="索引" href="genindex.html" />
-    <link rel="search" title="搜索" href="search.html" />
-    <link rel="next" title="GPU 执行模型" href="chapter_background/index.html" />
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="GPU Execution Model" href="chapter_background/index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
   </head>
+  <body data-default-mode="">
   
   
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
 
-  
-  
-  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
-    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
-
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -93,11 +99,11 @@
   </dialog>
 
   <div class="pst-async-banner-revealer d-none">
-  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
     </header>
   
 
@@ -138,63 +144,64 @@
       
     
     
-    <img src="_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
-    <img src="_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="Modern GPU Programming For MLSys - Home"/>
+    <img src="_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="Modern GPU Programming For MLSys - Home"/>
   
   
 </a></div>
         <div class="sidebar-primary-item">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
- <span class="search-button__default-text">搜索</span>
+ <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_data_layout/index.html">数据布局及其记法</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_tmem/index.html">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_data_layout/index.html">Data Layout and Its Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_layout_generations/index.html">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_tmem/index.html">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_basics/index.html">Building a Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_async/index.html">Pipelining GEMM with TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="chapter_flash_attention/index.html">Flash Attention 4</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="appendix/index.html">参考</a></li>
-<li class="toctree-l1"><a class="reference internal" href="appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="tirx_guide/arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+<li class="toctree-l1"><a class="reference internal" href="appendix/index.html">Overview</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="tirx_guide/language_reference/index.html">TIRx Language Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/parser_utils.html">Parser utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/data_types.html">Data types and expressions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/buffers.html">Buffers and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/control_flow.html">Control flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsics</a></li>
 </ul>
 </details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
-<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
-<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
-<li class="toctree-l2"><a class="reference internal" href="tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+<li class="toctree-l1"><a class="reference internal" href="appendix/benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="tirx_guide/arch/index.html">Compiler Internals</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="tirx_guide/arch/lowering_pipeline.html">TIRx Lowering Pipeline</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="appendix/debugging_warp_specialized.html">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 
     </div>
@@ -243,14 +250,118 @@
 <div class="article-header-buttons">
 
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/blob/main/./index.md?plain=1" target="_blank"
+   class="btn btn-sm btn-source-file-button dropdown-item"
+   title="Show source"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-code"></i>
+  </span>
+<span class="btn__text-container">Show source</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/edit/main/./index.md" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/issues/new?title=Issue%20on%20page%20%2Findex.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="window.location.href='zh/index.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="切换到中文版"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
 </button>
 
 
-<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
 <button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
@@ -266,17 +377,17 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>面向 MLSys 的现代 GPU 编程</h1>
+    <h1>Modern GPU Programming For MLSys</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
             
             <div>
-                <h2> 目录 </h2>
+                <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">本书组织方式</a><ul class="visible nav section-nav flex-column">
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-this-book-is-organized">How This Book Is Organized</a><ul class="pst-show_toc_level nav section-nav flex-column">
 </ul>
 </li>
 </ul>
@@ -290,101 +401,126 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="mlsys-gpu">
-<h1>面向 MLSys 的现代 GPU 编程<a class="headerlink" href="#mlsys-gpu" title="Link to this heading">#</a></h1>
-<p>机器学习系统位于现代 AI 工作负载的核心。在这些系统中，性能往往取决于少数几个 GPU kernel 的质量。Attention kernel、LLM prefill 和 decode kernel、低精度 block-scaled GEMM、融合的 MoE 层，以及其他大型融合 kernel，都会直接影响训练和服务的端到端速度。</p>
-<p>然而，要让这些 kernel 跑得快，我们需要的不只是一些优化技巧清单。现代 GPU 已不再只是旧设计的简单变体。近年的架构引入了更丰富的内存空间、新的访问模式，以及越来越专用的执行单元。要把它们编程好，我们既需要清晰的硬件心智模型，也需要实际理解高性能 kernel 是如何构建的。本书讨论的正是这两点。</p>
-<p>本书遵循一个简单的推进顺序：先理解 GPU 硬件，再学习我们将使用的编程模型，最后逐步构建最先进的 kernel。我们的主要目标是 Blackwell 这一代 GPU，主要贯穿示例是快速矩阵乘法（GEMM）和 FlashAttention。在此过程中，我们还会学习 GPU 优化背后的核心要素：数据布局、异步数据移动和异步协同。</p>
-<p>本书材料源自 Carnegie Mellon University 的 <a class="reference external" href="https://mlsyscourse.org/">Machine Learning Systems</a> 课程系列。为了让这些思想更易学习、更易运行，本书使用 <strong>TIRx</strong> Python DSL 逐步构建真实的 GPU kernel 示例。TIRx 贴近硬件，让我们可以推理低层控制，同时仍然通过可运行代码来学习。</p>
-<section id="id1">
-<h2>本书组织方式<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+  <section class="tex2jax_ignore mathjax_ignore" id="modern-gpu-programming-for-mlsys">
+<h1>Modern GPU Programming For MLSys<a class="headerlink" href="#modern-gpu-programming-for-mlsys" title="Link to this heading">#</a></h1>
+<p>Machine learning systems power many of today’s AI workloads. As models grow and deployment
+settings become more complex, end-to-end performance increasingly depends on a small number of
+critical GPU kernels. Attention, LLM prefill and decode, low-precision block-scaled GEMM, fused MoE
+layers, and other large fused kernels directly affect both training and serving speed.</p>
+<p>Making these kernels fast requires more than a list of optimization tricks. Recent GPU
+architectures introduce richer memory spaces, new data-movement mechanisms, and increasingly
+specialized execution units. Using them effectively requires both a clear understanding of how the
+hardware executes a program and practical knowledge of how a basic kernel evolves into a
+high-performance implementation. This book develops both.</p>
+<p>The book proceeds from hardware to programming model to complete kernels. It first introduces GPU
+organization and execution, then presents the programming model used throughout the book, and
+finally builds high-performance kernels step by step. The main target is NVIDIA Blackwell, and the
+running examples are General Matrix-Matrix Multiplication (GEMM) and FlashAttention. Along the way,
+the book develops the key ideas behind GPU optimization: data layout, asynchronous data movement,
+and asynchronous coordination.</p>
+<p>The material grows out of the <a class="reference external" href="https://mlsyscourse.org/">Machine Learning Systems</a> course series at
+Carnegie Mellon University. The examples use the <strong>TIRx</strong> Python DSL so that the ideas can be
+studied, run, and verified in real kernels. TIRx keeps hardware-level choices explicit, making it
+possible to reason about control flow, memory access, and synchronization while working with
+runnable code.</p>
+<p>This book is open source. Contributions, corrections, and examples are welcome through the
+<a class="reference external" href="https://github.com/mlc-ai/modern-gpu-programming-for-mlsys">GitHub repository</a>.</p>
+<section id="how-this-book-is-organized">
+<h2>How This Book Is Organized<a class="headerlink" href="#how-this-book-is-organized" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>第一部分，理解 GPU。</strong> 本部分介绍 GPU 的整体组织、编写高速 kernel 的通用方法，以及数据布局、异步内存操作和协同等关键概念。它建立后续内容所依赖的硬件直觉。</p></li>
-<li><p><strong>第二部分，TIRx 概览。</strong> 本部分介绍 TIRx 的关键组成，它们是全书代码示例的基础。</p></li>
-<li><p><strong>第三部分，GEMM：从分块到 SOTA。</strong> 完整讲解如何优化 tiled GEMM，逐步加入 TMA 流水线、persistent scheduling、warp specialization 和 2-CTA cluster。</p></li>
-<li><p><strong>第四部分，Flash Attention 4。</strong> 使用第三部分的技术构建完整的 attention kernel：两个 MMA，中间插入 softmax、online-softmax rescaling、causal masking 和 GQA。</p></li>
-<li><p><strong>参考资料。</strong> TIRx 语言参考和编译器内部机制。</p></li>
+<li><p><strong>Part I, Understanding the GPU.</strong> This part introduces the overall organization of the GPU,
+general techniques for writing fast kernels, and key concepts such as data layout, asynchronous
+memory operations, and coordination. It builds the hardware intuition that the rest of the book
+relies on.</p></li>
+<li><p><strong>Part II, TIRx Overview.</strong> This part introduces the key elements of TIRx, which serve as the
+foundation for the code examples throughout the book.</p></li>
+<li><p><strong>Part III, GEMM: Tiled to SOTA.</strong> A complete guide to optimizing a tiled GEMM, built up through
+TMA pipelining, persistent scheduling, warp specialization, and 2-CTA clusters.</p></li>
+<li><p><strong>Part IV, Flash Attention 4.</strong> A complete attention kernel built from the Part III techniques:
+two MMAs with softmax between them, online-softmax rescaling, causal masking, and GQA.</p></li>
+<li><p><strong>Appendices.</strong> TIRx language reference, a reproducible GPU benchmarking and profiling workflow,
+compiler internals, and a guide to debugging asynchronous kernels.</p></li>
 </ul>
 <div class="toctree-wrapper compound">
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_data_layout/index.html">数据布局及其记法</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_tmem/index.html">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_data_layout/index.html">Data Layout and Its Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_layout_generations/index.html">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_tmem/index.html">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
 </div>
 <div class="toctree-wrapper compound">
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
 </div>
 <div class="toctree-wrapper compound">
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_basics/index.html">构建分块 GEMM</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#id1">GEMM</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#id3">优化路径</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#step-1-tile-gemm">Step 1: 顺序单 Tile GEMM</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#step-2-k-loop">Step 2: K-Loop 累加</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#step-3-tiling-multi-cta">Step 3: 空间 Tiling（Multi-CTA）</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#id7">练习</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_basics/index.html">Building a Tiled GEMM</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#gemm">GEMM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#optimization-path">Optimization Path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#step-1-sequential-single-tile-gemm">Step 1: Sequential Single-Tile GEMM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#step-2-k-loop-accumulation">Step 2: K-Loop Accumulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#step-3-spatial-tiling-multi-cta">Step 3: Spatial Tiling (Multi-CTA)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_basics/index.html#exercises">Exercises</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a><ul>
+<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_async/index.html">Pipelining GEMM with TMA</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="chapter_gemm_async/index.html#step-4-tma-async-load">Step 4: TMA Async Load</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_async/index.html#step-5-software-pipeline-pipe-depth-2">Step 5: Software Pipeline（PIPE_DEPTH=2）</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_async/index.html#step-5-software-pipeline-pipe-depth-2">Step 5: Software Pipeline (PIPE_DEPTH=2)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="chapter_gemm_async/index.html#step-6-persistent-kernel-tile-scheduler">Step 6: Persistent Kernel + Tile Scheduler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_async/index.html#id4">练习</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_async/index.html#exercises">Exercises</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#step-7-warp-specialization-pipeline">Step 7: Warp Specialization + Pipeline</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#step-8-2-cta-cluster">Step 8: 2-CTA Cluster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#step-7-warp-specialization">Step 7: Warp Specialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#step-8-two-cta-cluster">Step 8: Two-CTA Cluster</a></li>
 <li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#step-9-multi-consumer-warp-specialization">Step 9: Multi-Consumer Warp Specialization</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#id3">端到端结果</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#id4">练习</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#end-to-end-results">End-to-End Results</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_gemm_advanced/index.html#exercises">Exercises</a></li>
 </ul>
 </li>
 </ul>
 </div>
 <div class="toctree-wrapper compound">
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="chapter_flash_attention/index.html">Flash Attention 4</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#id1">算法形状</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#tile-primitive">Tile-Primitive 图</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#warp">Warp 角色与作用域</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#id2">阅读代码片段</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#mma">两个 MMA 阶段</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#tmem">TMEM 布局与复用</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#barrier">Barrier 如何连接角色</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#pipelining">Pipelining 结构</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#rescaling-writeback">Rescaling 和 Writeback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#masking">因果 Masking</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#gqa">GQA 支持</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#tile">Tile 调度</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#id4">编译与验证</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#gemm">与 GEMM 的差异</a></li>
-<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#id5">练习</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#algorithm-structure">Algorithm Structure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#tile-primitive-data-flow">Tile Primitive Data Flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#warp-roles-and-scope">Warp Roles and Scope</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#conventions-for-reading-the-code">Conventions for Reading the Code</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#qk-mma-and-pv-mma">QKᵀ MMA and PV MMA</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#tmem-layout-and-reuse">TMEM Layout and Reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#key-barrier-protocols">Key Barrier Protocols</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#pipeline-timeline">Pipeline Timeline</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#rescaling-and-writeback">Rescaling and Writeback</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#causal-masking">Causal Masking</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#gqa-support">GQA Support</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#tile-scheduling">Tile Scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#compile-and-verify">Compile and Verify</a></li>
+<li class="toctree-l2"><a class="reference internal" href="chapter_flash_attention/index.html#exercises">Exercises</a></li>
 </ul>
 </li>
 </ul>
 </div>
 <div class="toctree-wrapper compound">
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="appendix/index.html">参考</a></li>
-<li class="toctree-l1"><a class="reference internal" href="appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1"><a class="reference internal" href="tirx_guide/arch/index.html">编译器内部机制</a></li>
-<li class="toctree-l1"><a class="reference internal" href="tirx_guide/language_reference/index.html">TIRx 语言参考</a></li>
+<li class="toctree-l1"><a class="reference internal" href="appendix/index.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tirx_guide/language_reference/index.html">TIRx Language Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="appendix/benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tirx_guide/arch/index.html">Compiler Internals</a></li>
+<li class="toctree-l1"><a class="reference internal" href="appendix/debugging_warp_specialized.html">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 </div>
 </section>
@@ -403,10 +539,10 @@
 <div class="prev-next-area">
     <a class="right-next"
        href="chapter_background/index.html"
-       title="下一页">
+       title="next page">
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">下一页</p>
-        <p class="prev-next-title">GPU 执行模型</p>
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">GPU Execution Model</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -424,11 +560,11 @@
   <div class="sidebar-secondary-item"><div
     id="pst-page-navigation-heading-2"
     class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> 目录
+    <i class="fa-solid fa-list"></i> Contents
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">本书组织方式</a><ul class="visible nav section-nav flex-column">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-this-book-is-organized">How This Book Is Organized</a><ul class="pst-show_toc_level nav section-nav flex-column">
 </ul>
 </li>
 </ul>
@@ -445,7 +581,7 @@
   <div class="footer-item">
     
 <p class="component-author">
-作者： MLC Community
+By MLC Community
 </p>
 
   </div>
@@ -479,8 +615,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>

@@ -2,13 +2,13 @@
 <!DOCTYPE html>
 
 
-<html lang="zh-CN" data-content_root="../" >
+<html lang="en" data-content_root="../" >
 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>特殊内存：TMEM &#8212; 面向 MLSys 的现代 GPU 编程</title>
+    <title>Tensor Memory (TMEM) &#8212; Modern GPU Programming For MLSys</title>
   
   
   
@@ -27,52 +27,58 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
-    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/sphinx-book-theme.css?v=4418a689" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5a4e551b" />
     <link rel="stylesheet" type="text/css" href="../_static/demo-embed.css?v=654c0d46" />
   
   <!-- So that users can add custom icons -->
-  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=eb1cd0b9"></script>
+    <script src="../_static/documentation_options.js?v=e645c8fa"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
-    <script src="../_static/translations.js?v=beaddf03"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'chapter_tmem/index';</script>
-    <script src="../_static/demo-embed.js?v=a8fcca60"></script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../_static/demo-embed.js?v=2d63667d"></script>
     <link rel="icon" href="../_static/mlc-favicon.ico"/>
-    <link rel="index" title="索引" href="../genindex.html" />
-    <link rel="search" title="搜索" href="../search.html" />
-    <link rel="next" title="异步协调：mbarriers" href="../chapter_async_barriers/index.html" />
-    <link rel="prev" title="Tensor Cores：tcgen05" href="../chapter_tensor_cores/index.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Async Coordination: mbarrier" href="../chapter_async_barriers/index.html" />
+    <link rel="prev" title="Blackwell Tensor Core: tcgen05.mma" href="../chapter_tensor_cores/index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="docsearch:language" content="zh-CN"/>
+  <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
   </head>
+  <body data-default-mode="">
   
   
-  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
 
-  
-  
-  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">跳转至主要内容</a></div>
   
   <div id="pst-scroll-pixel-helper"></div>
   
   <button type="button" class="btn rounded-pill" id="pst-back-to-top">
-    <i class="fa-solid fa-arrow-up"></i>回到顶部</button>
-
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
   
   <dialog id="pst-search-dialog">
     
@@ -94,11 +100,11 @@
   </dialog>
 
   <div class="pst-async-banner-revealer d-none">
-  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="版本警告"></aside>
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
 </div>
 
   
-    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
     </header>
   
 
@@ -137,63 +143,64 @@
       
     
     
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
-    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="面向 MLSys 的现代 GPU 编程 - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-light" alt="Modern GPU Programming For MLSys - Home"/>
+    <img src="../_static/mlc-logo-with-text-landscape.svg" class="logo__image only-dark pst-js-only" alt="Modern GPU Programming For MLSys - Home"/>
   
   
 </a></div>
         <div class="sidebar-primary-item">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
- <span class="search-button__default-text">搜索</span>
+ <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button></div>
         <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
     <div class="bd-toc-item navbar-nav active">
-        <p aria-level="2" class="caption" role="heading"><span class="caption-text">第一部分，理解 GPU</span></p>
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Part I, Understanding the GPU</span></p>
 <ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU 执行模型</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">是什么让 Kernel 变快</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">数据布局及其记法</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">跨 GPU 代际的 Tensor Core Operand Layout</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">异步数据移动：TMA</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">特殊内存：TMEM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">异步协调：mbarriers</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">进阶：Cluster Launch Control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_background/index.html">GPU Execution Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_performance/index.html">What Makes a Kernel Fast</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_data_layout/index.html">Data Layout and Its Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_layout_generations/index.html">The Evolution of Tensor Core Data Layouts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tma/index.html">Async Data Movement: TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_tensor_cores/index.html">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Tensor Memory (TMEM)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_async_barriers/index.html">Async Coordination: mbarrier</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_clc/index.html">Advanced Scheduling: Cluster Launch Control</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第二部分，TIRx 概览</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part II, TIRx Overview</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">TIRx 简介</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_intro_tirx/index.html">Introduction to TIRx</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../chapter_tirx_layout_api/index.html">TIRx Layout API</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第三部分，GEMM：从分块到 SOTA</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part III, GEMM: Tiled to SOTA</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">构建分块 GEMM</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">用 TMA 对 GEMM 做流水线化</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">用 Warp Specialization 和 Clusters 扩展 GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_basics/index.html">Building a Tiled GEMM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_async/index.html">Pipelining GEMM with TMA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../chapter_gemm_advanced/index.html">Scaling GEMM with Warp Specialization and Clusters</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">第四部分，Flash Attention 4</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Part IV, Flash Attention 4</span></p>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../chapter_flash_attention/index.html">Flash Attention 4</a></li>
 </ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">参考资料</span></p>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Appendices</span></p>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">参考</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">调试 Warp-Specialized 内核</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">编译器内部机制</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx lowering 管线</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/index.html">Overview</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx Language Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">Data types and expressions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffers and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">Control flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsics</a></li>
 </ul>
 </details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/language_reference/index.html">TIRx 语言参考</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/parser_utils.html">Parser 工具</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/data_types.html">数据类型与表达式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/buffers.html">Buffer 与内存</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/control_flow.html">控制流</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/language_reference/cuda/threads_sync.html">CUDA C++/PTX intrinsic</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/benchmarking_gpu_kernels.html">Measuring and Analyzing GPU Kernel Performance</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tirx_guide/arch/index.html">Compiler Internals</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tirx_guide/arch/lowering_pipeline.html">TIRx Lowering Pipeline</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendix/debugging_warp_specialized.html">Debugging Warp-Specialized Kernels</a></li>
 </ul>
 
     </div>
@@ -242,14 +249,118 @@
 <div class="article-header-buttons">
 
 
-<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
-  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="亮色"></i>
-  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="暗色"></i>
-  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/blob/main/./chapter_tmem/index.md?plain=1" target="_blank"
+   class="btn btn-sm btn-source-file-button dropdown-item"
+   title="Show source"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-code"></i>
+  </span>
+<span class="btn__text-container">Show source</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/edit/main/./chapter_tmem/index.md" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/issues/new?title=Issue%20on%20page%20%2Fchapter_tmem/index.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="window.location.href='../zh/chapter_tmem/index.html'"
+  class="btn btn-sm btn-language-switch-button pst-navbar-icon"
+  title="切换到中文版"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-language"></i>
+  </span>
+
 </button>
 
 
-<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="搜索" aria-label="搜索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
 <button class="sidebar-toggle secondary-toggle btn btn-sm pst-navbar-icon" title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
@@ -265,19 +376,28 @@
               
 
 <div id="jb-print-docs-body" class="onlyprint">
-    <h1>特殊内存：TMEM</h1>
+    <h1>Tensor Memory (TMEM)</h1>
     <!-- Table of contents -->
     <div id="print-main-content">
         <div id="jb-print-toc">
             
             <div>
-                <h2> 目录 </h2>
+                <h2> Contents </h2>
             </div>
             <nav aria-label="Page">
-                <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">二维地址空间</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">分配</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">读写 TMEM</a></li>
+                <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-tmem-allocation-lifecycle">The TMEM Allocation Lifecycle</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#allocation-size-restrictions">Allocation-Size Restrictions</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#allocation-with-cta-group-2">Allocation with <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-tmem-lanes-each-warp-can-access">Which TMEM Lanes Each Warp Can Access</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-tcgen05-ld-and-tcgen05-st-move-data">How <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> Move Data</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#shape-and-repeat-factor">Shape and Repeat Factor</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#packing-and-unpacking-16-bit-data">Packing and Unpacking 16-Bit Data</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#waiting-for-asynchronous-loads-and-stores">Waiting for Asynchronous Loads and Stores</a></li>
+</ul>
+</li>
 </ul>
             </nav>
         </div>
@@ -289,56 +409,165 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="tmem">
-<span id="chap-tmem"></span><h1>特殊内存：TMEM<a class="headerlink" href="#tmem" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="tensor-memory-tmem">
+<span id="chap-tmem"></span><h1>Tensor Memory (TMEM)<a class="headerlink" href="#tensor-memory-tmem" title="Link to this heading">#</a></h1>
 <div class="overview admonition">
-<p class="admonition-title">概览</p>
+<p class="admonition-title">Overview</p>
 <ul class="simple">
-<li><p>TMEM 是 Blackwell 专有、由 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 使用的内存空间。它是每个 SM 上的二维 scratchpad，包含 128 个 Lane 行和最多 512 个 Col 列。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 将其累加器写入 TMEM。Block-scaled MMA 也使用 TMEM 保存 scale factors。</p></li>
-<li><p>TMEM 由 Lane 和 Col 寻址。在 TIRx 布局记法中，这两个硬件轴写作 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 和 <code class="docutils literal notranslate"><span class="pre">TCol</span></code>。</p></li>
-<li><p>TMEM 不像寄存器那样分配。kernel 必须以 32 列为单位显式分配和释放它。</p></li>
-<li><p>普通共享内存 load 和 store 无法访问 TMEM。数据通过专用的异步 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 指令在 TMEM、寄存器和共享内存之间移动。</p></li>
+<li><p>TMEM is a two-dimensional address space with Lane and Column coordinates, allocated dynamically along the Column dimension. <code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> reserves space, <code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code> releases it, and <code class="docutils literal notranslate"><span class="pre">tcgen05.relinquish_alloc_permit</span></code> gives up the right to make further allocations.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> are warp-collective instructions. A warp’s ID within its warpgroup determines which 32 TMEM Lane positions it can access, while <code class="docutils literal notranslate"><span class="pre">.shape</span></code> and <code class="docutils literal notranslate"><span class="pre">.num</span></code> determine how much data moves and how many registers each thread uses.</p></li>
+<li><p>TMEM loads and stores are asynchronous. Execute <code class="docutils literal notranslate"><span class="pre">tcgen05.wait::ld</span></code> before using registers produced by a load, and <code class="docutils literal notranslate"><span class="pre">tcgen05.wait::st</span></code> before reusing TMEM locations touched by a store.</p></li>
 </ul>
 </div>
-<p>在 Hopper 以及更早的 GPU 上，Tensor Core (<a class="reference internal" href="../chapter_tensor_cores/index.html#chap-tensor-cores"><span class="std std-ref">Tensor Cores：tcgen05</span></a>) 累加器位于寄存器中。这个模型很容易推理。MMA 指令产生一个寄存器 fragment，kernel 在计算阶段保持该 fragment 存活，epilogue 稍后读取它、转换它并存储结果。</p>
-<p>问题在于寄存器压力。寄存器是固定的 per-thread 资源。随着 MMA tile 变大，累加器 fragment 也会变大。到某个点后，累加器会挤占线程需要保存的其他值。更大的 tile 有利于 Tensor Core 吞吐，但把整个累加器保存在寄存器中会让这些更大 tile 更难使用。</p>
-<p>Blackwell 改变了数据路径的这一部分。<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 的累加器不必在整个计算阶段都留在寄存器中。相反，<code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 会把累加器写入 Tensor Memory，或 TMEM。TMEM 是早期 NVIDIA GPU 没有的内存空间。它是 SM 上的二维 scratchpad，形状为 128 个 Lane 行乘最多 512 个 Col 列，并且作用域限定到使用它的 CTA。</p>
-<p>这个额外的内存空间让 Blackwell 能支持更大的 Tensor Core tile，而不必强制把整个累加器放入 per-thread 寄存器。但 TMEM 不像寄存器那样自动。编译器不会简单地把它当作普通寄存器存储分配出去。kernel 必须分配 TMEM，用正确的布局寻址，用正确的指令移入移出数据，并在 CTA 完成后释放它。</p>
-<section id="id1">
-<h2>二维地址空间<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>TMEM 不是扁平字节数组。它是二维地址空间。硬件把两个坐标命名为 Lane 和 Col。它有 128 个 Lane 行和最多 512 个 Col 列。每个 Col 是一个 32-bit 列。</p>
-<p>这个形状很重要，因为 <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 会使用这种二维结构把累加器写入 TMEM。TMEM 位置由 Lane 坐标和 Col 坐标描述，而不是由单个类似共享内存的字节偏移描述。</p>
-<p>当 kernel 在 TIRx 中声明 TMEM buffer 时，它会为该 buffer 给出覆盖这两个硬件坐标的布局。在布局记法中 (<a class="reference internal" href="../chapter_data_layout/index.html#chap-data-layout"><span class="std std-ref">数据布局及其记法</span></a>)，我们把 TMEM Lane 轴写作 <code class="docutils literal notranslate"><span class="pre">TLane</span></code>，把 TMEM Col 轴写作 <code class="docutils literal notranslate"><span class="pre">TCol</span></code>。这些名称并不是要替代官方硬件术语。它们是布局轴名称，用于在 DSL 中显式表达 TMEM 维度。</p>
-<p>例如，一个累加器 tile 可以写成：</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>S[(128, N) : (1@TLane, 1@TCol)]
+<p>Earlier chapters introduced TMEM from several directions. <a class="reference internal" href="../chapter_data_layout/index.html#chap-data-layout"><span class="std std-ref">Data Layout and Its Notation</span></a> explained the <code class="docutils literal notranslate"><span class="pre">TLane</span></code> and <code class="docutils literal notranslate"><span class="pre">TCol</span></code> axes and two-dimensional layouts. <a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">Tensor Core Operand Layouts Across GPU Generations</span></a> traced the accumulator and scale-factor data paths. <a class="reference internal" href="../chapter_tensor_cores/index.html#chap-tensor-cores"><span class="std std-ref">Blackwell Tensor Core</span></a> then showed how <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> maps its result into TMEM.</p>
+<p>We begin by recalling TMEM’s physical structure. PTX calls its two address coordinates Lane and Column; in TIRx layout notation, the corresponding axes are <code class="docutils literal notranslate"><span class="pre">TLane</span></code> and <code class="docutils literal notranslate"><span class="pre">TCol</span></code>. A TMEM Lane is an address coordinate, not a thread’s lane ID.</p>
+<p>Each CTA has 128 positions along the Lane dimension and up to 512 positions along the Column dimension. Every <code class="docutils literal notranslate"><span class="pre">(Lane,</span> <span class="pre">Column)</span></code> cell is 32 bits. Allocating TMEM means reserving a range along the Column dimension, and every allocated column contains all 128 Lane positions.</p>
+<p><img alt="TMEM is a two-dimensional address space with 128 Lane positions and up to 512 Column positions" src="../_images/tmem_grid.png" /></p>
+<p>This chapter focuses on the two remaining practical questions: how a kernel allocates and releases TMEM, and how its warps access that storage with <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code>.</p>
+<section id="the-tmem-allocation-lifecycle">
+<h2>The TMEM Allocation Lifecycle<a class="headerlink" href="#the-tmem-allocation-lifecycle" title="Link to this heading">#</a></h2>
+<p>TMEM is allocated dynamically. <code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> reserves space along the Column dimension, with legal <code class="docutils literal notranslate"><span class="pre">n_cols</span></code> values of 32, 64, 128, 256, or 512. Allocating one column reserves all 128 Lane positions in that column.</p>
+<p>The following pattern appears in later TIRx kernels:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pool</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">SMEMPool</span><span class="p">()</span>
+<span class="n">tmem_addr</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">alloc</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"uint32"</span><span class="p">)</span>
+<span class="n">pool</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+
+<span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">alloc</span><span class="p">(</span>
+        <span class="n">T</span><span class="o">.</span><span class="n">address_of</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">),</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span>
+    <span class="p">)</span>
 </pre></div>
 </div>
-<p>这表示该 tile 沿硬件 Lane 维度有 128 行，沿硬件 Col 维度有 <code class="docutils literal notranslate"><span class="pre">N</span></code> 列。在布局记法中，这两个维度表现为 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 和 <code class="docutils literal notranslate"><span class="pre">TCol</span></code>。该布局是直接的：相邻行沿 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 移动，相邻列沿 <code class="docutils literal notranslate"><span class="pre">TCol</span></code> 移动。下图展示了这个网格，其中硬件 Lane 沿 128 行向下，硬件 Col 横跨列方向。</p>
-<p><img alt="作为二维网格的 TMEM：TLane 行 × TCol 列" src="../_images/tmem_grid.png" /></p>
-<p>核心点是 TMEM 是 tile 布局故事的一部分。它不只是 Tensor Core 的隐藏后备存储。kernel 必须命名这块内存，从中分配列，并使用与 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 指令读写方式匹配的布局。</p>
+<p><code class="docutils literal notranslate"><span class="pre">tmem_addr</span></code> is a 32-bit slot in SMEM. When <code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> succeeds, it writes the base address of the allocated TMEM region into this slot. The instruction may wait for free TMEM columns, so it is a blocking instruction.</p>
+<p>Here <code class="docutils literal notranslate"><span class="pre">warp_id</span> <span class="pre">==</span> <span class="pre">0</span></code> selects all of warp 0. <code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> is warp-collective: all 32 threads in that warp must execute it with the same <code class="docutils literal notranslate"><span class="pre">n_cols</span></code>. Do not add a <code class="docutils literal notranslate"><span class="pre">lane_id</span> <span class="pre">==</span> <span class="pre">0</span></code> condition and turn it into a single-thread operation. Before other warps read <code class="docutils literal notranslate"><span class="pre">tmem_addr</span></code>, the kernel must also use the appropriate fence and CTA synchronization to make the allocation result visible throughout the CTA.</p>
+<p>Once the base address is available, TIRx can declare a TMEM buffer over the allocated region:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tmem</span> <span class="o">=</span> <span class="n">T</span><span class="o">.</span><span class="n">decl_buffer</span><span class="p">(</span>
+    <span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">256</span><span class="p">),</span>
+    <span class="s2">"float32"</span><span class="p">,</span>
+    <span class="n">scope</span><span class="o">=</span><span class="s2">"tmem"</span><span class="p">,</span>
+    <span class="n">allocated_addr</span><span class="o">=</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+    <span class="n">layout</span><span class="o">=</span><span class="n">TileLayout</span><span class="p">(</span>
+        <span class="n">S</span><span class="p">[(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">256</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="nd">@TLane</span><span class="p">,</span> <span class="mi">1</span><span class="nd">@TCol</span><span class="p">)]</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">allocated_addr</span></code> binds the buffer to the address returned by <code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code>. The layout maps logical coordinate <code class="docutils literal notranslate"><span class="pre">(m,n)</span></code> to TMEM <code class="docutils literal notranslate"><span class="pre">TLane</span></code> and <code class="docutils literal notranslate"><span class="pre">TCol</span></code>. Later code can refer to the logical element as <code class="docutils literal notranslate"><span class="pre">tmem[m,n]</span></code>, while the layout handles the hardware coordinates.</p>
+<section id="allocation-size-restrictions">
+<h3>Allocation-Size Restrictions<a class="headerlink" href="#allocation-size-restrictions" title="Link to this heading">#</a></h3>
+<p>If one CTA performs several allocations in program order, a later allocation cannot request more columns than an earlier one. For example:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>256 columns -&gt; 128 columns   valid
+128 columns -&gt; 256 columns   invalid
+</pre></div>
+</div>
+<p>The kernel must therefore determine its largest TMEM requirement when it designs the allocation sequence rather than expanding the allocation later.</p>
+<p>When the storage is no longer needed, the kernel performs two operations:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">warp_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">relinquish_alloc_permit</span><span class="p">(</span><span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">T</span><span class="o">.</span><span class="n">ptx</span><span class="o">.</span><span class="n">tcgen05</span><span class="o">.</span><span class="n">dealloc</span><span class="p">(</span><span class="n">tmem_addr</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_cols</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span> <span class="n">cta_group</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">tcgen05.relinquish_alloc_permit</span></code> first declares that the CTA will make no further TMEM allocations; after it executes, the CTA cannot call <code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> again. <code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code> then releases the allocated columns. Every TMEM allocation must be explicitly released before the kernel exits. Before cleanup begins, the kernel must ensure that asynchronous MMA, load, store, and other operations touching TMEM have completed.</p>
 </section>
-<section id="id2">
-<h2>分配<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>kernel 在使用 TMEM 前，必须先在其中保留空间。这与寄存器不同。寄存器由编译器分配。TMEM 由 kernel 显式分配。</p>
-<p>分配按 CTA 进行。CTA 中的一个 warp 请求一段 TMEM 列范围。请求以 32 列为单位发出，请求列数会按硬件分配规则向上取整。分配完成后，CTA 会收到一个 base TMEM address。后续 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 指令使用该 base address 访问保留区域。</p>
-<p>把 TMEM 看作有预算的 CTA 资源会很有用，很像共享内存。CTA 拥有自己分配到的 TMEM 列。kernel 决定累加器、scale factors 或临时暂存需要多少列。CTA 完成后，它必须释放这次分配。</p>
-<p>这使 TMEM 成为 kernel 资源规划的一部分。更大的累加器 tile 可能提高 Tensor Core 吞吐，但会消耗更多 TMEM 列。Block-scaled MMA 可能需要额外 TMEM 空间来保存 scale factors。kernel 必须让这些用途适配可用 TMEM 预算，就像它必须让共享内存缓冲区适配 SMEM 预算一样。</p>
+<section id="allocation-with-cta-group-2">
+<h3>Allocation with <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code><a class="headerlink" href="#allocation-with-cta-group-2" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">cta_group::1</span></code> involves only the current CTA, so one warp in that CTA performs the allocation and deallocation. With <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code>, one warp on each side of the CTA pair must execute the same <code class="docutils literal notranslate"><span class="pre">tcgen05.alloc</span></code> or <code class="docutils literal notranslate"><span class="pre">tcgen05.dealloc</span></code>; the side that arrives first may wait for its peer.</p>
+<p>The peer CTA must therefore have launched and eventually participate in these collective operations. Within one kernel, all <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> instructions carrying a <code class="docutils literal notranslate"><span class="pre">cta_group</span></code> qualifier must also use the same value. A kernel cannot allocate TMEM with <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code> and then access it with <code class="docutils literal notranslate"><span class="pre">cta_group::1</span></code> forms of <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> or <code class="docutils literal notranslate"><span class="pre">tcgen05.commit</span></code>.</p>
 </section>
-<section id="id3">
-<h2>读写 TMEM<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>普通 <code class="docutils literal notranslate"><span class="pre">ld.shared</span></code> 和 <code class="docutils literal notranslate"><span class="pre">st.shared</span></code> 指令无法访问 TMEM。TMEM 是独立地址空间，因此数据通过专用 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 指令移动。</p>
-<p>有三条主要路径。</p>
-<p>第一条路径是 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code>，它把数据从 TMEM 加载到寄存器。这是 epilogue 在 MMA 阶段之后使用的路径。累加器已经在 TMEM 中产生，但 epilogue 通常需要寄存器 fragment，以便 cast、应用逐元素操作并存储最终结果。</p>
-<p>在 DSL 层面，一次 TMEM load 分布在一个 warpgroup 上。它降低为四个 warp 级 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 操作，每个 warp 一个。每个 warp 处理 128 个 TMEM Lane 行中的 32 个，因此四个 warp 合起来覆盖完整 Lane 维度。在布局记法中，这个完整维度就是 <code class="docutils literal notranslate"><span class="pre">TLane</span></code> 轴。</p>
-<p>指令本身来自一个 load 形状族，例如 <code class="docutils literal notranslate"><span class="pre">.16x64b</span></code>、<code class="docutils literal notranslate"><span class="pre">.16x128b</span></code>、<code class="docutils literal notranslate"><span class="pre">.16x256b</span></code>、<code class="docutils literal notranslate"><span class="pre">.32x32b</span></code> 和 <code class="docutils literal notranslate"><span class="pre">.16x32bx2</span></code>，repeat factor 从 <code class="docutils literal notranslate"><span class="pre">.x1</span></code> 到 <code class="docutils literal notranslate"><span class="pre">.x128</span></code>。所选形状决定读取多少 TMEM 列，以及每个线程接收多少寄存器。</p>
-<p>重要结果是寄存器 fragment 布局。对于常见 epilogue 路径，lane <code class="docutils literal notranslate"><span class="pre">l</span></code> 接收来自 TMEM 行 <code class="docutils literal notranslate"><span class="pre">l</span> <span class="pre">/</span> <span class="pre">4</span></code> 和两列的值。这会产生与早期代际从 MMA 直接暴露出的 per-lane 累加器 fragment 同类的布局 (<a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">跨 GPU 代际的 Tensor Core Operand Layout</span></a>)。这种连续性很重要。它意味着即使累加器在计算阶段位于 TMEM 中，Blackwell epilogue 仍可复用已经用于 Ampere <code class="docutils literal notranslate"><span class="pre">mma</span></code> 或 Hopper <code class="docutils literal notranslate"><span class="pre">wgmma</span></code> 的寄存器级 cast 和 store 结构。</p>
-<p><img alt="tcgen05.ld / st 在 m8n8 fragment 中把 TMEM 累加器移动到寄存器或从寄存器移回 TMEM（lane l → row l/4，两列）" src="../_images/tcgen05_ldst.svg" /></p>
-<p>第二条路径是 <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code>，它把数据从寄存器存回 TMEM。这是 <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 的反方向。当线程已经持有一个寄存器 fragment 并需要把它放入 TMEM 时，会使用这条路径。例如，一些操作数或中间值可能先通过寄存器暂存，再写入 TMEM 供后续 <code class="docutils literal notranslate"><span class="pre">tcgen05</span></code> 操作使用。</p>
-<p>第三条路径是 <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code>，它把数据从共享内存复制到 TMEM。这是一条批量复制路径，常用于 block-scaled MMA 中的 scale factors。在这种情况下，TMA 或普通线程代码先在共享内存中准备 scale 数据，<code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> 再把它移动到 Tensor Core 期望的 TMEM 布局中。</p>
-<p>这三条路径都是异步的。<code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code>、<code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> 或 <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> 指令都可能在数据移动完成前返回。因此，kernel 必须在消费结果或复用存储前使用正确的完成机制 (<a class="reference internal" href="../chapter_async_barriers/index.html#chap-async-barriers"><span class="std std-ref">异步协调：mbarriers</span></a>)。</p>
-<p>等待路径取决于指令。<code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 通过 <code class="docutils literal notranslate"><span class="pre">tcgen05.wait::ld</span></code> 完成。<code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> 通过 <code class="docutils literal notranslate"><span class="pre">tcgen05.wait::st</span></code> 完成。<code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> 和 <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 一样，通过 commit group 和 <code class="docutils literal notranslate"><span class="pre">mbarrier</span></code> 完成。如果数据从一组线程交给另一组线程，kernel 可能还需要 fence，使接收线程按预期顺序看到已完成的写入。</p>
-<p>TMEM 位于 Blackwell Tensor Core 数据路径的中间。TMA 将操作数暂存到共享内存中。<code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code> 读取操作数并累加到 TMEM。对于 block-scaled MMA，scale factors 也可以暂存到 TMEM。计算阶段之后，<code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> 把累加器带回寄存器，epilogue 转换并存储最终输出。</p>
+</section>
+<section id="which-tmem-lanes-each-warp-can-access">
+<h2>Which TMEM Lanes Each Warp Can Access<a class="headerlink" href="#which-tmem-lanes-each-warp-can-access" title="Link to this heading">#</a></h2>
+<p>TMEM belongs to the CTA, but <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> do not give every warp access to all 128 Lane positions. The four warps in a warpgroup each access a fixed window of 32 TMEM Lane positions:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Warp ID within the warpgroup</p></th>
+<th class="head"><p>Accessible TMEM Lane positions</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>0-31</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>32-63</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>64-95</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>96-127</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>All four warps can access every TMEM column; only their Lane windows differ. Reading an accumulator that spans all 128 Lane positions therefore requires four warp-level accesses, one for each window. This is the concrete meaning of the “warpgroup reads TMEM” shorthand used in earlier chapters.</p>
+</section>
+<section id="how-tcgen05-ld-and-tcgen05-st-move-data">
+<h2>How <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> Move Data<a class="headerlink" href="#how-tcgen05-ld-and-tcgen05-st-move-data" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> loads data from TMEM into registers, and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> moves it in the opposite direction. Both are warp-collective instructions: every thread in the warp executes the same instruction and supplies the same TMEM address operand, <code class="docutils literal notranslate"><span class="pre">[taddr]</span></code>. The hardware uses each thread’s lane ID to distribute the access among its registers, or to place those registers back into the corresponding TMEM cells.</p>
+<p>The following figure uses an m8n8-style register fragment to illustrate both directions. This is only one local mapping supported by <code class="docutils literal notranslate"><span class="pre">tcgen05.ld/st</span></code>; the actual data movement depends on <code class="docutils literal notranslate"><span class="pre">.shape</span></code>, <code class="docutils literal notranslate"><span class="pre">.num</span></code>, and the optional <code class="docutils literal notranslate"><span class="pre">.pack::16b</span></code> or <code class="docutils literal notranslate"><span class="pre">.unpack::16b</span></code> qualifier.</p>
+<p><img alt=" loads TMEM data into a register fragment, and  writes it back in the opposite direction" src="../_images/tcgen05_ldst.svg" /></p>
+<section id="shape-and-repeat-factor">
+<h3>Shape and Repeat Factor<a class="headerlink" href="#shape-and-repeat-factor" title="Link to this heading">#</a></h3>
+<p>The amount of data moved by one load or store comes from <code class="docutils literal notranslate"><span class="pre">.shape</span></code> and <code class="docutils literal notranslate"><span class="pre">.num</span></code>. <code class="docutils literal notranslate"><span class="pre">.shape</span></code> specifies how many TMEM lanes participate and the base amount of data taken from each lane. <code class="docutils literal notranslate"><span class="pre">.num</span></code> repeats that amount. For example:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>tcgen05.ld.sync.aligned.16x128b.x4.b32
+    {r0, r1, r2, r3, r4, r5, r6, r7}, [taddr]
+</pre></div>
+</div>
+<p>The next figure expands this instruction from left to right. Each horizontal row on the left is one TMEM lane. The four blue groups in a row correspond to the four repetitions selected by <code class="docutils literal notranslate"><span class="pre">.x4</span></code>. Each group contains four cells, representing the 128 bits in <code class="docutils literal notranslate"><span class="pre">.16x128b</span></code>; one small cell is one 32-bit TMEM cell.</p>
+<p><img alt="Each TMEM lane contains four 128-bit groups, and every thread receives eight 32-bit registers" src="../_images/tcgen05_ldst_lane_register_volume_en.svg" /></p>
+<p>The left side therefore contains</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>16 lanes × 4 groups/lane × 4 cells/group
+    = 256 32-bit TMEM cells
+</pre></div>
+</div>
+<p>The 32 boxes on the right represent the 32 threads in the warp. The <code class="docutils literal notranslate"><span class="pre">r0-r7</span></code> inside each box are that thread’s own eight 32-bit registers. <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> distributes the 256 cells among those registers, giving each thread</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>256 cells / 32 threads = 8 32-bit registers/thread
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> moves the same amount of data in the opposite direction. The figure counts data volume only; the instruction’s fragment mapping still determines which TMEM cell corresponds to which register slot in which thread.</p>
+<p>Changing <code class="docutils literal notranslate"><span class="pre">.x4</span></code> to <code class="docutils literal notranslate"><span class="pre">.x1</span></code> leaves only one 128-bit group in each lane. The instruction then moves <code class="docutils literal notranslate"><span class="pre">16</span> <span class="pre">×</span> <span class="pre">1</span> <span class="pre">×</span> <span class="pre">4</span> <span class="pre">=</span> <span class="pre">64</span></code> cells, which gives each of the 32 threads two 32-bit registers.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Instruction form</p></th>
+<th class="head text-right"><p>Data per lane</p></th>
+<th class="head text-right"><p>Registers per thread</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">.16x128b.x1</span></code></p></td>
+<td class="text-right"><p>128 bits</p></td>
+<td class="text-right"><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">.16x128b.x2</span></code></p></td>
+<td class="text-right"><p>256 bits</p></td>
+<td class="text-right"><p>4</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">.16x128b.x4</span></code></p></td>
+<td class="text-right"><p>512 bits</p></td>
+<td class="text-right"><p>8</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">.16x128b.x8</span></code></p></td>
+<td class="text-right"><p>1024 bits</p></td>
+<td class="text-right"><p>16</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>This data-movement shape is different from the <code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">×</span> <span class="pre">N</span> <span class="pre">×</span> <span class="pre">K</span></code> instruction shape of MMA. The MMA shape gives the logical dimensions of the matrix multiplication. Here, <code class="docutils literal notranslate"><span class="pre">.shape</span></code> describes the hardware movement between TMEM and registers. The register fragments in <a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">Tensor Core Operand Layouts Across GPU Generations</span></a> explain how those registers map back to logical matrix elements.</p>
+</section>
+<section id="packing-and-unpacking-16-bit-data">
+<h3>Packing and Unpacking 16-Bit Data<a class="headerlink" href="#packing-and-unpacking-16-bit-data" title="Link to this heading">#</a></h3>
+<p>Each TMEM cell and each register operand of <code class="docutils literal notranslate"><span class="pre">tcgen05.ld/st</span></code> is 32 bits, but a kernel may manipulate 16-bit pieces of data. On <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code>, <code class="docutils literal notranslate"><span class="pre">.pack::16b</span></code> combines two 16-bit pieces from adjacent TMEM columns into one 32-bit register. On <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code>, <code class="docutils literal notranslate"><span class="pre">.unpack::16b</span></code> splits one 32-bit register into two 16-bit pieces and writes them to adjacent TMEM columns.</p>
+<p>Packing and unpacking change only how data is organized while moving between TMEM and registers. They do not change the allocation unit: TMEM is still allocated along the Column dimension, and every allocated column still contains all 128 Lane positions.</p>
+</section>
+<section id="waiting-for-asynchronous-loads-and-stores">
+<h3>Waiting for Asynchronous Loads and Stores<a class="headerlink" href="#waiting-for-asynchronous-loads-and-stores" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> are asynchronous. After a load, execute <code class="docutils literal notranslate"><span class="pre">tcgen05.wait::ld</span></code> before using the destination registers. After a store, use <code class="docutils literal notranslate"><span class="pre">tcgen05.wait::st</span></code> before relying on the write being complete. Each wait covers all earlier <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> or <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> operations issued by the current thread, respectively.</p>
+<p>If another thread or warp will consume the data, waiting for the asynchronous operation is not enough by itself. The kernel also needs thread synchronization and the appropriate <code class="docutils literal notranslate"><span class="pre">tcgen05.fence</span></code> to establish ordering across threads.</p>
+<p>The SMEM-to-TMEM instruction <code class="docutils literal notranslate"><span class="pre">tcgen05.cp</span></code> uses a different set of shapes and a different completion mechanism. Its role in moving scale factors for block-scaled MMA was covered in <a class="reference internal" href="../chapter_layout_generations/index.html#chap-layout-generations"><span class="std std-ref">Tensor Core Operand Layouts Across GPU Generations</span></a> and <a class="reference internal" href="../chapter_tensor_cores/index.html#chap-tensor-cores"><span class="std std-ref">Blackwell Tensor Core</span></a>, so we will not repeat it here.</p>
+<p>When reading a kernel that uses TMEM, check four things in order: how many columns it allocates and releases, which Lane window the current warp may access, how many registers the <code class="docutils literal notranslate"><span class="pre">.shape</span></code> and <code class="docutils literal notranslate"><span class="pre">.num</span></code> of each <code class="docutils literal notranslate"><span class="pre">ld/st</span></code> produce, and whether the corresponding asynchronous operation has completed. Together, these checks connect TMEM’s resource lifetime, data layout, and synchronization protocol.</p>
+</section>
 </section>
 </section>
 
@@ -355,19 +584,19 @@
 <div class="prev-next-area">
     <a class="left-prev"
        href="../chapter_tensor_cores/index.html"
-       title="上一页">
+       title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">上一页</p>
-        <p class="prev-next-title">Tensor Cores：<code class="docutils literal notranslate"><span class="pre">tcgen05</span></code></p>
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Blackwell Tensor Core: <code class="docutils literal notranslate"><span class="pre">tcgen05.mma</span></code></p>
       </div>
     </a>
     <a class="right-next"
        href="../chapter_async_barriers/index.html"
-       title="下一页">
+       title="next page">
       <div class="prev-next-info">
-        <p class="prev-next-subtitle">下一页</p>
-        <p class="prev-next-title">异步协调：mbarriers</p>
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Async Coordination: mbarrier</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -385,13 +614,22 @@
   <div class="sidebar-secondary-item"><div
     id="pst-page-navigation-heading-2"
     class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> 目录
+    <i class="fa-solid fa-list"></i> Contents
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">二维地址空间</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">分配</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">读写 TMEM</a></li>
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-tmem-allocation-lifecycle">The TMEM Allocation Lifecycle</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#allocation-size-restrictions">Allocation-Size Restrictions</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#allocation-with-cta-group-2">Allocation with <code class="docutils literal notranslate"><span class="pre">cta_group::2</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-tmem-lanes-each-warp-can-access">Which TMEM Lanes Each Warp Can Access</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-tcgen05-ld-and-tcgen05-st-move-data">How <code class="docutils literal notranslate"><span class="pre">tcgen05.ld</span></code> and <code class="docutils literal notranslate"><span class="pre">tcgen05.st</span></code> Move Data</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#shape-and-repeat-factor">Shape and Repeat Factor</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#packing-and-unpacking-16-bit-data">Packing and Unpacking 16-Bit Data</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#waiting-for-asynchronous-loads-and-stores">Waiting for Asynchronous Loads and Stores</a></li>
+</ul>
+</li>
 </ul>
   </nav></div>
 
@@ -406,7 +644,7 @@
   <div class="footer-item">
     
 <p class="component-author">
-作者： MLC Community
+By MLC Community
 </p>
 
   </div>
@@ -440,8 +678,8 @@
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
 
   <footer class="bd-footer">
   </footer>
