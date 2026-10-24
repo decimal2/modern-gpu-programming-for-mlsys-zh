@@ -1,85 +1,85 @@
 (chap_gemm_basics)=
-# 构建分块 GEMM
+# Building a Tiled GEMM
 
-:::{admonition} 概览
+:::{admonition} Overview
 :class: overview
 
-- 从 TIRx tile primitives 出发，从单个输出 tile 开始，构建一个正确的 tiled GEMM。
-- Step 1 是单 tile GEMM，Step 2 加入 K-loop 累加，Step 3 在 CTA 之间做空间分块以覆盖完整矩阵。
-- 正确性优先；性能是后面两章的任务。
+- Step 1 computes one $128\times128$ tile of the output matrix D. The input tiles from A and B move from GMEM to SMEM, `tcgen05` writes the result to TMEM, and the kernel reads D back and stores it.
+- Step 2 partitions K and accumulates the partial sums in one TMEM accumulator. Each reuse of the MMA barrier must update the wait state for the next iteration.
+- Step 3 tiles the output along M and N and assigns those tiles to multiple CTAs, covering the full output matrix.
 :::
 
-GEMM 是贯穿本书的核心工作负载。它位于线性层、attention 投影以及卷积之下，而这些操作占据了 GPU 的大部分时间。因此，一个 GEMM 只是正确，还是足够快，差别就是让芯片大部分时间闲置，还是把芯片推到饱和。
+GEMM is a core computation used throughout this book. Linear layers, attention projections, and many convolution implementations are built on matrix multiplication, and these operations often account for much of a GPU's execution time. Before optimizing GEMM, we need a correct baseline kernel whose structure is easy to follow.
 
-这个差距太大，不能一步跨过去。一个饱和的 kernel 会让你同时调试内存移动、累加、tiling 和 Tensor Core 调度，而且还没有可信的对象可供比较。更稳妥的路径是从能产生正确答案的最小 kernel 开始，然后一次只增加一个决策。
+Introducing data movement, K-dimension accumulation, tiling, and Tensor Core scheduling all at once would make failures difficult to localize. We therefore extend the kernel one mechanism at a time and keep each earlier version as a reference.
 
-本章编写第一个正确的 tiled GEMM。前几章从抽象层面介绍了 TIRx 的 scope / layout / dispatch 模型；这里我们把它应用到真实 kernel 上。我们从一个 128 x 128 输出 tile 开始，然后把它扩展成能处理完整大小矩阵的 kernel，先加入 K 维累加，再加入跨多个 CTA 的空间 tiling。
+We begin with one CTA computing a $128\times128$ output tile. We then add a K-loop to complete the reduction and partition the output along M and N so that multiple CTAs cover the full problem. By the end of the chapter, the kernel handles complete matrices, but performance is not yet the goal.
 
-这是三章 GEMM 优化路径中的第一章，这条路径会从头到尾推进同一个 GEMM。在本章中，我们构建一个正确的 tiled kernel 并到此为止。下一章（{ref}`chap_gemm_async`）会用 TMA 替换线程 copy，并通过 pipelining 将数据移动与计算重叠；{ref}`chap_gemm_advanced` 还会继续加入 warp specialization 和 CTA clusters。每一章都建立在前一章之上，所以 kernel 会逐步积累特性，而不是每次重新开始。
-
-阅读每一步时，可以把它看作对同一个三项契约的编辑：哪个 **scope** 运行操作，operand tile 使用哪种 **layout**，以及由哪条 **dispatch** 路径执行。多数步骤只有一个主要变化，所以我们会用一个小卡片开头，点出这个变化，并标明为了安全复用需要哪些同步细节。Step 1 建立后续路径都会修改的基线。
+These steps also apply the TIRx model from the preceding chapters to concrete code. As you read, keep track of three questions: which **scope** executes an operation, which **layout** an operand tile uses, and which **dispatch** path implements the tile operation. The next two chapters continue from this baseline with asynchronous data movement, pipelining, and further performance optimizations.
 
 ## GEMM
 
-GEMM 是稠密矩阵乘法，位于线性层、attention 投影和许多卷积实现之下，这也是快速 GEMM kernel 几乎处处都有回报的原因。本教程中的示例使用 $D = A B^{\top}$：
+GEMM is dense matrix multiplication, the operation behind linear layers, attention projections, and many convolution implementations. This chapter uses the following convention:
 
-- $A$ 的形状为 $M \times K$。
-- $B$ 的形状为 $N \times K$。
-- $D$ 的形状为 $M \times N$。
-- $D[m,n] = \sum_k A[m,k] \cdot B[n,k]$。
+- $A$ has shape $M \times K$.
+- $B$ has shape $N \times K$.
+- $D$ has shape $M \times N$.
+- $D[m,n] = \sum_k A[m,k] \cdot B[n,k]$.
 
-这里的转置不是我们额外选择执行的操作；它来自数据的存储方式。示例保留 $B$ 为 $N$ 行、每行长度为 $K$，这也是线性层权重通常采用的 layout，因此沿 $K$ 做 contraction 时自然读取的是 $B^{\top}$，无需重新排列。
+We store $B$ with shape $N\times K$, a common layout for linear-layer weights. The kernel reads $B[n,k]$ directly. In matrix notation, this is equivalent to $D=AB^{\top}$, but the kernel does not transpose or rearrange $B$ at runtime.
 
-在整个教程中，我们用 TFLOPS 吞吐量衡量 kernel，将每次 multiply-add 计为两个浮点操作，并除以 wall-clock time：
+The examples store A, B, and D in fp16. The MMA accumulates along K in fp32 to reduce accumulated rounding error.
+
+We measure kernel performance in TFLOPS. Each multiply-add counts as two floating-point operations, so:
 
 $$\text{TFLOPS} = \frac{2 \times M \times N \times K}{t_{\text{seconds}} \times 10^{12}}$$
 
-### GEMM 数据路径
+### GEMM Data Path
 
-本教程中的每个优化都归结为数据位于何处以及如何移动，所以在写代码之前值得先把路径画清楚。Blackwell GEMM kernel 的核心只有两类活动：在不同 memory 之间移动 tile，以及在 tile 上计算。下图追踪一个 tile 从输入到输出途中接触到的每一级 memory：
+Every later optimization depends on where data lives and how it moves, so we begin with the basic Blackwell GEMM data path. The kernel performs two kinds of work: moving tiles between memory spaces and computing with those tiles. The figure below follows the data from input to output:
 
-![*Memory 数据流*](../img/memory_dataflow.png)
+![*Memory Data Flow*](../img/memory_dataflow.png)
 
-上图展示了基线路径，后续每个优化都会修改它，但不会替换它。请从左到右读：operand tile 先从 GMEM 移动到 SMEM；随后 `tcgen05.mma` 消费 SMEM operand 并把 accumulator 写入 TMEM；最后 epilogue 将 TMEM 读回 register，再把结果存到 GMEM。请记住这条链，因为下面每一步都会改变其中某一跳的 *发生方式*；但跳转本身不会改变。
+Read the figure from left to right. Operand tiles first move from GMEM to SMEM. `tcgen05.mma` reads the operands from SMEM and writes the accumulator to TMEM. The final writeback stage, called the epilogue, reads the result from TMEM into registers and stores it to GMEM. Later optimizations change how a step in this path executes, while the path itself remains the same.
 
-## 优化路径
+## Optimization Path
 
-上面的朴素数据路径已经足够产生正确答案，但它会让大部分硬件闲置。本教程余下部分会一次加入一个 Blackwell 特性来缩小这个差距，每个特性都通过一个 TIRx tile primitive 表达。我们将依次走过这些特性：
+The basic data path is sufficient for correctness, but it does not yet use the hardware efficiently. The following chapters add these mechanisms through TIRx tile primitives:
 
-- **TMA async movement** 通过 Blackwell 的硬件 copy 路径移动 GMEM <-> SMEM tile，并用 barrier 跟踪完成情况。
-- **Software pipelining** 使用多个 SMEM stage，让下一个 K tile 的数据移动可以与当前 tile 上的 Tensor Core 计算重叠。
-- **Persistent scheduling** 保持一个固定 CTA 池，每个 CTA 通过 tile scheduler 处理多个输出 tile，而不是每个 tile 启动一个 CTA。
-- **Warp specialization** 将 producer、MMA consumer 和 writeback 角色拆分到不同 warpgroup。
-- **CTA clusters** 让两个 CTA 在一个更大的 Blackwell MMA tile 上协作。
-- **Multi-consumer execution** 使用多个 consumer warpgroup 同时计算 tile 的不同部分，提高计算密度。
+- **TMA async movement** moves GMEM <-> SMEM tiles through Blackwell's hardware copy path, with barriers tracking completion.
+- **Software pipelining** uses multiple SMEM stages so that the data movement for the next K tile can overlap Tensor Core compute on the current one.
+- **Persistent scheduling** keeps a fixed pool of CTAs, each processing many output tiles through a tile scheduler, instead of launching one CTA per tile.
+- **Warp specialization** assigns the producer, MMA consumer, and writeback roles to dedicated warps or warpgroups.
+- **CTA clusters** let two CTAs cooperate on a single, larger Blackwell MMA tile.
+- **Multi-consumer execution** uses multiple MMA consumer warps, each paired with a writeback warpgroup, to compute different row ranges while sharing a staged B tile.
 
 ---
 
 (chap_single_tile)=
-## Step 1: 顺序单 Tile GEMM
+## Step 1: Sequential Single-Tile GEMM
 
-仍然走完整硬件路径的最简单 GEMM，是只计算一个输出 tile 的 GEMM。所以我们从这里开始。Step 1 计算一个 128 x 128 输出 tile，K = 64，小到不需要任何 loop，而数据路径的每个部分都正好出现一次。在没有重复结构时，我们可以先孤立地看清每一跳，再去推理 loop。
+Step 1 reuses `hgemm_v1` from {ref}`chap_tirx_primer`. Rather than introducing a new kernel, this section walks through its data path in detail and uses it as the correctness baseline for every later version. The kernel computes one $128\times128$ output tile with $K=64$. At this size no loop is needed, so each part of the path appears only once.
 
-> **本步骤建立的内容：基线**
-> - Scope：一个包含 128 个线程的 warpgroup 按顺序走完整路径，一个 stage 接一个 stage。
-> - Layout：A 和 B tile 位于 SMEM，accumulator 位于 TMEM，结果通过 register 分段写出。
-> - Dispatch：同步 `Tx.copy` 执行 load，`tcgen05` 执行 MMA。
+> **Step 1 execution structure**
+> - Scope: one warpgroup of 128 threads executes the full path sequentially.
+> - Layout: A and B tiles reside in SMEM, the accumulator resides in TMEM, and the result is written through registers.
+> - Dispatch: synchronous `Tx.cta.copy` performs the loads, and `tcgen05` performs the MMA.
 
-### 单 Tile 数据流
+### Single-Tile Dataflow
 
-基线契约固定后，下一件事是明确一个 tile 穿过它的顺序。第一个 kernel 会完整走一次核心 GEMM 数据路径，也就是数据流图中的同一条 GMEM -> SMEM -> TMEM -> registers -> GMEM 链，外面没有 loop。它分配工作 memory、加载 operand、计算乘积、写回结果，并完成清理：
+This kernel follows the `GMEM -> SMEM -> TMEM -> registers -> GMEM` path once, without a loop:
 
-1. **Allocate**：SMEM（pool allocator）、TMEM（`tcgen05.alloc`）、mbarrier
-2. **Load**：全部 128 个线程协作把 A 和 B tile 从 GMEM copy 到 SMEM（同步 `Tx.copy`）
-3. **Compute**：单个被选中的线程发出 `Tx.gemm_async` + `tcgen05.commit`；所有线程在 mbarrier 上等待
-4. **Writeback**：Warpgroup 读取 TMEM → registers；每个线程将 fp32→fp16 并写入 GMEM
-5. **Deallocate**：释放 TMEM
+1. **Allocate**: allocate SMEM through the pool allocator, allocate TMEM with `tcgen05.alloc`, and prepare an mbarrier that tracks MMA completion.
+2. **Load**: all 128 threads cooperatively copy A and B tiles from GMEM to SMEM with synchronous `Tx.cta.copy`.
+3. **Compute**: one elected thread issues `Tx.gemm_async` and `tcgen05.commit`; the warpgroup waits on the mbarrier.
+4. **Write back**: the warpgroup reads TMEM into registers; each thread converts fp32 to fp16 and stores its row to GMEM.
+5. **Release**: release the TMEM allocation.
 
-### 第一个 Kernel 的四个部分
+### Four Pieces of the First Kernel
 
-完整 kernel 只有几十行，但拆开更容易消化。我们会按四部分阅读它（memory allocation、同步 load、MMA dispatch、writeback），然后再把它们组装成一个 kernel。途中出现的 API 名称，都是 Part II（{ref}`chap_tirx_primer`、{ref}`chap_tirx_layout_api`）介绍过的 TIRx tile-primitive 词汇。
+We first examine allocation, operand loading, MMA issue, and writeback separately, then combine them into the complete kernel. The relevant APIs were introduced in Part II ({ref}`chap_tirx_primer`, {ref}`chap_tirx_layout_api`). This section fixes `BLK_M=BLK_N=128` and `BLK_K=64`. The variables `m_st` and `n_st` denote the row and column at which the current output tile begins in D; both are zero in this single-tile kernel.
 
-**Memory allocation。** Kernel 首先为 operand 划出 shared memory，同时为 TMEM address 和 mbarrier 预留 slot：
+**Allocate storage.** The kernel allocates shared memory for the operands and reserves space for the TMEM address and mbarrier:
 
 ```python
 pool = T.SMEMPool()
@@ -91,9 +91,13 @@ Bsmem = pool.alloc((BLK_N, BLK_K), b_type, layout=B_layout)  # 128×64 fp16
 pool.commit()
 ```
 
-这里有两个细节值得停一下。`pool.move_base_to(1024)` 将 Asmem 和 Bsmem 推到 offset 1024，给上面的小 metadata 保留低地址区域，让较大的 operand tile 落在干净的边界上。`layout=A_layout` 则要求 `tma_shared_layout` 给出一个 swizzled SMEM placement，使 TMA 和 `tcgen05.mma` 都可以直接读取，这正是 Part II 所说的 layout-as-contract 义务。
+`pool.move_base_to(1024)` moves the current SMEM allocation point to byte offset 1024. `Asmem` begins there and `Bsmem` follows it; the lower addresses remain available for small control values such as `tmem_addr` and `mma_bar`.
 
-**Synchronous load。** Buffer 准备好以后，operand 还必须进入 SMEM。在第一个版本中，我们让 CTA 自己的线程完成 copy：
+`mma_shared_layout(dtype, swizzle_mode, shape)` constructs a shared-memory layout from the data type, swizzle mode, and tile shape. Here it produces a 128-byte-swizzled arrangement that matches the current `tcgen05.mma` dispatch. Passing `layout=A_layout` and `layout=B_layout` binds those layouts to `Asmem` and `Bsmem`.
+
+In Step 1, `Tx.cta.copy` writes data according to these layouts and `tcgen05.mma` reads the matching arrangement.
+
+**Load the operand tiles.** Once the buffers are allocated, the CTA threads move the operands into SMEM:
 
 ```python
 Tx.cta.copy(Asmem[:, :], A[:, :])
@@ -101,9 +105,9 @@ Tx.cta.copy(Bsmem[:, :], B[:, :])
 T.cuda.cta_sync()
 ```
 
-因为这里只有一个 tile（M=N=128, K=64），copy 整个 A 和 B 就是全部 load。`Tx.cta.copy(...)` 让 CTA 协作完成 copy，每个线程负责自己的一段数据。后面的 `T.cuda.cta_sync()` 有两个作用：等待所有线程完成，并发布它们对 shared-memory 的写入，这样后续 MMA 读取 `Asmem` 和 `Bsmem` 时看到的是完整 tile，而不是只填了一半的 buffer。这个由线程驱动的 copy 也是我们要替换的第一件事；下一章（{ref}`chap_gemm_async`）会把它换成 TMA。
+There is only one tile (`M=N=128, K=64`), so the kernel copies all of A and B. `Tx.cta.copy(...)` distributes the copy across the CTA threads. `T.cuda.cta_sync()` then waits for every thread and makes their shared-memory writes visible to the later MMA, ensuring that `Asmem` and `Bsmem` are complete before they are read. The next chapter ({ref}`chap_gemm_async`) replaces this thread-driven copy with TMA.
 
-**MMA dispatch。** Operand 已经位于 SMEM 后，我们可以发出 MMA，而且只从一个被选中的线程发出：
+**Issue the MMA.** With both operands in SMEM, one elected thread issues the MMA:
 
 ```python
 if warp_id == 0:
@@ -111,13 +115,21 @@ if warp_id == 0:
         Tx.gemm_async(tmem[:, :BLK_N], Asmem[:, :], Bsmem[:, :],
                       accum=False, dispatch="tcgen05", cta_group=1)
         T.ptx.tcgen05.commit(mma_bar.ptr_to([0]), cta_group=1)
+
+T.ptx.mbarrier.try_wait(mma_bar.ptr_to([0]), phase_mma)
 ```
 
-两层 guard 分两步把 issuer 缩小到一个线程。外层 `if warp_id == 0` 只保留 warpgroup 中的 warp 0，内层 `if T.ptx.elect_sync():` 再在该 warp 中选出一个 active lane。二者合起来只留下一个线程运行 `Tx.gemm_async` 和 `tcgen05.commit`。
+The outer `if warp_id == 0` keeps only warp 0, and `T.ptx.elect_sync()` selects one active lane from that warp. Exactly one thread therefore executes `Tx.gemm_async` and `tcgen05.commit`.
 
-这里需要说清楚单个线程意味着什么、不意味着什么，因为直觉读法容易误导。单个 issuing thread 并不意味着单线程乘法。计算仍然是完整的 tile-level MMA：硬件会针对 SMEM operand layout 和 TMEM accumulator layout 描述的 tile 执行协作乘法。关键在于 `Tx.gemm_async` 是一个 *tile operation*，不是一条硬件指令。K = 64 的 tile 比硬件 MMA K-atom（`MMA_K = 16`）更宽，所以这个 tile op 会 lower 成一小段沿 K 推进的原始 `tcgen05.mma` 指令序列，而 warpgroup 会协作驱动其中每一条。只有一个线程发出 tile op 的原因，是每条底层 `tcgen05.mma` 本身都是一个 *single-instruction* 协作 op：一次 launch 驱动这个 K-atom 的 tile MMA。如果 128 个线程都发出这段序列，同一份工作只会被 launch 128 次。最后，`accum=False` 标志告诉 MMA 覆写 TMEM destination，而不是加到其中；这里没有先前的 partial sum，所以这正是我们想要的。
+Having one issuing thread does not make this a single-threaded matrix multiplication. The hardware still performs the tile-level MMA described by the SMEM operand layouts and the TMEM accumulator layout. If all 128 threads issued the same operation, the computation would be launched 128 times.
 
-**Writeback。** 乘积现在位于 TMEM，但 caller 希望它以 fp16 回到 GMEM。因此 epilogue 必须通过 register 把结果读下来，并在途中做 cast：
+`Tx.gemm_async` represents a tile operation rather than one hardware instruction. The tile spans 64 elements along K, while each underlying MMA instruction processes 16 K elements, so TIRx lowers the operation to a short sequence of `tcgen05.mma` instructions.
+
+`tcgen05.mma` is asynchronous. `tcgen05.commit` associates the issued MMA operations with `mma_bar`, and the warpgroup waits on the mbarrier before reading the result from TMEM.
+
+`accum=False` starts a new accumulator instead of reading a previous partial sum from TMEM. This step performs only one tile operation, so no earlier sum exists. Step 2 uses `accum=True` for the later K iterations.
+
+**Write back the result.** The result is in TMEM, while `D` must be stored to GMEM as fp16. The epilogue first reads the accumulator into registers and performs the conversion there:
 
 ```python
 Dreg = T.alloc_local((BLK_N,), acc_type)        # per-thread fp32 register row
@@ -130,40 +142,39 @@ m_thr = T.meta_var(m_st + warp_id * 32 + lane_id)
 Tx.copy(D[m_thr, n_st : n_st + BLK_N], Dreg_f16[:])
 ```
 
-MMA 会在 TMEM 中留下一个 128 x 128 的 fp32 accumulator tile。fp32 是有意为之：GEMM 会沿 K 累加许多乘积，用更高精度保存 running sum 可以抑制本会累积起来的舍入误差。但 `D` 是 fp16，所以这些值不能直接写出。它们先落到 register，在那里缩窄成 fp16，然后才到达 GMEM。
+The MMA leaves a $128\times128$ fp32 accumulator tile in TMEM. Accumulating along K in fp32 reduces rounding error. Because `D` is fp16, the result must pass through registers, where it is converted before being stored to GMEM.
 
-两个 register buffer 角色不同。`Dreg` 是每线程一个 `BLK_N` 元素 buffer，而 `Dreg_wg` 是同一批 register 在某个选定 layout 下的 warpgroup-wide *view*：
+The two register buffers serve different purposes. `Dreg` is a private `BLK_N`-element buffer for each thread. `Dreg_wg` applies a layout to those same registers and exposes them as a warpgroup-wide view:
 
 ```python
 TileLayout(S[(128, BLK_N) : (1@tid_in_wg, 1)])
 ```
 
-这个 layout 将 tile 的第一维映射到 warpgroup 的线程上：thread 0 拥有 row 0，thread 1 拥有 row 1，如此直到 row 127。第二维留在每个线程自己的 register buffer 内，所以单个线程持有自己那一行的所有列。Warpgroup 中有 128 个线程，tile 中有 128 行，于是 128 x 128 输出恰好按每线程一行划分。
+The layout maps the first tile dimension to the warpgroup threads: thread 0 owns row 0, thread 1 owns row 1, and so on through row 127. The second dimension remains within each thread's register buffer, so every thread holds one complete row. The 128 threads therefore match the 128 output rows one-to-one.
 
-在这个 view 下读出 accumulator，正是 `Tx.wg.copy_async(Dreg_wg, tmem)` 做的事，并且它会 lower 到 Blackwell TMEM load 路径 `tcgen05.ld`。由于这个 load 是异步的，任何线程触碰 `Dreg` 之前都必须完成 `T.ptx.tcgen05.wait.ld()`；否则线程可能读到尚未被 load 填好的 register。
+`Tx.wg.copy_async(Dreg_wg, tmem)` reads the accumulator through this view and lowers to the Blackwell TMEM load instruction `tcgen05.ld`. The load is asynchronous, so `T.ptx.tcgen05.wait.ld()` must complete before any thread uses `Dreg`.
 
-wait 返回后，每个线程私有的 `Dreg[:]` 持有其一个逻辑输出行的 fp32 值。线程把这些值缩窄到 `Dreg_f16` 中，计算自己负责的 global row，
+After the wait, each thread's `Dreg[:]` contains the fp32 values for its logical output row. The thread converts them into `Dreg_f16` and computes its global row:
 
 ```python
 m_thr = T.meta_var(m_st + warp_id * 32 + lane_id)
 ```
 
-然后写入 `D[m_thr, n_st:n_st + BLK_N]`。四个 warp 对行做清晰分区：warp 0 写 rows 0-31，warp 1 写 rows 32-63，warp 2 写 rows 64-95，warp 3 写 rows 96-127。
+It then writes `D[m_thr, n_st:n_st + BLK_N]`. The four warps cover consecutive groups of 32 rows: warp 0 writes rows 0-31, warp 1 writes rows 32-63, warp 2 writes rows 64-95, and warp 3 writes rows 96-127.
 
-### 完整 Kernel
+### Complete Kernel
 
-现在把四个部分缝合成一个可运行 kernel（M=N=128, K=64）。先是 imports：
+Now we stitch the four pieces back together into one runnable kernel (M=N=128, K=64). The imports come first:
 
 ```python
-
 import tvm
 from tvm.script import tirx as T
 from tvm.script.tirx import tile as Tx
-from tvm.tirx.cuda.operator.tile_primitive.tma_utils import tma_shared_layout, SwizzleMode
+from tvm.backend.cuda.tile_primitive.tma_utils import mma_shared_layout, SwizzleMode
 from tvm.tirx.layout import TileLayout, S, TLane, TCol, tid_in_wg
 ```
 
-这个 kernel 包在后续步骤同样使用的 `hgemm_vX(M, N, K)` 风格中。Step 1 运行在 `M=N=128, K=64`，所以 launch 只包含一个输出 tile：
+The kernel is wrapped in the same `hgemm_vX(M, N, K)` style that the later steps use. All CTAs launched by one kernel form its grid. Step 1 runs with `M=N=128, K=64` and needs only one CTA, so the grid has shape `1×1`:
 
 ```python
 def hgemm_v1(M, N, K):
@@ -178,8 +189,8 @@ def hgemm_v1(M, N, K):
     # accumulator tiles), so the later steps omit them.
     MMA_M, MMA_N, MMA_K = 128, 128, 16
 
-    A_layout = tma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))
-    B_layout = tma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))
+    A_layout = mma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))
+    B_layout = mma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))
 
     @T.prim_func
     def kernel(
@@ -195,7 +206,7 @@ def hgemm_v1(M, N, K):
         wg_id = T.warpgroup_id([1])      # single warpgroup, so wg_id is always 0 (unused below)
         warp_id = T.warp_id_in_wg([4])
         lane_id = T.lane_id([32])
-    
+
         # --- SMEM allocation ---
         pool = T.SMEMPool()
         tmem_addr = pool.alloc((1,), "uint32")
@@ -204,33 +215,31 @@ def hgemm_v1(M, N, K):
         Asmem = pool.alloc((BLK_M, BLK_K), a_type, layout=A_layout)
         Bsmem = pool.alloc((BLK_N, BLK_K), b_type, layout=B_layout)
         pool.commit()
-    
+
         # --- Barrier + TMEM init (warp 0 only) ---
         if warp_id == 0:
             if lane_id == 0:
                 T.ptx.mbarrier.init(mma_bar.ptr_to([0]), 1)
             T.ptx.tcgen05.alloc(T.address_of(tmem_addr), n_cols=512, cta_group=1)
-    
+
         T.ptx.fence.proxy_async("shared::cta")
         T.ptx.fence.mbarrier_init()
         T.cuda.cta_sync()
-    
+
         tmem = T.decl_buffer(
             (128, 512), "float32", scope="tmem", allocated_addr=tmem_addr[0],
             layout=TileLayout(S[(128, 512) : (1@TLane, 1@TCol)])
         )
-    
+
         m_st = T.meta_var(bx * BLK_M)
         n_st = T.meta_var(by * BLK_N)
         phase_mma: T.int32 = 0
-    
-        # --- Load: all threads copy global -> shared (synchronous).
-        # With M=BLK_M and N=BLK_N the slices below cover the full matrices;
-        # the slice form is kept so the diff to Step 3 (multi-tile) is minimal.
-        Tx.cta.copy(Asmem[:, :], A[m_st:m_st + BLK_M, :])
-        Tx.cta.copy(Bsmem[:, :], B[n_st:n_st + BLK_N, :])
+
+        # --- Load: all threads copy global -> shared (synchronous) ---
+        Tx.cta.copy(Asmem[:, :], A[:, :])
+        Tx.cta.copy(Bsmem[:, :], B[:, :])
         T.cuda.cta_sync()
-    
+
         # --- Compute: single elected thread issues MMA ---
         if warp_id == 0:
             if T.ptx.elect_sync():
@@ -239,9 +248,9 @@ def hgemm_v1(M, N, K):
                     accum=False, dispatch="tcgen05", cta_group=1
                 )
                 T.ptx.tcgen05.commit(mma_bar.ptr_to([0]), cta_group=1)
-    
+
         T.ptx.mbarrier.try_wait(mma_bar.ptr_to([0]), phase_mma)
-    
+
         # --- Writeback: TMEM -> RF -> GMEM ---
         Dreg = T.alloc_local((BLK_N,), acc_type)
         Dreg_f16 = T.alloc_local((BLK_N,), d_type)
@@ -252,7 +261,7 @@ def hgemm_v1(M, N, K):
         Tx.cast(Dreg_f16[:], Dreg[:])
         m_thr = T.meta_var(m_st + warp_id * 32 + lane_id)
         Tx.copy(D[m_thr, n_st : n_st + BLK_N], Dreg_f16[:])
-    
+
         # --- Deallocate TMEM ---
         T.cuda.cta_sync()
         if warp_id == 0:
@@ -262,7 +271,7 @@ def hgemm_v1(M, N, K):
     return kernel
 ```
 
-后续每个 GEMM step 都以同样方式编译、运行并检查，所以我们只在这里完整列出一次脚手架，之后只展示 kernel。要运行后面的 step，把下面的 `hgemm_vX` 和对应 problem size 替换进去即可。有一个注意点值得记住：每个新的 Python session 只编译一个 step，尝试另一个 step 前请重启，因为这些示例复用内部名称，而 compiler 会持有 per-session state。
+Every GEMM step that follows compiles, runs, and checks itself in the same way, so we spell that scaffolding out in full just once, here, and from then on show only the kernel. To run a later step, drop in its `hgemm_vX` and the matching problem size in place of the ones below. One caveat is worth remembering: compile a single step per fresh Python session and restart before trying another, since the examples reuse inner names and the compiler holds per-session state.
 
 ```python
 import torch
@@ -309,60 +318,74 @@ tflops = 2 * M * N * K / ms / 1e9
 print(f"Performance: {ms:.3f} ms, {tflops:.1f} TFLOPS")
 ```
 
-Steps 1 到 3 故意运行在较小规模（这里是 128×128，Step 3 是 256³），以便这些最初的 walkthrough 更容易跟上。{ref}`chap_gemm_advanced` 末尾的跨 step *End-to-End Result* 表采取相反做法：它在统一的 M=N=K=4096 大小下测量每个 step，包括这个 Step 1 算法，因此其 speedup ratio 可以直接比较。
+This short timing loop is sufficient for a smoke measurement, but it is not a complete experimental
+protocol. For reported results, follow {ref}`chap_benchmarking`: define the timing boundary, collect
+multiple samples, state the cache and clock policy, and separate unprofiled latency measurements from
+Proton or Nsight Compute analysis.
 
-### 单 Tile Kernel 的限制
+### Limits of the Single-Tile Kernel
 
-这个 kernel 是正确的，这正是 Step 1 的全部目的，但它只在非常窄的设置下正确。下面四个限制是故意内置的，后续优化路径会逐一解除它们：
+The kernel is correct, but it still has a narrow operating range:
 
-- 它只处理单个 K tile，所以无法对大的 K 做 contraction。
-- 它只处理单个输出 tile，所以 M 和 N 被固定为 128。
-- 它使用同步 GMEM -> SMEM copy，而不是 TMA。
-- 它不重叠数据移动和计算，所以二者从不同时运行。
+- It handles only a single K tile, so it cannot accumulate over a larger K dimension in chunks.
+- It handles only a single output tile, so M and N are pinned to 128.
+- It uses synchronous GMEM -> SMEM copies rather than TMA.
+- It does not overlap data movement with compute, so the two never run at once.
 
 ---
 
 (chap_k_loop)=
-## Step 2: K-Loop 累加
+## Step 2: K-Loop Accumulation
 
-第一个要移除的限制也是最小的限制。Step 1 只能处理单个宽度为 64 的 K tile，但真实矩阵会在更大的 K 上做 contraction。在 Step 2 中，我们保留单个输出 tile，但允许 K 跨越许多宽度为 64 的 chunk。
+We first remove the restriction on K. Step 1 handles only one K tile of width 64, while real matrices often have a much larger K dimension. Step 2 still computes one output tile, but K may now span several 64-wide chunks.
 
-想法很直接：每个 chunk 重复一次 load -> MMA -> wait 序列，并让每次 MMA 累加到同一个 TMEM slot 中。真正的工作其实在同步上。跨 iteration 复用一个 mbarrier 会引入本章第一个真正的正确性风险。如果代码跟踪了错误 phase，wait 可能在对应 MMA 真正结束 *之前* 返回，并悄悄破坏结果。下面的机制会准确展示它如何出错，以及如何避免。
+For each chunk, the kernel repeats `load -> MMA -> wait` and accumulates every MMA into the same TMEM location. `Tx.gemm_async` only issues the asynchronous MMA; when it returns, the Tensor Core may still be updating TMEM. The following `tcgen05.commit` associates completion of that MMA with `mma_bar`. Only after the accumulator update finishes does the hardware report an arrival on the barrier. `try_wait` waits for that completion signal, so its return confirms that the current chunk has been written to TMEM.
 
-> **本步骤改变的内容：Layout 复用**
-> - Scope：不变，仍然是单个 warpgroup。
-> - Layout/reuse：同一对 SMEM tile 和同一个 TMEM accumulator slot 会跨 K-loop 复用。不分配新 storage；operand tile 流过固定的一对 buffer，accumulator state 留在同一个 TMEM slot。
-> - Synchronization：复用的 MMA barrier 必须在每个 K chunk 上推进正确 phase，否则后续 wait 可能观察到更早的一次完成。
-> - Dispatch：不变。
+Every iteration reuses the same `mma_bar`. The barrier advances to a new phase after each completion, so `phase_mma` identifies the particular iteration being waited on. If this phase is tracked incorrectly, a wait can mistake the previous iteration's completion for the current MMA and silently corrupt the result.
 
-### K-Loop 机制
+> **Step 2 execution structure**
+> - Scope: unchanged, still a single warpgroup.
+> - Layout/reuse: the same SMEM tile pair and TMEM accumulator slot are reused across the K-loop. No new storage is allocated; the operand tiles stream through one fixed pair of buffers, and the accumulator state stays in one TMEM slot.
+> - Synchronization: the reused MMA barrier must advance through the right phase on every K chunk, or a later wait can observe an earlier completion.
+> - Dispatch: unchanged.
 
-Step 1 只在单个宽度为 64 的 K tile 上做 contraction；这里我们保留它的单个输出 tile，但让 K 按矩阵需要的长度运行。为了覆盖大于 64 的 K，我们按 `BLK_K=64` 的 chunk 遍历 K。每个 iteration 都把下一个 A 和 B 的 K-slice 加载到 SMEM，并发出 `Tx.gemm_async`。`accum` 标志把这些 chunk 缝合成一个 dot product：第一个 chunk 上 `accum=False` 初始化 TMEM accumulator，后续每个 chunk 上 `accum=True` 将该 chunk 的乘积加到已经位于 TMEM 的 running sum 中。
+### Accumulating Along K
 
-需要小心的是同步。我们为每次 MMA 完成复用同一个 mbarrier，安全复用的关键在于跟踪我们正在等待哪个 barrier phase。mbarrier 带有 1-bit phase，可以是 0 或 1，每次 expected arrival 到达时都会翻到另一个值。微妙之处在于 wait 条件本身：`try_wait(bar, phase)` 会阻塞，直到 barrier 的内部 phase *不同于* `phase` 参数。因此我们传入的参数必须命名我们期望离开的 phase，而不是等待到达的 phase：
+When `K > 64`, the kernel divides K into chunks of width `BLK_K=64`. Each iteration loads one K-slice from A and B, then issues `Tx.gemm_async`.
 
-| K iteration | wait 前的本地 `phase_mma` | `try_wait` 等待什么 | wait 后的本地更新 |
-|---|---:|---|---:|
-| 0 | 0 | barrier 翻到 1 | `phase_mma = 1` |
-| 1 | 1 | barrier 翻到 0 | `phase_mma = 0` |
-| 2 | 0 | barrier 翻到 1 | `phase_mma = 1` |
+The `accum` argument controls whether the MMA reads the existing accumulator from TMEM. The first chunk uses `accum=False` to write the initial partial sum. Every later chunk uses `accum=True` to add its product to the running result.
 
-单行 `phase_mma ^= 1` 正是让这张表保持诚实的地方。删掉它后，第二个 iteration 仍然调用 `try_wait(bar, 0)`，但 barrier 在第一次 MMA 后已经翻到 phase 1，于是 wait 看到不匹配并立即返回，而第二次 MMA 尚未完成。随后 kernel 读取半计算的 accumulator，报告错误答案，却没有任何报错。这类 bug 能完美 compile 和运行，也正因如此，phase 翻转值得如此关注。
+In each iteration, the selected thread follows `Tx.gemm_async` with `tcgen05.commit(mma_bar)`. The barrier leaves its current phase only after the MMA completes and reports its arrival. `phase_mma` records the phase that the current iteration must wait for:
 
-### 完整 Kernel
+| K iteration | `phase_mma` passed to `try_wait` | Barrier phase after MMA completes |
+|---|---:|---:|
+| 0 | 0 | 1 |
+| 1 | 1 | 0 |
+| 2 | 0 | 1 |
 
-下面的完整 kernel 只是把 K-loop 和 phase 翻转合入 Step 1。imports 与之前相同：
+`try_wait(bar, phase_mma)` returns after the barrier leaves the specified phase. After each successful wait, the kernel executes:
 
 ```python
+phase_mma ^= 1
+```
 
+This updates the wait value for the next MMA.
+
+Without the flip, the second iteration would still wait for phase 0. Because the barrier entered phase 1 after the first MMA, that wait could return immediately and allow the kernel to read the accumulator before the second MMA finishes.
+
+### Complete Kernel
+
+The Step 2 kernel keeps the structure of Step 1 and adds the K-loop and phase update described above. The imports are unchanged:
+
+```python
 import tvm
 from tvm.script import tirx as T
 from tvm.script.tirx import tile as Tx
-from tvm.tirx.cuda.operator.tile_primitive.tma_utils import tma_shared_layout, SwizzleMode
+from tvm.backend.cuda.tile_primitive.tma_utils import mma_shared_layout, SwizzleMode
 from tvm.tirx.layout import TileLayout, S, TLane, TCol, tid_in_wg
 ```
 
-它包在 `hgemm_v2(M, N, K)` 中。grid 仍然是 `[1, 1]`，因为我们仍然只计算一个输出 tile；增长的只有它的 K 范围：
+It is wrapped in `hgemm_v2(M, N, K)`. The grid is still `[1, 1]`, since we are still computing a single output tile; all that has grown is its K extent:
 
 ```python
 def hgemm_v2(M, N, K):
@@ -374,8 +397,8 @@ def hgemm_v2(M, N, K):
     BLK_M, BLK_N, BLK_K = 128, 128, 64
     K_TILES = K // BLK_K
 
-    A_layout = tma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))
-    B_layout = tma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))
+    A_layout = mma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))
+    B_layout = mma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))
 
     @T.prim_func
     def kernel(
@@ -407,8 +430,8 @@ def hgemm_v2(M, N, K):
         T.cuda.cta_sync()
 
         tmem = T.decl_buffer(
-        (128, 512), "float32", scope="tmem", allocated_addr=tmem_addr[0],
-        layout=TileLayout(S[(128, 512) : (1@TLane, 1@TCol)]))
+            (128, 512), "float32", scope="tmem", allocated_addr=tmem_addr[0],
+            layout=TileLayout(S[(128, 512) : (1@TLane, 1@TCol)]))
 
         phase_mma: T.int32 = 0
         m_st = T.meta_var(bx * BLK_M)
@@ -457,53 +480,64 @@ def hgemm_v2(M, N, K):
 ---
 
 (chap_spatial_tiling)=
-## Step 3: 空间 Tiling（Multi-CTA）
+## Step 3: Spatial Tiling (Multi-CTA)
 
-K-loop 处理了 contraction 维度，但 M 和 N 仍然固定在单个 128 x 128 tile 上。真实输出远大于一个 tile，所以 basic kernel 的最后一块是用许多 tile 同时覆盖 M 和 N。Step 3 启动一个 2D CTA grid，每个输出 tile 一个 CTA，让 GPU 并行计算所有 tile。示例使用 M=N=K=256，产生 2x2 的 tile grid，刚好足以让 indexing 不再平凡，又不会掩盖主要逻辑。
+Step 2 allows K to exceed 64, but it still requires `M=N=128` and therefore computes only one $128\times128$ output tile. Real GEMMs usually have larger M and N dimensions. Step 3 partitions the $M\times N$ output into $128\times128$ tiles and launches one CTA for each tile.
 
-> **本步骤改变的内容：Scope**
-> - Scope：一个 2D CTA grid，每个 CTA 拥有一个 128 x 128 输出 tile。
-> - Layout：不变；在 CTA 内部，这仍然是与 Step 2 相同的 SMEM/TMEM/register 路径。
-> - Dispatch：不变。
+The first two steps use a grid with one CTA. Because the output tiles are now arranged along both M and N, Step 3 uses a two-dimensional grid. A CTA's coordinate `(bx, by)` identifies the output tile row and column that it computes.
 
-### Grid 映射
+For example, with `M=N=256, K=256`, the output contains a $2\times2$ array of tiles. The grid therefore has shape $2\times2$ and contains four CTAs. Each CTA computes one output tile and runs the K-loop from Step 2 internally.
 
-grid shape 直接来自 tiling：每个 128 x 128 输出 tile 一个 CTA，所以总共需要 `[M // BLK_M, N // BLK_N]` 个 CTA。相比 Step 2，唯一真正的新工作是教每个 CTA 识别矩阵中哪一片是 *它的* slice。
+> **Step 3 execution structure**
+> - Scope: a 2D grid of CTAs, with each CTA owning one 128 x 128 output tile.
+> - Layout: unchanged; within a CTA, this is the same SMEM/TMEM/register path as Step 2.
+> - Dispatch: unchanged.
 
-CTA `(bx, by)` 拥有下面的输出区域：
+### Grid Mapping
 
-```text
-D[bx * BLK_M : (bx + 1) * BLK_M,
-  by * BLK_N : (by + 1) * BLK_N]
-```
-
-为了产生它，CTA 的 K-loop 会反复加载自己在 A 的 row band 和 B 的 column band 对应的 K-slice：
+The grid shape is:
 
 ```text
-A[bx * BLK_M : (bx + 1) * BLK_M, k : k + BLK_K]
-B[by * BLK_N : (by + 1) * BLK_N, k : k + BLK_K]
+[M // BLK_M, N // BLK_N]
 ```
 
-这个 indexing 直接来自 `D = A @ B.T` 约定：`bx` 选择 A 和 D 的行，而 `by` 选择 B 的行，这些行在应用转置后成为 D 的列。
+For CTA `(bx, by)`, define:
 
-每个 CTA 一个 tile 是最简单可行的映射，但也很浪费。同一行中的每个 CTA 都会从 GMEM 重新加载同样的 A tile，同一列中的每个 CTA 都会重新加载同样的 B tile，因此没有复用相邻 CTA 已经拉入的数据。我们暂时保留这种浪费；persistent scheduling（{ref}`chap_gemm_async` 中的 Step 6）会回到这里，并让这些共享 operand 在 L2 中保持 hot。
+```text
+m_st = bx * BLK_M
+n_st = by * BLK_N
+```
 
-**用你的 agent 试一试**：在 `M=N=K=256`、`BLK_M=BLK_N=128`、`BLK_K=64` 时，让它追踪 CTA `(1, 0)` 和 CTA `(0, 1)`。对每个 CTA，列出 `m_st`、`n_st`、每个 K iteration 加载的 A 和 B slice，以及写入的 D 区域。由于 kernel 计算的是 `D = A @ B.T`，哪些 B 行会成为 D 列？
+The CTA computes:
 
-### 完整 Kernel
+```text
+D[m_st : m_st + BLK_M, n_st : n_st + BLK_N]
+```
 
-这个 kernel 再次基于 Step 2，这次只有两个变化：grid shape 和 per-CTA offset。内部 K-loop 和 writeback 不变。imports 相同：
+At each K iteration, it loads:
+
+```text
+A[m_st : m_st + BLK_M, k : k + BLK_K]
+B[n_st : n_st + BLK_N, k : k + BLK_K]
+```
+
+These indices follow from `D = A @ B.T`: `bx` selects rows of A and D, while `by` selects rows of B. After `B.T`, those rows correspond to columns of D.
+
+CTAs with the same `bx` read the same A tiles, while CTAs with the same `by` read the same B tiles. This version does not explicitly share those tiles across CTAs.
+
+### Complete Kernel
+
+The kernel is once again Step 2, this time with just two changes: the grid shape and the per-CTA offsets. The inner K-loop and the writeback are untouched. The imports are the same:
 
 ```python
-
 import tvm
 from tvm.script import tirx as T
 from tvm.script.tirx import tile as Tx
-from tvm.tirx.cuda.operator.tile_primitive.tma_utils import tma_shared_layout, SwizzleMode
+from tvm.backend.cuda.tile_primitive.tma_utils import mma_shared_layout, SwizzleMode
 from tvm.tirx.layout import TileLayout, S, TLane, TCol, tid_in_wg
 ```
 
-grid 变成 `[M // BLK_M, N // BLK_N]`，而不是 `[1, 1]`；load 和 store 现在都按 CTA 自己的 `m_st` 和 `n_st` 加上 offset：
+The grid becomes `[M // BLK_M, N // BLK_N]` rather than `[1, 1]`, and the loads and stores are now offset by the CTA's own `m_st` and `n_st`:
 
 ```python
 def hgemm_v3(M, N, K):
@@ -515,8 +549,8 @@ def hgemm_v3(M, N, K):
     BLK_M, BLK_N, BLK_K = 128, 128, 64
     K_TILES = K // BLK_K
 
-    A_layout = tma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))
-    B_layout = tma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))
+    A_layout = mma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))
+    B_layout = mma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))
 
     @T.prim_func
     def kernel(
@@ -549,8 +583,8 @@ def hgemm_v3(M, N, K):
         T.cuda.cta_sync()
 
         tmem = T.decl_buffer(
-        (128, 512), "float32", scope="tmem", allocated_addr=tmem_addr[0],
-        layout=TileLayout(S[(128, 512) : (1@TLane, 1@TCol)]))
+            (128, 512), "float32", scope="tmem", allocated_addr=tmem_addr[0],
+            layout=TileLayout(S[(128, 512) : (1@TLane, 1@TCol)]))
 
         phase_mma: T.int32 = 0
 
@@ -595,8 +629,8 @@ def hgemm_v3(M, N, K):
     return kernel
 ```
 
-## 练习
+## Exercises
 
-1. 在 Steps 1-3 中，`Tx.copy` 会在 MMA 之前把 A 和 B tile 移入 SMEM。为什么 kernel 需要在 `Tx.gemm_async` 读取这些 SMEM tile 之前调用 `T.cuda.cta_sync()`？
-2. 在 Step 2 中，如果从 K-loop 中移除 `phase_mma ^= 1`，会发生什么？kernel 会等待每一次 MMA，还是后续某次 wait 可能过早通过？
-3. 对 M=N=4096 且 BLK_M=BLK_N=128，Step 3 会启动多少个 CTA？哪些 operand tile 在逻辑上会被相邻 CTA 复用，而 Step 3 是否利用了这种复用？
+1. In Steps 1-3, `Tx.cta.copy` moves A and B tiles into SMEM before MMA. Why does the kernel need `T.cuda.cta_sync()` before `Tx.gemm_async` reads those SMEM tiles?
+2. In Step 2, what happens if `phase_mma ^= 1` is removed from the K-loop? Does the kernel wait for every MMA, or can a later wait pass too early?
+3. For `M=N=4096` and `BLK_M=BLK_N=128`, what is the Step 3 grid shape, and how many CTAs does it launch? For CTA `(bx, by)`, which other CTAs independently read the same A tiles, and which independently read the same B tiles? Does the current kernel explicitly share that data?

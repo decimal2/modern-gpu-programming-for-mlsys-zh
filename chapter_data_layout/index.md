@@ -1,168 +1,566 @@
 (chap_data_layout)=
-# 数据布局及其记法
+# Data Layout and Its Notation
 
-:::{admonition} 概览
+:::{admonition} Overview
 :class: overview
 
-- *数据布局（data layout）* 把张量的逻辑索引映射到物理位置，并决定 coalescing、bank conflict，以及某个引擎能否读取一个 tile。
-- 本书用一种记法书写 layout：`S[(shape) : (strides)]`，其中包含命名轴（`@laneid`、`@TLane` 等），并用 replication 项 `R[...]` 表示 broadcast 或复制的数据。
-- Swizzle 是一种地址的 XOR 重映射，用于消除 shared-memory bank conflict。
+- A **data layout** maps a tensor's logical indices to physical locations. This mapping determines not only whether the program reads the correct data, but also whether global-memory accesses coalesce, whether shared-memory accesses encounter bank conflicts, and whether a tile has the format required by a particular hardware unit.
+- The Shape-Stride model defines this mapping with a shape and a set of strides. Tiling uses the same model after splitting the original indices into more coordinates. Named axes extend physical locations to TMEM, warp lanes, and registers, while replication and offset represent data copies and fixed translations.
+- A swizzle rearranges shared-memory addresses without changing the logical shape of a tile. For a matching element width, alignment, and access pattern, an XOR swizzle can distribute accesses across memory banks and avoid bank conflicts.
 :::
 
-同一组数字，如果以不同物理排列写入内存，在同一块 GPU 上的运行速度可能相差一个数量级。
+Computations over the same values can differ in performance by an order of magnitude on the same GPU
+depending only on how those values are physically arranged in memory.
 
-原因是张量的逻辑索引并不说明它的字节实际位于哪里。硬件对这种放置方式高度敏感：它决定 32 个 lane 的 load 是合并成一次 transaction，还是散成 32 次；决定它们的地址会落在不同 memory bank，还是冲突并被串行化；甚至决定一个 tile 是否匹配 Tensor Core 能读取的字节排列。
+A tensor's logical indices do not say where its bytes are actually stored. The hardware is highly
+sensitive to that placement. Depending on the access pattern, it determines whether loads from 32
+lanes can be coalesced into one transaction or must be split across as many as 32, whether addresses land in different memory banks or collide and
+serialize, and whether a tile has a byte arrangement that a Tensor Core can read.
 
-机器学习程序通常用逻辑 shape 描述张量。**数据布局（data layout）** 补上缺失的物理部分：它说明具有逻辑索引 `(i, j, …)` 的元素位于何处，无论是在内存、寄存器，还是某种其他硬件存储中。
+Machine learning programs usually describe a tensor by its logical shape. A **data layout** supplies
+the missing physical information: it says where the element at logical index `(i, j, …)` resides,
+whether in memory, in a register, or in another hardware storage space.
 
-本章介绍现代 GPU 编程中出现的主要 layout。为了让讨论可控，我们发展一种紧凑的 **记法（notation）**，用它描述机器学习系统会遇到的多种情况。最后我们讨论 **swizzling**，也就是让对同一个 tile 的按行和按列访问同时高效的机制。
+We begin with the Shape-Stride model and then extend the same notation to TMEM, register fragments,
+and multi-GPU layouts. The chapter ends with **swizzling**, which rearranges addresses to improve both
+row-wise and column-wise access to the same tile.
 
-## Shape–Stride 模型
+## The Shape-Stride Model
 
-在进入 GPU 专用 layout 之前，值得从最简单的 layout 开始，因为本章其余内容都建立在它之上。从根本上说，一个 layout 只有两部分：一个 **shape** 和一组匹配的 **strides**。我们把这一对写作 `S[(shape) : (strides)]`；要找到一个逻辑索引所在的位置，只需把该索引与 strides 做点积。例如，一个 row-major 4×4 矩阵如下：
+Before introducing GPU-specific layouts, we start with the Shape-Stride model. A **shape** gives the
+size of each tensor dimension. The corresponding **strides** say how many physical elements to move
+when a logical index increases by one along each dimension. We write the pair as
+`S[(shape) : (strides)]`. The physical position of a logical index is the dot product of the index
+and the strides. For example, a row-major `4×4` matrix is:
 
 ```text
-S[(4, 4) : (4, 1)]        addr(i, j) = i·4 + j·1
+S[(4, 4) : (4, 1)]
+
+addr(i, j) = i·4 + j·1
 ```
 
-这不过是经典的 shape/stride 模型，用紧凑方式写出（是 CuTe 记法的 row-major 简化版），后续一切都建立在它之上。
-
-事实上，你几乎肯定已经用过这个模型。任何写过 PyTorch 或 NumPy 的人都用过，因为这些库中的张量*正是*一个 shape 加上一组基于扁平 storage buffer 的 stride：
+PyTorch and NumPy tensors already use this model: a flat storage buffer together with `shape` and
+`strides` metadata that describes how to interpret the storage.
 
 ```python
 import torch
+
 t = torch.arange(12).reshape(3, 4)
 t.shape        # torch.Size([3, 4])
 t.stride()     # (4, 1)        ← exactly S[(3, 4) : (4, 1)]
 ```
 
-一旦你这样看待张量，就会明白为什么许多 “reshape” 操作根本不会触碰数据。它们只是重写 strides，并返回同一 storage 上的一个 **view**；最清楚的例子是 transpose 或 permute：
+The underlying storage of `t` remains one-dimensional:
+
+```text
+[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+```
+
+Here, `t` uses `S[(3, 4) : (4, 1)]`: each row occupies four consecutive elements, and adjacent
+columns are adjacent in storage. Many view-producing operations need only change the `shape` and
+`strides`; they do not rearrange the elements. For a two-dimensional tensor, for example,
+`permute(1, 0)` is equivalent to `t.T`:
 
 ```python
 tt = t.permute(1, 0)               # or t.T
 tt.shape                           # torch.Size([4, 3])
 tt.stride()                        # (1, 4)        ← strides swapped, no data moved
-tt.data_ptr() == t.data_ptr()      # True, same bytes
+tt.untyped_storage().data_ptr() == t.untyped_storage().data_ptr()
+                                   # True, still the same underlying storage
 ```
 
-这里 `t.permute(1, 0)` 是在*同一块*内存上的 `S[(4, 3) : (1, 4)]`：transpose 纯粹是 stride 的变化，没有移动任何一个字节。对 contiguous tensor 做 `reshape` 或 `view` 时也是同样故事：旧 storage 之上的新 shape 和新 strides。（NumPy 行为相同；唯一差别是它的 `.strides` 以字节而不是元素计数。）
-
-这正是 layout 在 GPU 上的工作方式，本章剩余部分实际上都是同一个思想的一系列变体：一个 tile 的映射（无论映射到内存，还是通过稍后引入的命名轴映射到 lane 和寄存器）是在固定 buffer 上的一条 stride 规则，因此重排一个 tile 通常是改变 *layout*，而不是复制。尽管如此，我们应当谨慎看待这种推理的边界。zero-copy 的故事对单个线性地址空间上的逻辑 view 很干净；在 GPU 上，它只有在新 view 与现有字节排列和所有权安排兼容时才适用。一旦你改变哪个 thread 或寄存器拥有某个元素，或改变 SMEM swizzle，通常就需要真实的数据移动：load、store、shuffle、`ldmatrix`、transpose。
+The transposed view uses `S[(4, 3) : (1, 4)]`, so the address offset of `tt[i, j]` is
+`i·1 + j·4`, exactly the location of `t[j, i]`. Calling `view` on a contiguous tensor, or calling
+`reshape` when the existing layout is compatible, works the same way. NumPy follows the same model,
+except that its `.strides` are measured in bytes rather than elements.
 
 ## Tile Layout
 
-到目前为止，我们描述的是整个张量的 layout。然而，GPU kernel 很少一次性操作整个矩阵；它们处理更小的 tile，这些 tile 会由硬件的不同部分加载、变换和计算。好消息是，tiling 不需要新概念。它仍然只是一个 layout，只是现在多写几个维度。把一个 8×8 矩阵切成 2×4 tile，我们得到一个 4-D layout，其坐标为 `(tile_row, row_in_tile, tile_col, col_in_tile)`，strides 的选择使每个 tile 保持连续：
+GPU kernels rarely process a full matrix at once. They usually divide it into smaller tiles. For
+example, we can divide an `8×8` matrix into `2×4` tiles, store the tiles in row-major order, and also
+store the elements within each tile in row-major order.
+
+The figure below first shows this arrangement in the logical matrix and in physical memory.
+
+```{raw} html
+<iframe src="../demo/tiled_layout.html?v=tile-order-20260709" title="Tile layout: interactive address computation" loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+```
+
+### Expressing Tiling as a Layout Function
+
+Describing the arrangement above requires both the tile's position in the matrix and the element's
+position within that tile. Start with logical matrix coordinates `(i, j)` and flatten them according
+to the original `8×8` shape:
+
+```text
+x = i·8 + j
+```
+
+After dividing the matrix into `2×4` tiles, the row coordinate splits into four tile rows and two
+rows within each tile. The column coordinate splits into two tile columns and four columns within
+each tile. The shape used to decompose `x` is therefore:
+
+```text
+(4, 2, 2, 4)
+```
+
+The layout unflattens `x` according to this shape:
+
+```text
+(c0, c1, c2, c3) = unflatten(x; 4, 2, 2, 4)
+
+c0 = x // 16
+c1 = (x // 8) % 2
+c2 = (x // 4) % 2
+c3 = x % 4
+```
+
+Substituting `x = i·8 + j` gives:
+
+```text
+c0 = i // 2    = tile_row
+c1 = i % 2     = row_in_tile
+c2 = j // 4    = tile_col
+c3 = j % 4     = col_in_tile
+```
+
+We next map these four coordinates to a physical address. Each tile contains `2×4=8` elements, each
+tile row contains two tiles, and each row within a tile contains four contiguous elements. Therefore:
+
+$$
+\begin{aligned}
+f_D(x)
+&=(c_0\cdot2+c_2)\cdot8+c_1\cdot4+c_3\\
+&=c_0\cdot16+c_1\cdot4+c_2\cdot8+c_3\cdot1.
+\end{aligned}
+$$
+
+The resulting layout is:
 
 ```text
 S[(4, 2, 2, 4) : (16, 4, 8, 1)]
 ```
 
-逻辑 `(i, j)` 先变成 `(i//2, i%2, j//4, j%4)`，再经过 strides。值得注意的是，这个记法表达 tiling 时完全不需要任何特殊的 “tile” 概念：它仍是前面的 shape–stride 模型，只是把索引拆成 outer 和 inner 坐标。
+Click any cell in the figure above to compare its tile coordinates and physical address with the
+unflattening process and $f_D(x)$.
 
-下面的交互式可视化展示了一个逻辑矩阵索引如何被分解为 tile 坐标，然后映射到物理地址。
+### The General Layout Function
 
-```{raw} html
-<iframe src="../demo/tiled_layout.html" title="Tile layout: interactive address computation" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+The same calculation extends to a general Shape-Stride layout:
+
+```text
+S[(e0, e1, ..., en-1) : (s0, s1, ..., sn-1)]
 ```
-*交互：点击一个单元格，查看它的 tiled index 和 address。*
 
-## 命名轴
+For a flat logical index $x$, first unflatten it according to the shape:
 
-到目前为止，`S[...]` 中的每个 stride 都表示线性内存中的一个 offset，我们也把 address 当作那里的一处位置。但在 GPU 上，数据可以位于不止一种地方：除了内存，一个 tile 还可能分布在 warp lane、thread register，或 TMEM lane 和 column 之中。为了统一描述这些情况，我们用 **命名轴（named axes）** 扩展记法。思路是让每个 stride 系数携带一个 axis tag，说明它沿哪个空间移动：`@m` 表示普通内存，`@laneid` 表示 warp lane，`@reg` 表示寄存器，`@warpid` 表示 warp，`@TLane` / `@TCol` 表示 TMEM 坐标。有了这些 tag，一个 layout 就不仅能描述数据在内存中的位置，还能描述它如何分布到操作它的硬件资源上。
+$$
+(c_0,c_1,\ldots,c_{n-1})
+=\operatorname{unflatten}(x;e_0,e_1,\ldots,e_{n-1}).
+$$
 
-一旦显式写出内存 tag，内存中一个 row-major 8×16 tile 就只是：
+Then take the dot product of those coordinates and the strides:
+
+$$
+f_D(x)=\sum_{k=0}^{n-1}c_k s_k.
+$$
+
+The shape determines how $x$ is decomposed into coordinates, while the strides determine how those
+coordinates map to a physical location. The tile layout above is the result of choosing shape
+`(4, 2, 2, 4)` and strides `(16, 4, 8, 1)`.
+
+## Named Axes: From Linear Addresses to Physical Coordinates
+
+The layouts above map every element to a linear memory address. Some GPU storage spaces, however,
+require more than one coordinate to identify a physical location. TMEM and register fragments are
+two direct examples.
+
+### The Two-Dimensional TMEM Address Space
+
+Blackwell TMEM is inherently two-dimensional. Each CTA has 128 lane rows and up to 512 32-bit
+columns. A position in TMEM therefore requires both a lane coordinate and a column coordinate.
+
+![TMEM uses a two-dimensional address space with 128 TLane rows and up to 512 TCol columns; the accumulator shown occupies a 128×256 region](../img/tmem_grid.png)
+
+A single linear memory axis cannot distinguish these dimensions. We use `@TLane` and `@TCol` for the
+TMEM lane and column axes. A `128×256` accumulator tile, for example, can be written as:
+
+```text
+S[(128, 256) : (1@TLane, 1@TCol)]
+
+(row, col) = unflatten(x; 128, 256)
+f_D(x) = row@TLane + col@TCol
+```
+
+Here, $f_D(x)$ no longer returns one integer address. It returns both `TLane=row` and `TCol=col`.
+Ordinary linear memory, by contrast, has one address axis, `@m`. Making that tag explicit, a
+row-major `8×16` memory tile is:
 
 ```text
 S[(8, 16) : (16@m, 1@m)]
+
+(row, col) = unflatten(x; 8, 16)
+f_D(x) = (row·16 + col)@m
 ```
 
-当 layout 描述的是数据*跨 thread 分布*，而不是铺在线性内存中时，这些 tag 就开始发挥作用。以 `S[(8, 4, 2) : (4@laneid, 1@laneid, 1@reg)]` 为例：它不是指向线性内存，而是把行和列映射到 lane ID 以及每个 lane 的寄存器。这里的 `laneid` 表示 warp 内的 warp lane index，即 `thread_index % warp_size`。这正是你会在 {ref}`chap_layout_generations` 中看到的 tensor-core register fragment。
+### Register Fragment
 
-下面的交互式可视化展示了一个 layout 如何把张量元素分布到 warp lane 和每个 lane 的寄存器上，而不是放在线性内存中。
+Named axes also arise in the register fragments used by Tensor Cores. Consider an m8n8-style
+fragment. Logically, it contains an `8×8` tile with 64 elements. Physically, those elements are
+distributed across the 32 lanes of a warp, so each lane holds two fragment slots.
+
+A lane ID alone is therefore not enough to identify an element. Its physical location has two parts:
+which lane owns it and which fragment slot it occupies within that lane. For this layout:
+
+```text
+laneid = row·4 + col//2
+reg    = col%2
+```
+
+The figure below shows how the `8×8` tile is distributed across warp lanes and registers.
 
 ```{raw} html
 <iframe src="../demo/thread_register.html" title="Thread + register layout via named axes" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 ```
-*交互：一个基于 `@laneid` 和 `@reg` 的 layout；点击一个单元格，查看哪个 lane/register 持有它。*
 
-## Distributed Layout
+Click cell 43 at row `r5`, column `c3` in the `Logical 8×8 Matrix` on the left. The figure shows that
+logical element `(5, 3)` is owned by lane 21 and occupies fragment slot 1 in that lane.
 
-命名轴之所以有用，是因为它们让我们能统一描述系统许多层级上的放置方式，包括*跨整个设备*的放置。我们刚刚用它们描述了单个 GPU 内的 lane 和寄存器，但同样思想可以向外延伸：`@gpuid_x` 和 `@gpuid_y` 等轴可以表示数据位于 GPU mesh 中的何处，有了它们，这种记法就能捕获分布式训练和推理中出现的 sharding pattern。轴还没有捕获的一件事是 *replication*，也就是数据被复制到多个位置。因此我们加入记法 `R[n : stride]`，其中 `R` 标记 replicated dimension。例如，`R[2 : 1@gpuid_x]` 描述沿 `@gpuid_x` 轴的 replication。把两者放在一起，一个表达式就能同时把张量 shard 到 2×2 GPU mesh 上，并沿一个轴复制：
+We represent these two coordinates with `@laneid` and `@reg`. The `@laneid` axis is the lane ID
+within a warp; `@reg` is the fragment slot local to that lane. Here, `@reg` is a lane-local
+coordinate in the layout. A specific instruction may still pack multiple low-precision elements
+into one 32-bit hardware register.
+
+The `8×8` tile can be written as:
 
 ```text
-S[(2, 4, 8) : (1@gpuid_y, 8@m, 1@m)] + R[2 : 1@gpuid_x]
+S[(8, 4, 2) : (4@laneid, 1@laneid, 1@reg)]
+
+(c0, c1, c2) = unflatten(x; 8, 4, 2)
+             = (row, col//2, col%2)
+
+f_D(x) = (c0·4 + c1)@laneid + c2@reg
 ```
 
-下面的 demo 在一个小 GPU mesh 上展示了这种 partition-and-replication 组合模式。点击任意单元格可以查看哪个设备持有它，并观察 `@gpuid_x` replication 如何在配对设备上放置相同副本；按钮可以在 fully-sharded、shard + replica 和 shard + offset layout 之间切换。
+## Replication and Offset
 
-```{raw} html
-<iframe src="../demo/tile_distributed.html" title="Distributed layout across a GPU mesh" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+### Broadcasting Scale Factors Across Warps in TMEM
+
+Block-scaled MMA is not a specific data type. It is a family of low-precision MMA operations that
+use per-block scale factors. Common Blackwell formats include MXFP8 and NVFP4. For the local block
+scaling discussed here, MXFP8 shares one E8M0 scale factor across every 32 elements along K, while
+NVFP4 shares one E4M3 scale factor across every 16 E2M1 FP4 elements.
+
+The underlying idea is the same in either case: divide A and B along K into scale blocks and assign
+one scale factor to each block. If each scale block contains `K_blk` elements along K, the block
+containing element `k` is:
+
+```text
+sfk = k // K_blk
 ```
-*交互：一个分布在 2×2 GPU mesh 上的 layout；点击一个单元格，查看哪个设备持有它。*
 
-### Kernel 内 Replication Pattern：TMEM 中的 Scale Factor
+Mathematically, block-scaled MMA is equivalent to scaling the A and B elements by their corresponding
+scale factors before performing the matrix multiply-accumulate:
 
-我们刚刚为 GPU mesh 引入的 replication dimension `R[...]` 并不只和多设备有关。同一个构造也可以描述完全发生在单个 kernel 内部的事情：硬件*跨 lane broadcast* 的数据。Blackwell 的 block-scaled MMA（{ref}`chap_layout_generations`）就是一个好例子。它的 scale factor 位于 TMEM 中，其中一个 128 行 scale vector 只存储在 **32 个 TMEM lane** 中，逻辑行 `r` 进入 TMEM lane `r % 32`，而 `r // 32` 沿 column 方向展开。这 32 个已存储的 TMEM lane 随后会**沿 TMEM `TLane` 轴被复制**，从 32 个扩展到 128 个 TMEM lane，使 reading warpgroup 的四个 warp 各自在自己的 32-lane TMEM window 中找到一份副本。这是 `warpx4` broadcast，我们用 replication dimension 来书写它。读取本身由这些 warp 的 thread 执行：
+```text
+A_real[m, k] = A_low[m, k] · SFA[m, k // K_blk]
+B_real[k, n] = B_low[k, n] · SFB[n, k // K_blk]
+D = C + A_real × B_real
+```
+
+`SFA[m, sfk]` is the scale factor for row `m` of A and K-scale block `sfk`; `SFB[n, sfk]` is the
+corresponding factor for column `n` of B.
+
+The following NVFP4 SFA example shows how these scale factors are placed in TMEM. It uses
+`M = 128` and `SF_K = 4`. Each scale factor occupies one byte, so the logical `128×4` SFA contains:
+
+```text
+128 rows × 4 bytes/row = 512 bytes
+```
+
+The `tcgen05.cp.32x128b.warpx4` instruction that moves this data has a `.32x128b` base shape:
+32 local lanes, with 128 bits, or 16 bytes, per lane. Its base tile therefore also contains:
+
+```text
+32 local lanes × 16 bytes/lane = 512 bytes
+```
+
+The sizes match exactly. The base tile has only 32 lane positions, however, so the 128 values of
+`m` cannot each occupy a separate lane. Instead, split `m` into:
+
+```text
+local_lane = m % 32
+Mgroup     = m // 32
+```
+
+`local_lane` selects one of the 32 lanes, while `Mgroup` selects a TCol on that lane. For a fixed
+local lane `l`, the four groups of SFA rows are placed side by side:
+
+```text
+TCol 0: SFA[l,      0:4]
+TCol 1: SFA[l + 32, 0:4]
+TCol 2: SFA[l + 64, 0:4]
+TCol 3: SFA[l + 96, 0:4]
+```
+
+Each SFA row contains four one-byte scale factors, exactly filling one 32-bit TCol cell. The
+`sfk = 0…3` coordinate selects a byte within that cell. The complete packing rule is therefore:
+
+```text
+local_lane = m % 32
+Mgroup     = m // 32
+TCol       = Mgroup
+byte       = sfk
+
+byte_offset = TCol·4 + byte
+```
+
+For example, `SFA[64, 2]` has `local_lane = 0` and `Mgroup = 2`, so it occupies byte 2 of TCol 2
+on local lane 0. `SFA[0, 2]`, `SFA[32, 2]`, `SFA[64, 2]`, and `SFA[96, 2]` all use local lane 0,
+but occupy TCols 0, 1, 2, and 3 respectively. They do not share a TMEM cell.
+
+At this point, one complete `128×4` SFA has been packed into a 32-lane base tile. A block-scaled
+`tcgen05.mma` reads TMEM through four 32-lane partitions and expects every partition to provide
+the complete scale-factor tile at the same local-lane, TCol, and byte positions. The
+[PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#tcgen05-mma-block-scaling)
+therefore requires both SFA and SFB to be duplicated across all four partitions:
+
+```text
+partition 0: TLane 0…31
+partition 1: TLane 32…63
+partition 2: TLane 64…95
+partition 3: TLane 96…127
+```
+
+The `.warpx4` qualifier multicasts the packed base tile into those four partitions. If `p = 0…3`
+is the partition index, the physical Lane coordinate is:
+
+```text
+TLane = local_lane + 32·p
+```
+
+The TCol and byte coordinates remain unchanged. `SFA[64, 2]` therefore appears at
+`(TLane, TCol, byte)` coordinates `(0,2,2)`, `(32,2,2)`, `(64,2,2)`, and `(96,2,2)`.
+
+Two unrelated groups of four appear here. The four `Mgroup` values pack the 128 logical `m` rows
+along TCol. The four partitions are physical copies of that packed tile along TLane. The
+interactive figure shows both directions.
+
+SFB follows the same hardware rule, with B's column index `n` replacing A's row index `m`. For
+example, when `N = 128` and `SF_K = 4`, its base packing uses `local_lane = n % 32`,
+`TCol = n // 32`, and `byte = sfk`; `.warpx4` then copies it into all four 32-lane partitions.
+
+### Representing Multiple Physical Locations with Replication
+
+The function $f_D(x)$ defined above returns only one location for logical element $x$; it cannot
+represent the additional copies created by `.warpx4`. We therefore append `R[shape : strides]` to
+the base layout. For example, `R[n : s@axis]` introduces an independent replica coordinate
+`r = 0…n-1` and produces an offset of `r·s@axis`.
+
+For the TMEM example, the four copies along the `TLane` axis are:
 
 ```text
 S[(32, …) : (1@TLane, …)] + R[4 : 32@TLane]
 ```
 
-这会以 32 个 TMEM lane 为 stride 产生四个 replica：TMEM lane `l`、`l+32`、`l+64` 和 `l+96` 都持有同一个 scale。和前面一样，replication dimension 不携带新数据；它只是说明“同一个值位于四个 TMEM-lane 位置”，就像刚才 `@gpuid_x` 把一行 broadcast 到 GPU mesh 中一样。
+In `R[4 : 32@TLane]`, `r` takes the values `0`, `1`, `2`, and `3`, producing `TLane` offsets of
+`0`, `32`, `64`, and `96`. The replication term does not add new logical data; it records the
+physical locations of the copies.
 
-下面的交互式 demo 同时展示两个步骤：紧凑 packing 到 32 个 TMEM lane，然后通过 `warpx4` broadcast 扩展到 128 个 reading lane。
+The figure below shows how SFA is packed into one 32-lane base tile and how `.warpx4` copies that
+tile into the four TMEM partitions.
 
 ```{raw} html
-<iframe src="../demo/sf_tmem.html" title="Scale factors in TMEM: packing and warpx4 replication" loading="lazy"
-        style="width:100%; min-width:1040px; height:560px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+<iframe src="../demo/sf_tmem.html?v=tcol-subcolumn-20260710" title="Scale factors in TMEM: packing and .warpx4 broadcast" loading="lazy"
+        style="width:100%; height:560px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 ```
-*交互：点击一个 scale factor `SFA[m, sf]`；它会在 lane `m mod 32`、column `(m // 32)·4 + sf` 处 pack 进 TMEM，然后沿 `TLane` 轴 `warpx4` broadcast 到四个 lane copy（`l`、`l+32`、`l+64`、`l+96`），每个 warp 的 32-lane window 各有一份。*
 
-每个 column 内的字节 packing（`scale_vec` 1X/2X/4X 模式）和 `cta_group::2` split 会在 {ref}`chap_layout_generations` 中介绍。
+Click any SFA cell to inspect its position in the 32-lane base tile and its location in each of the
+four TMEM partitions after `.warpx4`.
 
-已经熟悉 CuTe 的读者，可以把本章记法看作它的 row-major 变体，并扩展了显式的硬件命名轴和专用 replication 结构。
+### Replication and Offset in a GPU Mesh
+
+The same replication structure can describe a multi-GPU layout. A **GPU mesh** arranges multiple
+GPUs along one or more logical device axes. A `2×2` GPU mesh contains four GPUs, each identified by
+coordinates `(@gpuid_x, @gpuid_y)`.
+
+First define a base layout sharded along `@gpuid_y`:
+
+```text
+base = S[(2, 4, 8) : (1@gpuid_y, 8@m, 1@m)]
+```
+
+Call the three logical coordinates `(y, row, col)`. In the base layout, element `(1, 2, 3)` maps to:
+
+```text
+gpuid_y = 1
+m = 2·8 + 3 = 19
+```
+
+Adding replication gives:
+
+```text
+base + R[2 : 1@gpuid_x]
+
+Element (1, 2, 3) → devices {(0, 1), (1, 1)}, local offset = 19
+```
+
+The term `R[2 : 1@gpuid_x]` places the element at both `gpuid_x = 0` and `gpuid_x = 1`. A fixed
+offset behaves differently:
+
+```text
+base + O[1@gpuid_x]
+
+Element (1, 2, 3) → device (1, 1), local offset = 19
+```
+
+This offset translates the base location by one position along `@gpuid_x`; it does not create a
+copy. The figure below compares these two cases with a fully sharded layout. Use the controls to
+switch among fully sharded, shard + replica, and shard + offset.
+
+```{raw} html
+<iframe src="../demo/tile_distributed.html?v=offset-o-20260710" title="Distributed layout across a GPU mesh" loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+```
+
+Click any cell to see which devices hold the corresponding logical element.
 
 ## Swizzle Layout
 
-本章的最后一种 layout 是为了解决一个具体硬件问题。GPU 上的 shared memory 被组织成 memory bank，不同 lane 落在不同 bank 上时访问最快。当多个 lane 转而访问*同一个* bank 内的不同地址时，硬件只能把它们串行化，我们就会付出 **bank conflict** 的代价。
+The final layout in this chapter addresses bank conflicts in shared memory.
 
-在张量程序中，这很难避免，因为内存访问不是纯线性顺序。处理矩阵时，我们经常需要读取同一个 tile 的 row slice 和 column slice，这造成了真正的张力：对按行访问高效的 layout 往往会让按列访问产生 bank conflict，而偏向列的 layout 又会伤害按行访问。**Swizzling** 就是为打破这种张力而设计的技术。
+Modern NVIDIA GPUs divide shared memory into 32 memory banks. Successive 32-bit words map to
+successive banks. For the bank width used in this chapter, the bank for a byte address `addr` is:
 
-swizzle 背后的思路是对地址映射做置换，通常是让 column index 与 row 做 XOR，使得*行访问和列访问*最终都分散到不同 bank 上。它提供的 conflict-free 保证是有条件的：只对匹配的元素宽度、swizzle mode 和访问模式（也就是某个引擎 descriptor 所期望的模式）成立，而不对任意元素宽度或对齐方式成立。
+```text
+bank = (addr // 4) % 32
+```
 
-下面第一个交互式 demo 让这一点更具体。点击一个 column index，观察每个元素落在哪个 bank：左侧的普通 row-major tile 中，一个 column 会把全部八个元素汇入同一个 bank，因此 read 被串行化为八个 cycle；右侧的 XOR-swizzled layout 中，同一 column 被分散到八个不同 bank，因此一个 cycle 就能读完。
+If accesses in the same processing batch target different addresses in one bank, the hardware must
+serialize them. This is a bank conflict. If multiple lanes read the same address, the hardware can
+broadcast the word to those lanes without a conflict.
+
+A warp instruction may be split into several processing batches according to its access width.
+Nsight Compute calls each batch a **wavefront**. For a contiguous, aligned access, one wavefront can
+move at most 128 bytes: 4 bytes from each of the 32 banks. A 4-byte access per lane therefore places
+all 32 lanes in one wavefront; an 8-byte access uses groups of 16 lanes, and a 16-byte access uses
+groups of eight. Bank conflicts are evaluated only within a wavefront. For example, during an
+8-byte access, lanes 0 and 16 do not conflict with each other even if they access the same bank,
+because they belong to different wavefronts.
+
+Tensor programs often access the same tile in more than one direction. Matrix code may read a
+contiguous row at one point and extract a column at another. A simple layout usually favors only one
+of these patterns. In a row-major tile, adjacent elements in a row have consecutive addresses and
+usually spread across different banks. Adjacent elements in a column are separated by a row stride.
+If that stride matches the bank-mapping period, accesses from several lanes can concentrate in the
+same bank. A column-major layout has the opposite tradeoff.
+
+**Swizzling** mitigates this problem by changing the physical address arrangement while preserving
+the tile's logical shape. A common technique XORs part of the row index into the column index so
+that the target access pattern spreads more evenly across the banks.
+
+The `8×8` interactive example below reduces the 32 physical banks to eight. In the plain row-major
+layout on the left, the eight elements in one column occupy different addresses in the same bank:
+
+```text
+bank = logical_col
+```
+
+Selecting column 3 therefore sends all eight accesses to bank 3, producing an 8-way bank conflict.
+
+The layout on the right applies an XOR swizzle:
+
+```text
+mapped_col = logical_col XOR row
+bank       = mapped_col
+```
+
+`XOR` is bitwise exclusive OR. It maps one logical column to different banks in different rows. For
+example, reading `logical_col = 0` maps rows `0…7` to banks `0…7`, so all eight accesses can proceed
+in parallel.
 
 ```{raw} html
 <iframe src="../demo/swizzle_8x8.html" title="8x8 XOR swizzle" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 ```
-*交互：一个 8×8 tile，在普通 row-major 中按列访问会产生 bank conflict；XOR swizzle 后无冲突。*
 
-这个小的 8×8 示例捕捉了核心思想，但真实 GPU 内存的 bank 数远多于这个玩具图。为了让 swizzling 在完整规模上工作，我们不会把整个 tile 当作一个整体对象处理。相反，我们把内存切成小 segment，并在每个 segment 内应用 swizzle pattern。实践中最常见的情况是 `SWIZZLE_128B`，围绕 128-byte segment 组织，这样同一个 row/column remapping 技巧就能自然适配 32-bank memory system。
+Click a column index to compare the bank mapping of the plain row-major layout with the XOR swizzle.
+The former takes eight cycles; the latter takes one.
 
-下面的交互式 demo 展示了一个具体硬件 swizzle：`SWIZZLE_128B`，这样在跨格式泛化之前，可以先看到逐 segment 重复的 pattern。
+For comparison, the following official NVIDIA PTX ISA figure shows the K-major 128B swizzling
+layout. It corresponds directly to the right-hand “With Swizzle (XOR)” panel above: both use the same
+XOR rule to permute the eight positions in each row.
+
+```{image} ../img/async-warpgroup-smem-layout-128B-k.png
+:alt: K-major 128B swizzling layout from the NVIDIA PTX documentation
+:width: 760px
+:align: center
+```
+
+*K-major 128B swizzling layout from the NVIDIA PTX ISA. Each cell represents one 128-bit element.
+Source: [NVIDIA PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/).*
+
+The numbers look different only because the figures use different labeling schemes. In every row,
+our demo uses `0–7` to show each element's original logical column. The official figure numbers the
+entire `8×8` matrix consecutively from `0` to `63`.
+
+For example, row 1 in our demo contains the logical column labels
+`1, 0, 3, 2, 5, 4, 7, 6`. The official figure adds that row's index offset of `8` to the same
+arrangement, producing `9, 8, 11, 10, 13, 12, 15, 14`.
+
+We call each 128-bit cell in the figure a 16 B **sector**. In `SWIZZLE_128B`, each row of an atom
+contains eight sectors, for a total width of 128 B. At the common 4-byte bank granularity, the four
+32-bit words in one sector map to four adjacent banks, so a full row covers all 32 banks. The swizzle uses the row coordinate to
+XOR-permute the eight sectors within that row.
+
+A `SWIZZLE_128B` atom contains eight rows, so its total size is `8 × 128 B = 1024 B`. Here,
+`128 B` is the width of each atom row along the contiguous dimension, not the total atom size. The
+atom is the smallest repeating block of the address permutation; larger tiles are formed by tiling
+multiple atoms.
 
 ```{raw} html
 <iframe src="../demo/swizzle_128B.html" title="SWIZZLE_128B layout" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 ```
-*交互：128-byte segment 内的 `SWIZZLE_128B` pattern；逐步查看 read cycle，观察 `physical_sector = logical_sector XOR row` 如何把每个 column 分散到不同 bank。*
 
-同样思想可以扩展到这个 128-byte 情况之外。为了简化可视化，我们现在用单个色块表示一个 segment，而不是绘制每个 bank。一般来说，硬件会定义一个小的重复 **atom**，置换就应用在这个 atom 上，而不同 swizzle mode 会选择不同 atom 大小。`SWIZZLE_128B` 使用 8 × 128 B atom，`SWIZZLE_64B` 使用 8 × 64 B atom，`SWIZZLE_32B` 使用 8 × 32 B atom；整个 tile 再由正在使用的 atom 平铺而成。
+Each cell in the figure represents one 16 B sector. Step through the read cycles to see how XOR
+distributes a column access across different banks.
 
-最后一个交互式 demo 允许你在这些格式之间切换（包括一个 16 B interleaved mode），选择数据类型，并 hover 任意单元格直接检查一个 atom 内部的元素排列。这正是推理某条 load/store 指令期望哪种 swizzle 时所需的细节层级。
+Other swizzle modes use the same hierarchy with a different row width. The atoms for
+`SWIZZLE_64B` and `SWIZZLE_32B` are `8 × 64 B` and `8 × 32 B`, respectively.
+
+The figure below compares these atoms directly and also includes a 16 B interleaved mode with no XOR
+swizzle.
 
 ```{raw} html
-<iframe src="../demo/swizzle_atom_general.html" title="Swizzle atom layout per format (128B/64B/32B)" loading="lazy"
-        style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+<iframe src="../demo/swizzle_atom_general.html?v=interleaved-note-20260709" title="Swizzle atom layout per format (128B/64B/32B)" loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 ```
-*交互：选择一种 swizzle format（以及 data type）查看它的 atom shape（8 × N B）；hover 一个单元格，查看其中元素如何被置换。*
 
-应该选择哪种模式？经验法则是优先选择 tile 能填满的*最大* atom。一个 N-byte atom 要求 tile 的 contiguous dimension 至少有 N bytes，并且是它的倍数，因此 `SWIZZLE_128B` 只在一行至少跨 128 bytes，或 64 个 `float16` 元素时适用。当它能适配时，它是默认选择，因为它的 8 × 128 B atom 覆盖一整条 128-byte bank line，因此能一次把一个 column 分散到全部 32 个 bank，在 fp16 中为 8 行和 8 列提供 conflict-free access。但当问题 shape 迫使 contiguous dimension 较小时，tile 就无法填满 128 B atom，你需要降到 `SWIZZLE_64B` 或 `SWIZZLE_32B`，也就是该 row 仍能覆盖的最大 atom。
+Choose a swizzle format and data type to see the corresponding atom shape (`8 × N B`). Hover over a
+cell to see where that element is remapped within the atom.
 
-你永远不需要手算这些置换后的地址，而且值得精确说明 swizzle 与 `S[...]` 记法的关系：它*不是*该 affine map 的一部分。它是叠加在其上的一个独立、非仿射层。`S[...]` layout 把元素放在线性内存（`@m`）地址上，随后 swizzle 对该地址进行置换；在 TIRx layout API 中写作 `ComposeLayout(swizzle, tile)`（{ref}`chap_tirx_layout_api`）。你的任务只是为每个接触该 tile 的 op 选择一致的模式，然后让 composed layout 处理剩余工作。
+Which swizzle mode should you choose? A practical rule is to use the atom with the largest row width
+that the tile can support. An atom whose row is `N` bytes wide requires the tile's contiguous
+dimension to be at least `N` bytes and preferably divisible by `N`.
 
-这个相同的 composed layout 也是硬件填充的内容，这正是 swizzling 和 tiling 汇合的地方。TMA descriptor 是多维的，因此一个三维 box 可以同时描述 tile 的 atom tiling，以及每个 atom 内的 swizzle；一次 TMA load 就会按 atom 逐个布局 tile，并在写 shared memory 时对其 swizzle（{ref}`chap_tma`），不需要单独的 swizzling pass。*哪一种* swizzle 是每个引擎所要求的，则取决于 GPU generation，这也是下一章的主题。
+For a row at least 128 bytes wide, or 64 `float16` elements, `SWIZZLE_128B` is usually the preferred
+choice. If the contiguous dimension is narrower than 128 bytes, use the largest supported
+alternative: `SWIZZLE_64B` or `SWIZZLE_32B`.
+
+For the fp16 access pattern shown above, `SWIZZLE_128B` makes both contiguous row reads and column
+reads across eight rows conflict-free. This guarantee applies only when the element width, swizzle
+mode, and access pattern match the hardware descriptor. Changing the element width, alignment, or
+access pattern may reintroduce conflicts.
+
+In practice, programmers do not compute swizzled addresses by hand. The full mapping can be viewed
+as two steps: `S[...]` first maps a logical element to a linear memory address on `@m`, and the
+swizzle then rearranges that address. Because the XOR permutation is not affine, the swizzle is not
+part of the affine layout itself; it is a separate address transformation composed with that layout.
+
+Every operation that accesses the same tile must use the same swizzle mode. The composed layout
+handles the actual address transformation. Different hardware units impose different swizzle
+requirements, and those requirements also change across GPU generations. The next chapter examines
+those constraints.

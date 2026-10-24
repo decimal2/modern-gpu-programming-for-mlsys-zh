@@ -1,177 +1,342 @@
 (chap_flash_attention)=
 # Flash Attention 4
 
-:::{admonition} 概览
+:::{admonition} Overview
 :class: overview
 
-- Attention 会运行两次 MMA，并在二者之间插入 softmax，因此它不能像 GEMM 那样只是重复同一个 MMA。
-- 这个内核把第 I 部分的硬件 primitive（TMA、`tcgen05`、TMEM、barrier）和第 III 部分的 GEMM 技术组合起来，并加入 warp 角色、online-softmax rescaling、causal masking 和 GQA。
+- FlashAttention processes `K` and `V` in blocks and maintains row-wise state with online softmax, avoiding a full score-matrix write to GMEM.
+- FA4 reorganizes the pipeline for Blackwell: separate roles execute QKᵀ MMA, softmax, PV MMA, and output correction, while TMEM carries `S`, `P`, and `O` between them.
+- Conditional rescaling avoids many TMEM round trips for `O`, while hardware `exp2` and an FMA-based polynomial approximation share the exponential work.
 :::
 
-Attention 是决定 transformer 能否实际跑起来的核心内核，也是我们到目前为止构建的所有内容终于必须协同工作的地方。为 GEMM 组装的每个部件都会延续到这里：TMA tile 移动、`tcgen05` MMA、TMEM、warpgroup register tile，以及显式 barrier。
-
-挑战在于 attention 不是重复一个 MMA。它是两个 MMA，中间夹着真正的计算：online softmax、causal masking，以及让早期和后续 block 处在同一尺度上的 rescaling。
-
-新的难点正出现在这个中间阶段。普通 matmul 只会累加到 accumulator；attention 必须在新的 key 和 value 流入时，回头重新缩放已经算出的结果。Softmax 本身也运行在两个 Tensor Core MMA 之间的 CUDA core 上，因此指数运算和逐行归约直接位于关键路径上。
-
-这就是为什么 attention 优化很大一部分其实是 softmax 优化：重写 `exp`，并让 softmax 与 MMA 重叠，而不是停下来等待它。
-
-本章的目标不是从头重新推导 Flash Attention。我们只保留足够的算法背景，让内核可读，然后把注意力放在真正新的部分：这个算法如何转化为 TIRx。
-
-最清晰的切入方式，是跟踪单个 tile 在内核中的流动。`Q`、`K` 和 `V` 作为输入 tile 进入，从 GMEM 加载到 SMEM。Score MMA 将 `Q` 和 `K` 相乘，得到 TMEM 中的 score tile `S`。Softmax 将 `S` 转成 numerator tile `P`，value MMA 再把 `P` 和 `V` 组合起来，更新输出 accumulator `O`。
-
-到目前为止，这看起来像是两个 matmul 粘在一起，但这里有一个 GEMM 从未需要处理的转折：只要 running softmax maximum 发生变化，已经累加的 `O` 就突然处在错误的尺度上。它必须先被 rescale，下一次 value MMA 才能安全地累加进去。下面的章节会先追踪这条路径，然后再展示 TIRx 如何把每个阶段交给 warpgroup，并把这些阶段连接起来。
-
-## 算法形状
-
-在把 tile 放入内存之前，我们需要先理解这些 tile 服务的算法。对于一个 query block，Flash Attention 计算：
+Attention is a core operation in Transformer models and one of the main performance and memory bottlenecks for long sequences. This chapter studies Flash Attention 4 (FA4), an attention forward kernel optimized for Blackwell GPUs. Given query `Q`, key `K`, and value `V`, it computes:
 
 $$O = \text{softmax}(QK^{\top} / \sqrt{d})V$$
 
-按字面理解，这个公式说的是先形成完整的 score 矩阵 `S = QKᵀ`，对它做 softmax，然后再乘以 `V`。这正是我们不能采用的方法，因为完整的 `S` 非常巨大。在 seq=4096 时，每个 head 大约有 16M 个元素，fp32 下约 64 MB，比 SMEM 或单个 128×512 的 TMEM 区域大好几个数量级。片上根本没有地方放它。Flash Attention 的答案是完全不 materialize `S`。相反，它以 block 为单位流式处理 `K/V`，并维护三个逐行 running state，用来概括到目前为止见过的所有内容：
+Here, `QKᵀ` gives the attention scores between queries and keys, and $d$ is the dimension of each attention head. Dividing by $\sqrt{d}$ keeps dot-product magnitudes under control; row-wise softmax converts the scores into attention weights, and multiplying by `V` produces `O`. A direct implementation materializes the full score matrix, creating substantial memory traffic as the sequence length grows.
 
-- `row_max`：到目前为止见过的最大 score。
-- `row_sum`：softmax 的 running denominator。
-- `O`：running output accumulator。
+FlashAttention divides the computation into blocks and keeps only the current tiles and per-row softmax state on chip, avoiding the full score matrix while preserving the result of standard attention. Successive versions differ mainly in how this algorithm maps to the GPU. FlashAttention-2 improved work partitioning across thread blocks and warps. FlashAttention-3 used TMA, WGMMA, and warp specialization on Hopper to interleave data movement, the two MMAs, and softmax. FA4 targets Blackwell and reorganizes the pipeline around `tcgen05` and TMEM.
 
-Streaming update 让这些状态在新 block 到来时仍然正确。微妙之处在于，每处理一个 block，running max 都可能升高；一旦升高，所有基于旧 max 计算出的内容就处在错误的尺度上。因此在加入新的贡献之前，我们先把旧状态拉回到新的尺度：
+The preceding GEMM chapters introduced these Blackwell hardware paths: TMA moves tiles, `tcgen05` executes MMA, and TMEM holds accumulators. FA4 connects them into a different computation chain: a QKᵀ MMA computes the score tile `S = QKᵀ`, CUDA cores turn `S` into the unnormalized attention-weight tile `P`, and a PV MMA uses `P` and `V` to update the output accumulator `O`. Following the terminology in the FA4 paper, this chapter calls these operations the QKᵀ MMA and the PV MMA. Whenever softmax changes its exponent reference, the existing `O` in TMEM must first be converted to the new scale.
+
+This chapter is organized around three questions: how TMEM connects the two MMAs with softmax, how conditional rescaling reduces the number of `O` rescaling operations, and how multiple floating-point execution paths share exponential evaluation. We first derive the mathematical dependencies, then examine the TMEM layouts of `S`, `P`, and `O`, the division of work among warpgroups, and the barriers that hand off data and storage resources.
+
+## Algorithm Structure
+
+The matrix formula above describes the complete attention computation. For self-attention with sequence length $L$, each head has an $L\times L$ score matrix `S`, which requires $4L^2$ bytes in fp32. The full matrix cannot remain on chip. Writing it to GMEM and reading it back for softmax and the second matrix multiplication would introduce intermediate traffic that grows quadratically with the sequence length. FlashAttention instead processes one query block at a time and streams `K` and `V` in blocks, avoiding the full `S` matrix in GMEM.
+
+For one head of a length-$L$ self-attention operation, `Q`, `K`, and `V` each have shape $L\times d$. Let $i$ index query positions and $j$ index key/value positions; denote the corresponding rows by:
+
+$$q_i,k_j,v_j\in\mathbb{R}^d$$
+
+The dot product of $q_i$ and $k_j$ gives the scalar score at position $(i,j)$:
+
+$$s_{ij}=q_i\cdot k_j$$
+
+Fixing query vector $q_i$ and taking its dot product with every key vector $k_j$ produces the scores $s_{ij}$ for that query. These scores form row $i$ of the score matrix $S=QK^\top$. Let $m_i^{\max}$ denote the exact largest score in that row:
+
+$$m_i^{\max}=\max_j s_{ij}$$
+
+Basic stable softmax uses $m_i^{\max}$ as its exponent reference. Subtracting it before exponentiation makes the largest exponent input in the row zero and avoids excessively large values. The same shift applies to both the numerator and denominator, so the normalized softmax result is unchanged. The unnormalized attention weight at each position is:
+
+$$p_{ij}=\exp\left(\frac{s_{ij}-m_i^{\max}}{\sqrt d}\right)$$
+
+Summing the $p_{ij}$ values in the row gives the unnormalized weight sum $\ell_i$. Using the same $p_{ij}$ values to weight the value vectors gives an output vector $o_i$ that has not yet been divided by $\ell_i$:
+
+$$\ell_i=\sum_j p_{ij}$$
+
+$$o_i=\sum_j p_{ij}v_j$$
+
+The final output is:
+
+$$O_i=\frac{o_i}{\ell_i}$$
+
+FlashAttention processes K/V in blocks. Once a block's scores have been consumed, they can be discarded. For each row, the kernel retains an exponent reference $r_i$, the running denominator $\ell_i$, and the running weighted sum $o_i$. Basic online softmax updates $r_i$ to the largest score seen so far, whereas FA4 may temporarily keep an older value. Both $\ell_i$ and $o_i$ are accumulated relative to the current $r_i$. If a later block adopts a larger reference, the old state must first be converted to the new scale before the current block's contribution can be added.
+
+Basic online softmax performs this conversion whenever it encounters a larger row maximum. FA4 first checks the gap between the old and candidate references. When the gap is small enough, it retains the old reference and avoids immediately rescaling the accumulated output. To understand this optimization, we first derive the scale conversion caused by changing the reference.
+
+The implementation uses base-2 exponentials, so define:
+
+$$\alpha=\frac{\log_2(e)}{\sqrt d}$$
+
+The natural exponential can then be written as:
+
+$$\exp\left(\frac{s-m}{\sqrt d}\right)=2^{(s-m)\alpha}$$
+
+The code calls $\alpha$ `scale_log2`. Let $r_{\mathrm{old}}$ be the reference used by the running state and $m_{\mathrm{block}}$ be the row maximum of the current block. With $c$ denoting the candidate, the candidate reference is:
+
+$$r_c=\max(r_{\mathrm{old}},m_{\mathrm{block}})$$
+
+Define their signed gap in the base-2 exponent domain as $\delta$, corresponding to the code variable `delta`:
+
+$$\delta=(r_{\mathrm{old}}-r_c)\alpha\le 0$$
+
+$\delta$ is the old reference minus the candidate reference, measured in base-2 exponent units. Thus $-\delta$ is the amount by which the candidate exceeds the old reference. Because $r_c\ge r_{\mathrm{old}}$, $\delta$ cannot be positive.
+
+The [FA4 paper](https://arxiv.org/abs/2603.05451) typically sets the threshold to $\tau=\log_2(256)=8$. When $-\delta=8$, retaining the old reference lets the largest unnormalized weight in the current block reach $2^8=256$; switching to the candidate reference would instead multiply the old state by $2^\delta=1/256$. The threshold therefore permits at most a 256-fold scale gap before rescaling: `delta >= -8` retains the old reference, whereas `delta < -8` changes the reference. Using this threshold to delay rescaling reduces the data movement and multiplications performed by the correction path; the value 8 balances fewer rescaling operations against bounded exponent growth.
+
+If this iteration adopts the candidate reference $r_c$, every exponential accumulated under the old reference must be multiplied by the same factor:
+
+$$e^{(s-r_c)/\sqrt d}
+=e^{(s-r_{\mathrm{old}})/\sqrt d}
+\cdot e^{(r_{\mathrm{old}}-r_c)/\sqrt d}$$
+
+Writing this conversion factor as $a_{\mathrm{scale}}$ gives:
+
+$$a_{\mathrm{scale}}
+=e^{(r_{\mathrm{old}}-r_c)/\sqrt d}
+=2^\delta$$
+
+After switching to the candidate reference $r_c$, the accumulated denominator $\ell_i$ and weighted sum $o_i$ remain on the old scale. The kernel first multiplies both by $a_{\mathrm{scale}}=2^\delta$ to convert them to the new scale, then adds the current block's contributions. In the pseudocode below, $\ell_i$ and $o_i$ become `row_sum` and `O`, while `acc_scale = exp2(delta)` computes the conversion factor.
+
+The three values retained across K/V blocks map to the pseudocode as follows:
+
+- `row_max`: the exponent reference $r_i$ subtracted from every score in the row. Basic online softmax uses the largest score seen so far; FA4 may retain the old reference while the threshold permits it. Despite its name, `row_max` therefore need not equal the exact maximum $m_i^{\max}$ at every iteration.
+- `row_sum`: the sum of $p_{ij}$ over all key positions processed so far, namely $\ell_i$.
+- `O`: the weighted sum $o_i$ formed from the same $p_{ij}$ values. It is divided by `row_sum` only after all blocks have been processed.
+
+This produces three cases:
+
+- The first K/V block has no previous state. It adopts `candidate_max` and sets `acc_scale = 1`.
+- When `delta >= -8`, the kernel keeps the old reference, computes the current block against that same reference, and sets `acc_scale = 1` because the old state needs no conversion.
+- When `delta < -8`, the gap exceeds the threshold. The kernel adopts `candidate_max` and sets `acc_scale = exp2(delta)` to convert the old `row_sum` and `O` to the new scale.
+
+The following pseudocode gives the core algorithmic loop for one query block. It temporarily ignores warpgroup roles and pipeline overlap; the real kernel performs the same steps while interleaving them across roles:
 
 ```text
-S = Q_block @ K_block.T
-m_new = max(row_max, rowmax(S))
-scale = exp((row_max - m_new) / sqrt(d))
-P = exp((S - m_new) / sqrt(d))
-row_sum = row_sum * scale + rowsum(P)
-O = O * scale + P @ V_block
-row_max = m_new
+scale_log2 = log2(e) / sqrt(d)
+rescale_threshold = 8
+
+row_max = -inf
+row_sum = 0
+O = 0
+first_block = true
+
+for each (K_block, V_block):
+    S = Q_block @ K_block.T
+
+    if causal:
+        S[masked positions] = -inf
+
+    candidate_max = max(row_max, rowmax(S))
+
+    if first_block:
+        new_ref = candidate_max
+        acc_scale = 1
+    else:
+        delta = (row_max - candidate_max) * scale_log2  # delta <= 0
+        if delta >= -rescale_threshold:                 # gap stays within threshold
+            new_ref = row_max
+            acc_scale = 1
+        else:                                           # gap exceeds threshold
+            new_ref = candidate_max
+            acc_scale = exp2(delta)
+
+    row_max_safe = 0 if new_ref == -inf else new_ref
+    P = exp2((S - row_max_safe) * scale_log2)
+    row_sum = row_sum * acc_scale + rowsum(P)
+
+    block_O = P @ V_block
+    if first_block:
+        O = block_O
+    elif all(acc_scale == 1):
+        O += block_O
+    else:
+        O = O * acc_scale[:, None] + block_O
+
+    row_max = new_ref
+    first_block = false
+
+for each row:
+    O[row, :] = O[row, :] / row_sum[row] if row_sum[row] != 0 else 0
+store O
 ```
 
-这里单个 `scale` 因子承担双重职责：它同时 rescale running denominator 和 running output，使早期 block 与后续 block 的贡献最终在同一尺度上度量。
+`new_ref` is the exponent reference selected for this iteration. If the old reference is retained, `acc_scale=1`, the running state needs no conversion, and `block_O` can be accumulated directly. If the candidate reference is adopted, the kernel converts the old `row_sum` and `O` with `acc_scale` before adding `block_O`. Here, `all(acc_scale == 1)` is a compact way to express when rescaling `O` can be skipped. The actual kernel applies this test separately to the 32 rows owned by each warp in WG2. Only after every K/V block has been processed does the kernel compute the final `O / row_sum`. *Rescaling and Writeback* develops this test in detail.
 
-上面的伪代码使用自然 `exp` 和显式 `/sqrt(d)`，因为这样最容易阅读，但内核采用了更便宜的路径。它把 `1/sqrt(d)` 和 `log2(e)` 合并成一个常量 `scale_log2 = log2(e)/sqrt(d)`，并使用硬件 `exp2` 在原始 score 上计算所有指数，利用恒等式 `exp(x/sqrt(d)) = exp2(x · scale_log2)`。动机很简单：在这类硬件上，`exp2` 比自然 `exp` 更快。
+If a row has not encountered any valid score up to and including the current block, both its old reference and the current block maximum are `-inf`, so `new_ref` is also `-inf`. Evaluating `S - new_ref` directly would then produce `-inf - (-inf)`. In this case, `row_max_safe` uses zero so that the masked scores have zero exponentials and `P`, `row_sum`, and `O` remain zero. If an earlier block already contributed valid scores, a later fully masked block contributes only zeros and does not clear the accumulated `row_sum` or `O`.
 
-继续之前有一点值得明确：这里的 `P` *不是* 最终归一化后的 attention 矩阵。它只是当前 K/V block 的 softmax numerator。归一化被有意推迟，只有在最后一个 block 之后，内核才会写出 `O / row_sum`。
+Rewriting the natural exponential in base-2 form is only an algebraic transformation; by itself, it does not remove the throughput bottleneck in the exponential path. If every element still uses the hardware `exp2` path, those units can continue to limit softmax throughput.
 
-对于 TIRx 来说，知道算法计算什么只是一半。另一半是内核运行时 *每个 tile 位于哪里*，因为这决定了 layout 和 barrier 代码。`S`、`P` 和 `O` 都是 tile 值，并且各自有归宿：
+FA4 therefore divides exponential evaluation between two execution paths. In the [paper](https://arxiv.org/abs/2603.05451), some elements use hardware `exp2`, while others use a cubic polynomial evaluated with FP32 FMA instructions. In the current TIRx implementation, `ex2_emulation_2` provides the latter path. Hardware exponential units and FMA units can then work concurrently, reducing dependence on a single execution path. This changes how the exponential is evaluated, not the online-softmax recurrence above.
 
-- `S` 是 score tile。Score MMA 将它写入 TMEM。
-- `P` 是 softmax numerator tile。Softmax 从 TMEM 读取 `S` 到寄存器，计算 `P = exp((S - m_new) / sqrt(d))`，再把 `P` 写回 TMEM。
-- `O` 是 output accumulator tile。Value MMA 从 TMEM 读取 `P`、从 SMEM 读取 `V`，然后累加到 TMEM 中的 `O`。
+When this algorithm is mapped to the kernel, each K/V block produces or updates three kinds of tiles. Their storage locations determine the layouts and barriers that follow:
 
-前面强调过的 rescale 也是一个 tile 操作，而不是某种标量 bookkeeping：当 `row_max` 变化时，旧的 `O` 会从 TMEM 读出，在寄存器中相乘，再在下一次 value MMA 累加进去之前写回 TMEM。后续每一节都会遵循同样的结构：tile placement、hardware path，以及证明下一个 consumer 可以运行的 barrier。
+- `S` is the score tile. The QKᵀ MMA writes it to TMEM.
+- `P` is the unnormalized attention-weight tile. Softmax reads `S` from TMEM into registers, computes `P = exp2((S - row_max_safe) * scale_log2)`, and writes `P` back to TMEM.
+- `O` is the output accumulator tile. The PV MMA reads `P` from TMEM and `V` from SMEM, then accumulates into `O` in TMEM.
 
-## Tile-Primitive 图
+When the exponent reference changes, the old `O` is read from TMEM, rescaled in registers, and written back to TMEM before the next PV MMA accumulates into it.
 
-有了 running state 及其归宿，我们就可以把算法展开成一串具体的 tile 移动。对于一个 K/V block，内核自上而下走过这条 tile 路径：
+## Tile Primitive Data Flow
+
+With the roles of `S`, `P`, and `O` established, we can expand one K/V block into its concrete data paths:
 
 ```text
-Q, K, V in GMEM
-  -> Q, K, V in SMEM        by TMA load
-  -> S in TMEM              by score MMA: QK^T
-  -> P in TMEM              by softmax numerator: TMEM -> RF -> TMEM
-  -> O in TMEM              by value MMA: P V
-  -> O in GMEM              by normalization, SMEM staging, and TMA store
+Q, K:  GMEM --TMA load--> SMEM --QKᵀ MMA--> S in TMEM
+S:     TMEM --tcgen05.ld--> registers --softmax--> P in registers
+P:     registers --TMEM store--> P in TMEM
+V:     GMEM --TMA load--> V in SMEM
+P, V:  P in TMEM + V in SMEM --PV MMA--> O in TMEM
+
+when needed: O in TMEM --tcgen05.ld--> registers --rescale/TMEM store--> O in TMEM
+at the end: O in TMEM --tcgen05.ld--> registers --normalize/cast--> O in SMEM --TMA store--> O in GMEM
 ```
 
-与 GEMM 的差异归结为一行。GEMM 是一条重复的 MMA chain；FA4 有两个 MMA 阶段，中间夹着 softmax。后续几乎所有内容都是这个额外阶段带来的结果。
+The QKᵀ MMA reads only Q and K and produces `S`. Softmax then loads `S` from TMEM, computes `P` in registers, and stores `P` back to TMEM. The PV MMA combines that `P` with V from SMEM to update `O` in TMEM. Later K/V blocks may first rescale the existing `O`; after the final block, the epilogue normalizes and stores the result.
 
-如果把这条短路径展开成显式的 producer-consumer 边，就得到完整图：
+The table below maps these paths to the concrete TIRx primitives and hardware instructions:
 
-| 阶段 | Tile 移动或计算 | TIRx primitive | 硬件路径 |
+| Stage | Tile movement or compute | TIRx primitive | Hardware path |
 |-------|--------------------------|----------------|---------------|
-| Load Q/K/V | GMEM tiles -> SMEM tiles | `Tx.copy_async(..., dispatch="tma")` | TMA load |
-| Score MMA | SMEM 中的 Q 和 SMEM 中的 K -> TMEM 中的 score tile `S` | `Tx.warp.gemm_async(..., dispatch="tcgen05")` | `tcgen05.mma` |
-| Softmax read | TMEM 中的 `S` -> warpgroup register tile | `Tx.wg.copy_async(reg, tmem)` | `tcgen05.ld` |
-| Softmax write | 寄存器中的 numerator tile `P` -> fp16 TMEM view | `Tx.copy_async(tmem_as_f16, reg)` | TMEM store，随后 `tcgen05.wait.st()` |
-| Value MMA | TMEM 中的 `P` 和 SMEM 中的 V -> TMEM 中的 output accumulator `O` | `Tx.warp.gemm_async(..., dispatch="tcgen05")` | 带 TMEM operand 的 `tcgen05.mma` |
-| Correction | TMEM 中的 `O` -> 寄存器 -> TMEM 中的 `O` | TMEM readback、register multiply、TMEM store | `tcgen05.ld` / TMEM store |
-| Epilogue | TMEM 中的最终 `O` -> 寄存器 -> SMEM -> GMEM | TMEM readback、`Tx.copy`、TMA store | `tcgen05.ld` + TMA store |
+| Load Q/K/V | GMEM tiles -> SMEM tiles | `Tx.copy_async(..., dispatch="tma_auto")` | TMA load |
+| QKᵀ MMA | Q in SMEM and K in SMEM -> score tile `S` in TMEM | `Tx.warp.gemm_async(..., dispatch="tcgen05")` | `tcgen05.mma` |
+| Softmax read | `S` in TMEM -> warpgroup register tile | `Tx.wg.copy_async(reg, tmem)` | `tcgen05.ld` |
+| Softmax write | unnormalized weight tile `P` in registers -> fp16 TMEM view | `Tx.wg.copy_async(tmem_as_f16, reg)` | TMEM store, followed by `tcgen05.wait.st()` |
+| PV MMA | `P` in TMEM and V in SMEM -> output accumulator `O` in TMEM | `Tx.warp.gemm_async(..., dispatch="tcgen05")` | `tcgen05.mma` with a TMEM operand |
+| Correction | `O` in TMEM -> registers -> `O` in TMEM | TMEM readback, register multiply, TMEM store | `tcgen05.ld` / TMEM store |
+| Epilogue | final `O` in TMEM -> registers -> SMEM -> GMEM | TMEM readback, `Tx.copy`, TMA store | `tcgen05.ld` + TMA store |
 
-新增的行是 softmax 和 correction。二者都会增加 TMEM -> register -> TMEM 流量，并且都在 score MMA 与 value MMA 之间制造额外的交接。
+Compared with GEMM, FA4 inserts softmax between two MMAs: `S` must be read from TMEM into registers, and `P` must then be written back to TMEM. A change in the exponent reference adds another TMEM -> registers -> TMEM pass to rescale `O`. The layouts and barriers introduced later ensure that these accesses occur in the required order.
 
-**请你的 agent 试试**：让它只追踪上面的短路径。对于每个箭头，说出 producer stage、consumer stage、source tile、destination tile 和 hardware path。然后问哪些箭头在 GEMM 章节中不存在。
+## Warp Roles and Scope
 
-## Warp 角色与作用域
+With the data path established, the next step is to assign each stage to a set of threads. A CTA contains four warpgroups, each made up of four warps and 128 threads, for 512 threads in total. We abbreviate warpgroup 0 through 3 as WG0 through WG3.
 
-数据路径确定之后，自然的下一个问题是每个阶段到底由谁运行。这里每个 CTA 有 4 个 warpgroup，总共 512 个线程；它们的划分依据不是接触哪份数据，而是 warpgroup 做的是 *哪类工作*：
+The kernel keeps two Q tiles in flight. Each tile uses a reusable slot that includes a Q buffer in SMEM, the corresponding `S`, `P`, and `O` regions in TMEM, and the barriers that protect those values. The code calls these slots Q stages and numbers them stage 0 and stage 1. WG0 runs softmax for stage 0, WG1 runs softmax for stage 1, WG3 issues TMA and MMA work for both stages, and WG2 handles correction for both stages plus the non-causal epilogue.
 
-- WG3 驱动硬件引擎：TMA load、MMA 和 TMA store。
-- WG0、WG1 和 WG2 执行这些引擎调用之间的寄存器密集型数学：softmax、correction 和 epilogue。
+Correction is the rescaling of `O` derived above. When the exponent reference changes, WG2 multiplies the existing `O` in TMEM by `acc_scale` when necessary. On the non-causal path, after all K/V blocks have been processed, WG2 also divides `O` by `row_sum`, converts the output type, and writes the result to an SMEM staging buffer for the TMA store to GMEM.
 
-准确的角色表如下：
+On the non-causal path traced in detail below, the four warpgroups divide the work as follows:
 
-| Owner | Role | 作用 |
+| Owner | Role | What it does |
 |-------|------|--------------|
-| WG3, warp 1 | TMA load | 将 Q、K 和 V tile 从 GMEM 加载到 SMEM |
-| WG3, warp 0 | MMA | 发起 score MMA 和 value MMA |
-| WG3, warp 2 | TMA store | 将最终 O tile 从 SMEM 存回 GMEM |
-| WG0 | Q stage 0 的 Softmax | 从 TMEM 读取 S，计算 P，将 P 写入 TMEM |
-| WG1 | Q stage 1 的 Softmax | 为第二个 Q pipeline stage 做同样的工作 |
-| WG2 | Correction and epilogue | Rescale TMEM 中的 O，归一化，并 stage 输出 |
+| WG3, warp 1 | TMA load | Loads Q, K, and V tiles from GMEM to SMEM |
+| WG3, warp 0 | MMA | Issues both QKᵀ MMA and PV MMA |
+| WG3, warp 2 | TMA store | Stores final O tiles from SMEM to GMEM |
+| WG0 | Softmax for Q stage 0 | Reads S from TMEM, computes P, writes P to TMEM |
+| WG1 | Softmax for Q stage 1 | Same work for the second Q pipeline stage |
+| WG2 | Correction and epilogue | Rescales `O` in TMEM when needed; finally normalizes and converts the result, then writes it to an SMEM staging buffer |
 
-很容易把“两个 Q stage”误读成两个 attention head，但它们并不是。它们只是 Q pipeline 中的两个槽，WG0 拥有一个，WG1 拥有另一个，因此两个 Q tile 可以同时在途。这就是 softmax 工作出现两次的原因，一次在 WG0，一次在 WG1。
+The causal specialization moves the final epilogue into WG0/WG1 after their
+softmax work; WG2 still performs correction but skips the final `row_sum`
+mailbox round trip.
 
-代码用符号坐标选出这些角色：
+The code selects each thread's role with two thread coordinates:
 
 ```python
 wg_id = T.warpgroup_id([4])
 warp_id = T.warp_id_in_wg([4])
 ```
 
-阅读内核时，先找到角色分支。它会告诉你分支内嵌套的每个 tile primitive 归哪个团队所有。
+Both `wg_id` and `warp_id` range from 0 through 3. The former selects the thread's warpgroup, and the latter selects a warp within that warpgroup. The kernel branches on these values to enter the corresponding role.
 
-- WG3 warp 1 启动 TMA load 命令。一个 elected lane 发起 copy，TMA engine 移动 tile。
-- WG3 warp 0 发起 `tcgen05.mma` 指令。
-- WG0 和 WG1 在完整 warpgroup 作用域下运行 softmax。
-- WG2 在完整 warpgroup 作用域下运行 correction 和 epilogue 工作。
+WG3 issues the asynchronous hardware instructions: warp 1 issues TMA loads, warp 0 issues QKᵀ and PV MMAs, and warp 2 issues TMA stores. One elected lane in the corresponding warp submits each operation; the TMA engine or Tensor Core performs the actual transfer or matrix computation. WG0 and WG1 each use a full 128-thread warpgroup to run softmax for one Q stage. WG2 also operates at warpgroup scope and performs `O` correction and, on the non-causal path, the final epilogue.
 
-有一个不对称性会塑造整张 barrier 图：*每个* MMA，不论 score 还是 value，都只从 WG3 warp 0 发起。WG0 和 WG1 完全不发起 MMA。它们只消费 score tile、运行 softmax，并把 `P` 写回 TMEM。
+### Redistributing Registers Across Roles
 
-这种分离正是 softmax 周围需要 barrier 的原因。`s_ready` 把 score tile 从 MMA warp 传给 softmax；`p_o_rescale` 传递 `P`，以及一个对 value MMA 来说安全的 `O` 槽，这个槽要么已经被 rescale，要么因为无需 rescale 而被释放。接下来本章会反复回到这两个名字。
+Warp specialization partitions more than just work. It also lets the kernel concentrate register capacity in the roles that need it. WG3 mostly issues TMA and MMA instructions and does not retain large intermediate tiles. WG0 and WG1, in contrast, need every thread to hold an entire row of 128 fp32 scores together with softmax temporaries. Reserving that worst-case register budget for all 512 threads in the CTA would exceed the available register capacity.
 
-## 阅读代码片段
+The kernel therefore uses `setmaxnreg` to adjust the per-thread register limit for each role dynamically:
 
-本章的片段摘自 [`flash_attention4.py`](https://github.com/mlc-ai/tirx-kernels/blob/main/tirx_kernels/attention/flash_attention4.py)，因此它们不可避免地会引用到内核其他部分定义的名字。自解释的名字（`wg_id`、`warp_id`、`BLK_M`/`BLK_N`、`HEAD_DIM`、`kv_stage`、`SMEM_PIPE_DEPTH_*` / `TMEM_PIPE_DEPTH` 深度、`should_accumulate`，以及这里为 1 的 `CTA_GROUP`）会在首次需要时介绍。其余名字在下表中给出一行说明，这样当片段突然摆出陌生名字时，你有地方可查：
-
-| 名称 | 含义 |
-|------|---------|
-| `q_stage`, `i_q` | Q pipeline stage，0 或 1，即哪个 Q tile slot（`SMEM_PIPE_DEPTH_Q = 2`）。在 WG0/WG1 softmax 内，warpgroup 自身的 `wg_id`（0 或 1）*就是*同一个 stage index，因此 `S_region[q_stage]`、`P_region[wg_id]` 和 `O_region[i_q]` 都选择同一个 Q stage |
-| `MMA_N` | TMEM 列中的 score/output tile 宽度（128） |
-| `MMA_K` | `P`/`V` 列中的 MMA inner-K step（16）；`K_SPLIT = 6 * MMA_K = 96` |
-| `K_SPLIT` | value-MMA schedule 的 split point（见 *两个 MMA 阶段*）；第一次 value MMA 覆盖列 `0:K_SPLIT`（`6 * MMA_K = 96`） |
-| `should_rescale` | WG2 的逐行标志：旧的 `O` 是否需要在下一次 value MMA 前 rescale（用 `any_sync` 在 warpgroup 内归约） |
-| `rescale_threshold` | 小的 row-max 变化的跳过阈值；当前内核使用 `8.0`，被跳过的 rescale 会把 `acc_scale` 精确设为 `1.0` |
-| `scale_log2` | 以 log2 单位表示的 softmax scale，`log2(e)/√d`，因此 `P = exp2((S - m) · scale_log2)` |
-| `acc_scale` | softmax 通过 SMEM mailbox 传给 WG2 的逐行 rescale 因子 |
-| `chunk_start`/`chunk_end`, `p_start`/`p_end` | 正在读取 / 写入的 32 宽 softmax chunk 的列范围 |
-
-## 两个 MMA 阶段
-
-对于每个流式 K/V tile，Flash Attention 运行两个 MMA 阶段，并由 softmax 连接二者：
-
-```text
-Q, K -> score MMA -> S
-S    -> softmax   -> P
-P, V -> value MMA -> O
+```python
+if wg_id == 3:
+    T.ptx.setmaxnreg(False, 48)        # WG3 releases excess registers
+elif wg_id < 2:
+    T.ptx.setmaxnreg(True, 200)        # WG0/WG1 acquire registers for softmax
+elif wg_id == 2:
+    T.ptx.setmaxnreg(False, 64)        # WG2 performs correction / non-causal epilogue
+    ...
 ```
 
-可以把它看作连续三个 producer 组成的 pipeline。第一个 MMA 产生 attention score `S`，softmax 将 `S` 转为 numerator `P`，第二个 MMA 消费 `P` 来更新 output accumulator `O`。基于 `row_sum` 的归一化会推迟到 epilogue，等每个 K/V tile 都贡献完之后再做。
+In this configuration, the per-thread register limits are 200 for WG0 and WG1, 64 for WG2, and 48 for WG3. Across the four 128-thread warpgroups, these budgets add up to:
 
-下面每个 tile op 都会得到与 GEMM 步骤中相同的 **scope / layout / dispatch** 卡片，并额外增加一行 **Handoff**，指出把 tile 传给下一个角色的 barrier。
+```text
+128 × (200 + 200 + 64 + 48) = 65,536 32-bit registers
+```
 
-计算代码从不直接使用原始 TMEM 列号。相反，内核把单个 TMEM allocation 切成按 stage 组织的 view（`S_region`、`P_region`、`O_region`），并按 pipeline stage 索引它们（`S_region[q_stage]`、`O_region[i_q]`、`P_region[i_q, 0:K_SPLIT]`）。这些 view 在 [TMEM 布局与复用](#tmem-layout-and-reuse) 小节中用 `T.TMEMStages` 定义；现在只需把每个 region 看作同一块物理 TMEM 的一个命名切片。
+This redistribution gives the softmax threads enough registers to retain a full score row without reserving the same large allocation for the instruction-issuing threads in WG3.
 
-### 分数 MMA
+### Differences Between the Paper and the Current TIRx Kernel
 
-两个阶段中的第一个是 score MMA，也就是开启每次 K/V 迭代的 matmul。它计算：
+This chapter follows the default path in `flash_attention4.py`. It uses the overall FA4 pipeline from the paper, but two implementation choices differ.
+
+First, the paper staggers the exponential-heavy regions of WG0 and WG1 so that the two softmax warpgroups do not compete for the exponential units at the same time. The current implementation retains `bar_s0_s1_sequence` and the corresponding synchronization branches, but sets `USE_S0_S1_BARRIER=False` by default. The default path described here therefore does not enable that ordering constraint.
+
+Second, the paper uses otherwise idle TMEM to communicate correction statistics. The current TIRx implementation instead writes per-row `acc_scale` values to the SMEM buffer `sScale`. A hardware named barrier signals that the values are ready, while `softmax_corr.empty` returns the reusable slot to the softmax warpgroup. On the non-causal path, the same mechanism carries the final `row_sum`; the causal path performs its epilogue in WG0/WG1. The mailbox described later is this TIRx-specific SMEM path, not the paper's TMEM communication path.
+
+## Conventions for Reading the Code
+
+The excerpts in this chapter are lightly abbreviated from [`flash_attention4.py`](https://github.com/mlc-ai/tirx-kernels/blob/5be39749e7dfd2c4bdae9b4d396f8ec35af07126/tirx_kernels/attention/flash_attention4.py), so they refer to shapes, stage indices, and phase variables defined elsewhere in the kernel. Unless a causal difference is called out, the detailed handoff discussion and timeline trace the non-causal configuration used by the verification example. The table below collects the names that recur later but are not self-explanatory:
+
+| Name | Meaning |
+|------|---------|
+| `q_stage`, `i_q` | Current Q pipeline stage, 0 or 1; inside the WG0/WG1 softmax branches, `wg_id` is the same stage index |
+| `MMA_N` | Base width of the score tile and TMEM regions, currently 128 columns |
+| `MMA_K`, `K_SPLIT` | Each PV MMA inner-K step consumes 16 positions; `K_SPLIT = (4 if is_causal else 6) * MMA_K`, giving a 64+64 split for causal and 96+32 for non-causal |
+| `should_accumulate` | Whether the current PV MMA initializes `O` or accumulates into an existing `O` |
+| `phase_tmem` | Phase parity expected by barriers associated with the current `P` and `O` iteration |
+| `should_rescale` | Per-row flag indicating whether the old `O` must be rescaled before the next PV MMA |
+| `rescale_threshold` | Threshold for delaying an exponent-reference update, currently 8.0 |
+| `scale_log2` | Softmax scale for base-2 exponentiation, `log2(e)/sqrt(d)` |
+| `acc_scale` | Per-row scale computed by softmax and used in two places: softmax applies it locally to update the old `row_sum`, while WG2 receives it to rescale the old `O` in TMEM |
+
+### Barrier Roles and Completion Conditions
+
+The FA4 pipeline maintains several independent handoff states. The Q and K/V SMEM stages are handed off between TMA and MMA. The S, P, and O TMEM slots are handed off among the Tensor Core, softmax, and correction. Softmax and WG2 also reuse a mailbox, while the epilogue and TMA store reuse `O_smem`. Different roles complete these events at different times, and each event protects a different storage location, so the kernel tracks them separately.
+
+When storage is reused cyclically, the handoff usually runs in both directions. `full` or `ready` means that the producer has written the data and the consumer may read it. `empty` means that the consumer has finished and the producer may overwrite the storage. The barriers below record these data-ready and resource-return events.
+
+The initialization count is not always a thread count. A regular `MBarrier` counts explicit arrivals; its count is 128 only when every thread in a 128-thread warpgroup executes one `arrive`. A `TMABar` waits for one producer arrival and for the registered transfer byte count to drain to zero. A `TCGen05Bar` waits for one Tensor Core completion notification attached by `tcgen05.commit`.
+
+In the current implementation, `q_load.full` and `kv_load.full` use `TMABar`; `q_load.empty`, `kv_load.empty`, `s_ready`, and `o_ready` use `TCGen05Bar`; the other staged barriers use regular `MBarrier`. The softmax-to-WG2 statistics-ready edge instead uses a hardware named barrier. The table below gives the completion condition for one phase of each barrier slot. The Q pipeline has two slots, the K/V pipeline has three, and the other staged barriers in the table have two slots each.
+
+For a `TCGen05Bar`, the table describes the barrier's logical contract: which data it protects and which role may proceed after completion. An actual `tcgen05.commit` makes the barrier track the relevant asynchronous `tcgen05` operations issued earlier by the same issuing thread; it is not necessarily limited to the single MMA named in the table. Read the QKᵀ/PV MMA labels as the last result or last use relevant to that handoff. The hardware completion dependency may be more conservative.
+
+| Barrier | Threads participating in the notification | Completion condition for one phase | What becomes safe |
+|---------|------|------------------------------------|-------------------|
+| `q_load.full` | one elected TMA-load thread | the thread reports one arrival; TMA then completes `CTA_GROUP * BLK_M * HEAD_DIM * 2` bytes of Q traffic | the QKᵀ MMA may read the Q SMEM tile |
+| `q_load.empty` | one elected MMA thread | the thread submits a completion notification; the Tensor Core updates the barrier after the QKᵀ MMAs that still read this Q stage finish | TMA may overwrite the stage with the next query tile |
+| `kv_load.full` | one elected TMA-load thread | the thread reports one arrival; TMA then completes `CTA_GROUP * BLK_N * HEAD_DIM * 2` bytes of K or V traffic | the QKᵀ or PV MMA may read the current K/V SMEM tile |
+| `kv_load.empty` | one elected MMA thread | the thread submits a completion notification; the Tensor Core updates the barrier after both MMAs that read this stage finish | TMA may reuse the K/V stage |
+| `s_ready` | one elected MMA thread | the Tensor Core reports one notification when the QKᵀ MMA completes | softmax may read the S TMEM tile |
+| `p_o_rescale` | 128 softmax threads + 128 WG2 threads | the two groups report 256 arrivals in total | the first PV MMA may read `P[:, 0:K_SPLIT]` and initialize or accumulate into O |
+| `p_ready_2` | the 128 threads in the softmax warpgroup | the warpgroup reports 128 arrivals | the second PV MMA may read `P[:, K_SPLIT:128]` |
+| `o_ready` | one elected MMA thread | the Tensor Core reports one notification when the final PV MMA segment completes | the epilogue may read the final O accumulator |
+| statistics named barrier | one softmax warpgroup paired with WG2 (or paired warps when `GQA_RATIO=1`) | softmax uses `ptx_bar_arrive`; WG2 joins with `ptx_bar_sync` | WG2 may read `acc_scale`, or the final non-causal `row_sum`, from the mailbox |
+| `softmax_corr.empty` | the 128 threads in WG2 | WG2 reports 128 arrivals | softmax may advance and reuse the mailbox |
+| `corr_epi.full` | the 128 threads in WG2 | WG2 reports 128 arrivals | the TMA-store warp may read the completed `O_smem` tile |
+| `corr_epi.empty` | the 32 threads in the TMA-store warp | after waiting for the TMA store, the warp reports 32 arrivals | the epilogue may reuse the `O_smem` stage |
+
+Every count in the table applies to one slot in its current phase. Multiple slots keep independent barrier state for different pipeline stages; they do not multiply the expected arrival count. The later sections revisit each barrier at its corresponding wait and arrive sites.
+
+## QKᵀ MMA and PV MMA
+
+For a fixed Q stage, the kernel processes the streamed K/V blocks one at a time. Each block passes through three steps:
+
+```text
+Q, K -> QKᵀ MMA -> S
+S    -> softmax   -> P
+P, V -> PV MMA -> O
+```
+
+The QKᵀ MMA first produces the current block's attention scores `S`. Softmax converts `S` into the unnormalized weights `P`, and the PV MMA then computes `P @ V`. The first K/V block initializes `O`; later blocks accumulate into the same `O` tile. Once all blocks have been processed, the epilogue divides `O` by `row_sum` to produce the final output.
+
+The following sections examine these three steps in order. For each tile operation, we identify which threads execute it, where its operands and result are laid out, which hardware path dispatch selects, and which barrier hands the result to the next role.
+
+The code uses `S_region`, `P_region`, and `O_region` to name views of one TMEM allocation that hold the three tile types. Both `q_stage` and `i_q` identify the current Q stage and take the value 0 or 1. `S_region[q_stage, :, :]` selects the score tile, `P_region[q_stage, 1, :, :]` selects its fp16 weight tile, and `O_region[SMEM_PIPE_DEPTH_Q + q_stage, :, :]` selects its output accumulator. [TMEM Layout and Reuse](#tmem-layout-and-reuse) explains the extra indices and physical column ranges.
+
+### QKᵀ MMA
+
+For the current Q stage and K block, the QKᵀ MMA computes:
 
 $$S = Q_{\text{block}}K_{\text{block}}^{\top}$$
 
-并把 `128 x 128` 的 score tile 写入 TMEM：
+Both `Q_block` and `K_block` have shape `128 x HEAD_DIM`. Transposing `K_block` makes each Q row take a dot product with all 128 K rows, producing a `128 x 128` score tile: rows correspond to queries, and columns correspond to keys in the current K block. The result is written to `S_region[q_stage, :, :]`; `MMA_N=128` is the width of this score tile.
 
 ```python
 Tx.warp.gemm_async(
-    S_region[q_stage],
+    S_region[q_stage, :, :],
     Q_smem[q_stage, 0:BLK_M, 0:HEAD_DIM],
     K_smem[kv_stage, 0:BLK_N, 0:HEAD_DIM],
     dispatch="tcgen05",
@@ -181,240 +346,351 @@ if T.ptx.elect_sync():
     s_ready.arrive(q_stage)
 ```
 
-我们可以提出 GEMM 章节对每个 tile op 都问过的四个问题：谁运行它、tile 位于哪里、它如何 dispatch、它如何 hand off：
+> **Tile primitive: QKᵀ MMA**
+> - Scope: WG3 warp 0 executes the warp-scoped tile operation; one elected lane commits its completion notification.
+> - Layout: Q, K in SMEM → `S` in TMEM (`S_region[q_stage, :, :]`).
+> - Dispatch: `tcgen05`.
+> - Handoff: `s_ready` (→ softmax).
 
-> **Tile-primitive 解读：Score MMA**
-> - Scope：WG3 warp 0 发起它；一个 elected lane 在 `s_ready` 上 arrive。
-> - Layout：SMEM 中的 Q、K → TMEM 中的 `S`（`S_region[q_stage]`）。
-> - Dispatch：`tcgen05`。
-> - Handoff：`s_ready`（→ softmax）。
+`s_ready` is a `TCGen05Bar` that tracks Tensor Core completion. Here, `s_ready.arrive(q_stage)` emits a `tcgen05.commit` that associates the previously issued QKᵀ MMA with the barrier for this stage. Only one elected lane issues the commit. The hardware reports completion only after the Tensor Core has finished writing `S`, so the softmax warpgroup waits for `s_ready` before reading `S_region[q_stage, :, :]`.
 
-在 `s_ready` 上 arrive 的单个 elected thread 就是整个 handoff。它宣布这个 score tile 已完成，softmax warpgroup 现在可以读取它。
+### Softmax Between MMAs
 
-### 两个 MMA 之间的 Softmax
+Softmax sits between the two MMAs and turns the score tile `S` into the unnormalized attention-weight tile `P`. The same four-part analysis applies:
 
-两个 MMA 之间是 softmax，这个阶段把 score tile `S` 转成 numerator tile `P`。它的解读卡片是：
+> **Tile primitive: Softmax**
+> - Scope: WG0 (Q stage 0) / WG1 (Q stage 1), full warpgroup.
+> - Layout: `S` in TMEM → registers → `P` in fp16 TMEM (`P_region[wg_id, 1, :, :]`).
+> - Dispatch: `tcgen05.ld` reads `S`, row-wise softmax runs in registers, and `tcgen05.st` writes `P` back.
+> - Handoff: waits on `s_ready`; reports the first `K_SPLIT` columns through `p_o_rescale`, then reports the remainder through `p_ready_2`.
 
-> **Tile-primitive 解读：Softmax**
-> - Scope：WG0（Q stage 0）/ WG1（Q stage 1），完整 warpgroup。
-> - Layout：TMEM 中的 `S` → 寄存器 → fp16 TMEM 中的 `P`（`P_region[wg_id]`）。
-> - Dispatch：用 `tcgen05.ld` 读取，用 TMEM store 写入；中间在寄存器中做逐行数学。
-> - Handoff：等待 `s_ready`；arrive `p_o_rescale`（前 96 列）和 `p_ready_2`（最后 32 列）。
+Each score tile has 128 rows, and each softmax warpgroup has 128 threads, so the kernel assigns logical row `r` to thread `r`. The `wg_local_layout` encodes this mapping: each thread ultimately processes one row of 128 scores.
 
-这个阶段在 GEMM 中完全没有对应物。WG0/WG1 等待 score tile 通过 `s_ready` 到达，然后一次读取一个 register-sized chunk，从 TMEM 把它读出：
+Each thread keeps the complete row in a 128-value fp32 register buffer named `s_chunk_buf`. The 200-register limit assigned to WG0 and WG1 above primarily makes room for this buffer and the remaining softmax temporaries. After WG0 or WG1 waits on `s_ready`, it fills that buffer with four 32-column `tcgen05.ld` operations rather than one full-row load:
 
 ```python
-Tx.copy_async(
-    s_chunk[:, chunk_start : chunk_end],
-    S_region[wg_id, chunk_start : chunk_end],
-)
+for chunk_idx in T.unroll(BLK_N // SOFTMAX_LD_CHUNK):
+    Tx.wg.copy_async(
+        s_chunk[
+            :, chunk_idx * SOFTMAX_LD_CHUNK : (chunk_idx + 1) * SOFTMAX_LD_CHUNK
+        ],
+        S_region[
+            wg_id, :,
+            chunk_idx * SOFTMAX_LD_CHUNK : (chunk_idx + 1) * SOFTMAX_LD_CHUNK,
+        ],
+    )
 ```
 
-这是 warpgroup 作用域下的 TMEM-to-register tile read。现在 score 已经在寄存器中，softmax warpgroup 按顺序做三件事：
+Here `SOFTMAX_LD_CHUNK=32`. The TMEM load is chunked, not the softmax computation. The current implementation loads the row in four 32-value fragments, keeping the register tuple for each tile operation small. After all four loads, all 128 scores are live in each thread's registers. This is the load granularity chosen by the current kernel; softmax itself still processes the complete row. Each thread then:
 
-1. 计算 row max 和 row sum，
-2. 计算 softmax numerator tile `P`，
-3. 将 `P` 以 fp16 写回 TMEM。
+1. finds the maximum of the 128 current scores and combines it with the saved `row_max` to choose the exponent reference and `acc_scale`,
+2. computes the row's $p_{ij}$ values and converts the fp32 results to fp16 to form `P`,
+3. sums those $p_{ij}$ values to update `row_sum`.
 
-最后一步如下：
+The following excerpt omits profiling and the optional WG0/WG1 ordering barrier while retaining the main computation. It first selects the new reference and uses the threshold to decide whether the old `O` needs rescaling:
 
 ```python
-Tx.copy_async(
-    P_region[wg_id, p_start : p_end],
-    p_chunk[:, p_start : p_end],
-)
+if is_first:
+    Tx.max(tile_max, s_chunk_buf)
+else:
+    row_max_old = row_max[0]
+    tile_max[0] = row_max_old
+    Tx.max(tile_max, s_chunk_buf, accum=True)
+
+row_max_new = tile_max[0]
+row_max_safe = T.if_then_else(tile_max[0] == -float("inf"), 0.0, tile_max[0])
+if is_first:
+    acc_scale = T.float32(1.0)
+else:
+    acc_scale_ = (row_max_old - row_max_safe) * scale_log2
+    if acc_scale_ >= -rescale_threshold:
+        row_max_new = row_max_old
+        row_max_safe = row_max_old
+        acc_scale = T.float32(1.0)
+    else:
+        acc_scale = T.ptx.exp2(acc_scale_)
+row_max[0] = row_max_new
 ```
 
-既然我们刚刚已经在寄存器中算出了 `P`，为什么还要把 `P` 写回 TMEM？因为 value MMA 需要 `P` 作为一个 *tile operand*，而 MMA 不能把分散的 per-thread scalar register 当成矩阵读取。在这个内核中，`P` 的 MMA-readable 形式是 `P_region`，也就是 fp16 TMEM alias `tmem_as_f16` 上的一个 view。因此 writeback 不是多余的数据搬运；它把 `P` 放进了下一个 MMA 真正能够消费的唯一形态。
-
-### Value MMA（值 MMA）
-
-第二个阶段，也是结束每次 K/V 迭代的阶段，是 value MMA。它计算：
-
-$$O = O + P_{\text{block}}V_{\text{block}}$$
-
-等到这个 MMA 运行时，`O` 已经为当前 K/V block 进入了正确状态：第一个 block 时初始化，后续 block 时已经 rescale。因此这个 MMA 只需要累加。它与 GEMM 的不同之处在于 operand 的位置：A operand 是 TMEM 中的 `P`，B operand 是 SMEM 中的 `V`，accumulator `O` 也在 TMEM 中：
+It then converts the scores into arguments for base-2 exponentiation, computes the fp32 weights, and casts them to the fp16 `P` consumed by the PV MMA. The implementation selects between hardware `exp2` and `ex2_emulation_2`:
 
 ```python
-# First sub-MMA: columns 0:K_SPLIT (the first 96 of P / rows of V).
+Tx.wg.fma(s_chunk, s_chunk, scale_log2, -row_max_safe * scale_log2)
+for frag_idx in T.unroll(4):
+    s_chunk_local = s_chunk_buf.local(BLK_N)
+    for i in T.unroll(BLK_N // 4 // 2):
+        idx = T.meta_var(frag_idx * BLK_N // 4 + 2 * i)
+        emu_pairs = T.meta_var(EMU_PAIRS_CAUSAL if is_causal else EMU_PAIRS_NC)
+        emu_start = T.meta_var(EMU_START_CAUSAL if is_causal else EMU_START_NC)
+        if (i * 2 % 16 < 16 - 2 * emu_pairs or frag_idx >= 3
+                or frag_idx < emu_start or apply_mask):
+            s_chunk_local[idx] = T.ptx.exp2(s_chunk_local[idx])
+            s_chunk_local[idx + 1] = T.ptx.exp2(s_chunk_local[idx + 1])
+        else:
+            ex2_emulation_2(
+                s_chunk_local, idx, s_chunk_local[idx], s_chunk_local[idx + 1]
+            )
+    Tx.wg.cast(
+        p_chunk[:, frag_idx * BLK_N // 4 : (frag_idx + 1) * BLK_N // 4],
+        s_chunk[:, frag_idx * BLK_N // 4 : (frag_idx + 1) * BLK_N // 4],
+    )
+```
+
+Softmax then writes `P` back to TMEM as four 32-column chunks. The causal specialization hands off two chunks first; the non-causal specialization hands off three. It waits for that first group of stores and reports that the first `K_SPLIT` columns are ready:
+
+```python
+P_SPLIT_Q = T.meta_var(2 if is_causal else 3)
+for i in T.unroll(P_SPLIT_Q):
+    Tx.wg.copy_async(
+        P_region[wg_id, 1, :, i * BLK_N // 4 : (i + 1) * BLK_N // 4],
+        p_chunk[:, i * BLK_N // 4 : (i + 1) * BLK_N // 4],
+    )
+T.ptx.tcgen05.wait.st()
+p_o_rescale.arrive(wg_id)
+
+for i in T.unroll(4 - P_SPLIT_Q):
+    Tx.wg.copy_async(
+        P_region[wg_id, 1, :,
+                 (P_SPLIT_Q + i) * BLK_N // 4 : (P_SPLIT_Q + i + 1) * BLK_N // 4],
+        p_chunk[:,
+                (P_SPLIT_Q + i) * BLK_N // 4 : (P_SPLIT_Q + i + 1) * BLK_N // 4],
+    )
+T.ptx.tcgen05.wait.st()
+p_ready_2.arrive(wg_id)
+```
+
+The fp32 `P` values remain in `s_chunk_buf`. After WG2 consumes `acc_scale` and returns the mailbox slot, the softmax warpgroup uses those values to update the denominator:
+
+```python
+softmax_corr.empty.wait(wg_id, phase_q)
+phase_q ^= 1
+if is_first:
+    Tx.sum(row_sum, s_chunk_buf)
+else:
+    row_sum[0] = row_sum[0] * acc_scale
+    Tx.sum(row_sum, s_chunk_buf, accum=True)
+```
+
+The first PV MMA reads `P[:, 0:K_SPLIT]` and updates `O`, so it must wait for two independent conditions: softmax has stored that portion of `P`, and WG2 has made `O` ready for initialization or accumulation. `p_o_rescale` joins those two completion signals. The remaining columns use a separate `p_ready_2` handoff, so the first MMA does not need to wait for the final TMEM stores.
+
+Why write `P` back to TMEM when it was just computed in registers? In this kernel, the PV MMA requires its `P` operand in an MMA-readable TMEM layout; it cannot consume values scattered across the softmax threads' private registers. `P_region` is an fp16 view of the same physical TMEM allocation. Writing `P` there turns the per-thread softmax results into the matrix operand expected by the next MMA.
+
+### PV MMA
+
+Once the current block's `P` and V are ready, the PV MMA updates `O` as follows:
+
+```text
+first K/V block: O = P_block @ V_block
+later K/V blocks: O = O + P_block @ V_block
+```
+
+`P` has shape `128 x 128`, and the V block has shape `128 x d`, so `P @ V` produces a `128 x d` output tile. The first K/V block has no previous result; with `should_accumulate=false`, its product initializes `O`. Later blocks use `should_accumulate=true`. Before those MMAs are issued, WG2 must either rescale the old `O` or confirm that this iteration needs no rescaling.
+
+The operands come from different memory spaces: `P` is in TMEM, V is in SMEM, and the fp32 accumulator `O` is also in TMEM. The kernel further divides the 128 reduction positions at a regime-tuned `K_SPLIT`: 64 for causal and 96 for non-causal. The two MMA segments are:
+
+```python
+K_SPLIT = T.meta_var((4 if is_causal else 6) * MMA_K)
+
+# First segment: P[:, :K_SPLIT] and the matching rows of V.
 Tx.warp.gemm_async(
-    O_region[i_q],
-    P_region[i_q, 0:K_SPLIT],
+    O_region[SMEM_PIPE_DEPTH_Q + i_q, :, :],
+    P_region[i_q, 1, :, 0:K_SPLIT],
     V_smem[kv_stage, 0:K_SPLIT, 0:HEAD_DIM],
     transB=True,
     accum=should_accumulate,
     dispatch="tcgen05",
     cta_group=CTA_GROUP,
 )
-# The second sub-MMA (same form, accum=True, gated on p_ready_2) covers the
-# remaining columns K_SPLIT:BLK_N.
+
+p_ready_2.wait(i_q, phase_tmem)
+Tx.warp.gemm_async(
+    O_region[SMEM_PIPE_DEPTH_Q + i_q, :, :],
+    P_region[i_q, 1, :, K_SPLIT:BLK_N],
+    V_smem[kv_stage, K_SPLIT:BLK_N, 0:HEAD_DIM],
+    transB=True,
+    accum=True,
+    dispatch="tcgen05",
+    cta_group=CTA_GROUP,
+)
 ```
 
-> **Tile-primitive 解读：Value MMA**
-> - Scope：WG3 warp 0。
-> - Layout：TMEM 中的 `P` + SMEM 中的 V → TMEM 中的 `O`（`O_region[i_q]`）。
-> - Dispatch：带 TMEM operand 的 `tcgen05`。
-> - Handoff：等待 `p_o_rescale`、`p_ready_2`、`kv_load.full`；arrive `o_ready`（→ epilogue）。
+> **Tile primitive: PV MMA**
+> - Scope: WG3 warp 0 executes the warp-scoped tile operation.
+> - Layout: `P` in TMEM + V in SMEM → `O` in TMEM (`O_region[SMEM_PIPE_DEPTH_Q + i_q, :, :]`).
+> - Dispatch: `tcgen05` with a TMEM operand.
+> - Handoff: the first segment waits on `kv_load.full` and `p_o_rescale`; the second also waits on `p_ready_2`. After the final K/V block, `o_ready` hands the result to the epilogue.
 
-这种 operand placement 是两个 MMA 在硬件上的差异：
+`kv_load.full` confirms that V is in SMEM. `p_o_rescale` confirms both that the first `K_SPLIT` columns of `P` are in TMEM and that `O` is ready for initialization or further accumulation. After issuing the first MMA segment, the kernel waits on `p_ready_2` for the remaining columns, then issues the second segment with `accum=true`. The second segment always accumulates: even for the first K/V block, `O` already contains the partial sum produced by the first segment.
 
-- Score MMA 从 SMEM 读取两个 operand：Q 和 K。
-- Value MMA 从 TMEM 读取一个 operand：`P`。
-- Value MMA 从 SMEM 读取另一个 operand：V。
-- 结果累加到 TMEM 中的 `O`。
+Here, inner K is the reduction dimension of `P(128×128) @ V(128×d)`: the 128 positions in the current K/V block. Each `MMA_K=16` step consumes 16 positions. The non-causal path groups six steps into a 96-position first segment and leaves 32 positions for the second; the causal path uses four steps in each 64-position segment:
 
-`accum=should_accumulate` 标志实现了算法中的“初始化或相加”选择：它在 query block 的第一个 K/V tile 上为 false，在之后每个 tile 上为 true。
+1. Softmax writes `P` in four 32-column chunks.
+2. As soon as the first three non-causal chunks (or two causal chunks) are ready, the PV MMA starts on the first `K_SPLIT` columns of `P` and the matching rows of `V`.
+3. The remaining chunks wait for `p_ready_2`.
+4. A second MMA consumes the remaining segment and finishes the tile.
 
-你可能还会注意到，value MMA 不是一次性运行，而是拆成 `96 + 32` 的 schedule：
+The split reduces the time the Tensor Core spends waiting for `P` writeback. If all 128 reduction positions were handed off as one unit, the PV MMA could not begin until all four `P` chunks were in TMEM. Instead, it starts on the first `K_SPLIT` columns while the softmax warpgroup performs the remaining TMEM stores and completion handoff.
 
-1. Softmax 以四个 32 列 chunk 写入 `P`。
-2. 前三个 chunk 一准备好，value MMA 就在 `P` 的前 96 列和 `V` 的对应行上启动。
-3. 最后的 32 列等待 `p_ready_2`。
-4. 第二个 MMA 消费最后这个 chunk 并完成 tile。
+## TMEM Layout and Reuse
 
-拆分的原因是保持 Tensor Core 忙碌。如果把 value MMA 当成单条指令运行，整个阶段都要停到四个 32 列 `P` chunk 全部完成指数运算并写入之后。通过立即对前三个 chunk 发起，内核把最后一个 chunk 的 `exp` 和 TMEM write 与已经在途的 96 宽 MMA 重叠起来，把原本的空闲时间转成有用工作。
+FA4 allocates 128 rows by 512 physical TMEM columns for each CTA, with one 32-bit cell at every row-column coordinate. Each of the two Q stages needs a 128-column fp32 score tile `S` and a 128-column fp32 output accumulator `O`. Those tiles alone fill the allocation:
 
-(tmem-layout-and-reuse)=
-## TMEM 布局与复用
+```text
+2 stages × (128 columns for S + 128 columns for O) = 512 columns
+```
 
-`S`、`P` 和 `O` 都必须共享一个 `128 x 512` 的 TMEM allocation，而它们被打包进去的方式，正是 barrier 和 layout 在这个内核中不可分离的原因：
-
-下图直接展示了这种打包：score slots、numerator slots 和 output slots 都共享同一个 TMEM allocation，因此 barrier protocol 使这种复用合法。
-
-![TMEM 布局](../img/tmem_layout_v3.png)
-
-这张图可读作一组 tile slot：
-
-- Score slot 保存 `S = QK^T`。
-- Numerator slot 保存 softmax exponentiation step 之后的 `P` tile。
-- Output slot 保存 fp32 `O` accumulator。
-
-它们不是独立 buffer。它们是 *同一个* allocation 的不同 region，而且这种共享不是风格选择，而是被迫如此。Q-pipeline depth 为 2 时，两个 `S` slot（2 × MMA_N = 256 列）和两个 `O` slot（2 × MMA_N = 256 列）已经占满了全部 512 个 fp32 列。没有剩余空间给 `P`，所以 `P` 只能通过更窄的 fp16 view alias 同一批字节。这样做之所以安全，唯一原因是每个 region 都严格在前一个 consumer 完成后才复用，而这个时序正由 barrier 保证。因此在 FA4 中，barrier 不只是 scheduling；它首先让 layout 本身变得合法。
-
-这个 aliasing 技巧通过 `T.TMEMPool` 建立。内核先为 score 和 output accumulator 取一个 fp32 view（`tmem`），然后把 pool base 回退到 0，并在 *同一块* 物理字节上取第二个 fp16 view（`tmem_as_f16`）：
+The source first creates two buffers over this allocation. `move_base_to(0)` rewinds the allocation cursor, so `tmem_as_f16` starts at the same physical TMEM column as `tmem`:
 
 ```python
-tmem_pool = T.TMEMPool(pool, total_cols=N_COLS_TMEM, cta_group=CTA_GROUP, tmem_addr=tmem_addr)
+tmem_pool = T.TMEMPool(
+    pool, total_cols=N_COLS_TMEM, cta_group=CTA_GROUP, tmem_addr=tmem_addr,
+    alloc_warp=12, dealloc_warp=0,
+)
 tmem = tmem_pool.alloc((128, N_COLS_TMEM), "float32")
 tmem_pool.move_base_to(0)
 tmem_as_f16 = tmem_pool.alloc((128, N_COLS_TMEM * 2), "float16")
 tmem_pool.commit()
 ```
 
-因为 fp16 元素宽度只有一半，fp16 view 在同一批字节上暴露出两倍数量的可索引列，而这正是 `P` 所在的空间，也就是 fp32 layout 中没有余量的空间。有了这两个 view，内核用 `T.TMEMStages` 把 `S`、`P` 和 `O` slot 切成 staged region，使计算代码能按 pipeline stage 索引，而不必按原始列号索引：
+The two buffers contain the same number of bits per row:
 
-```python
-S_region = T.TMEMStages(tmem,        col_start=0,                       width=MMA_N, stages=SMEM_PIPE_DEPTH_Q, stride=MMA_N)
-O_region = T.TMEMStages(tmem,        col_start=MMA_N * SMEM_PIPE_DEPTH_Q, width=MMA_N, stages=SMEM_PIPE_DEPTH_Q, stride=MMA_N)
-P_region = T.TMEMStages(tmem_as_f16, col_start=MMA_N,                   width=BLK_N, stages=SMEM_PIPE_DEPTH_Q, stride=MMA_N * 2)
+```text
+tmem:         512 × 32 bits = 16384 bits
+tmem_as_f16: 1024 × 16 bits = 16384 bits
 ```
 
-`P_region` stride 中的 `* 2` 是 aliasing 在代码中可见地泄露出来的唯一位置。`S_region` 和 `O_region` 以 fp32 `tmem` 列度量，而 `P_region` 以 fp16 `tmem_as_f16` 列度量，后者宽度只有一半，因此 stage 到 stage 的移动需要加倍 stride，才能落到同一批物理字节上。Region 一旦定义好，计算代码就保持干净：它写 `S_region[q_stage]`，读 `S_region[wg_id, ...]`，写 `P_region[wg_id, ...]`，并累加到 `O_region[i_q]`，从不直接触碰原始列索引。
+`tmem_as_f16` is therefore another indexing scheme for the same TMEM row, not a second allocation. Hardware still divides each row into 512 cells, each 32 bits wide; we call the cell index the physical column. Through the fp16 buffer, each cell appears as two independently indexed 16-bit element slots:
 
-**请你的 agent 试试**：让它解释这个 FA4 内核中的 fp32（`tmem`）和 fp16（`tmem_as_f16`）view。哪些物理 TMEM region 保存 `S`、`P` 和 `O`，为什么 `P_region` 的 stride 使用 `MMA_N * 2`？复用问题留到下一节：在 barrier 表之后，检查每个 region 复用前必须等哪些 consumer 完成。
+```text
+physical column p (32 bits)
+┌────────────────┬────────────────┐
+│ fp16 slot 2p   │ fp16 slot 2p+1 │
+└────────────────┴────────────────┘
+```
 
-## Barrier 如何连接角色
+Thus `tmem[:, p]` addresses the entire cell as one fp32 value, while `tmem_as_f16[:, 2p]` and `tmem_as_f16[:, 2p+1]` address its two fp16 values.
 
-这是内核最难的部分，因此值得循序渐进地看。先从沿主计算路径移动数据的一小组 barrier 入手，把其他内容都当作之后可以查阅的 bookkeeping。Data-ready handoff 是：
+The source then uses `Buffer.rearrange()` to create stage-indexed views of the allocation:
 
-| Handoff | 含义 |
-|---------|---------|
-| TMA load -> score/value MMA | Q、K 或 V 已到达 SMEM，可以供 MMA 使用 |
-| score MMA -> softmax | `S` 已在 TMEM 中 ready |
-| softmax/correction -> value MMA | `P` 已在 TMEM 中 ready，并且 `O` 可以安全 accumulation |
-| value MMA -> epilogue | 最终 `O` 已在 TMEM 中 ready |
-| epilogue -> TMA store | `O_smem` 已 ready，可以 store |
+```python
+S_region = T.meta_var(tmem.rearrange("m (s n) -> s m n", n=MMA_N))
+O_region = S_region
+P_region = T.meta_var(
+    tmem_as_f16.rearrange("m (s two n) -> s two m n", two=2, n=MMA_N)
+)
+```
 
-不在这个列表中的所有内容都是 pipeline bookkeeping：释放某个 SMEM、TMEM 或 staging buffer，使另一个角色可以复用它的 barrier。关键在于，不论 barrier 携带数据还是只做 bookkeeping，都可以用同一种方式阅读：把它当作 tile handoff。你要问谁 produced data，谁 consumes it，以及当二者都完成后哪个 buffer 变为 free。
+Here `MMA_N=BLK_N=128`, and the Q pipeline has two stages. Rearranging the fp32 buffer produces four 128-column blocks. `S_region[0:2, :, :]` selects the two score stages; `O_region` aliases the same view and uses blocks `SMEM_PIPE_DEPTH_Q + i_q`, or 2 and 3, for the two output accumulators. Rearranging the fp16 alias splits each 256-element block into a low and high 128-element half. `P_region[i_q, 1, :, :]` selects the high half of score stage `i_q`.
 
-下一张图把这些 handoff 折叠成两个 MMA 阶段的准确 readiness gate：score MMA 等待什么，以及 value MMA 必须等待哪些条件才能 accumulation。
+For `P0`, let `n` denote the logical column within the tile:
 
-![Flash Attention 4 MMA 输入门控](../img/flash_attention_main_handoff.png)
+```text
+P_region[0, 1, :, n]
+    -> tmem_as_f16[:, 128 + n]       # col_start = 128
+    -> physical column 64 + n // 2
+```
 
-请把这张图读作一组正确性 gate，而不是 schedule。它回答的是“这个 MMA 发射之前必须满足什么”，而不说明时序。Score MMA 等待 SMEM 中的 Q 和 K，然后产生 `S`。Value MMA 同时等待三件事：SMEM 中的 V、来自 softmax 的 `P` tile，以及 WG2 已经释放或 rescale 的 `O` slot。Softmax 到 value 的 gate 被拆分，原因前面已经见过：一旦 `P` 的前 96 列到位，value MMA 就可以开始，而 `p_ready_2` 释放最后 32 列。
+`P0[:, 0]` and `P0[:, 1]` therefore occupy the two 16-bit halves of physical column 64. `P0[:, 2]` and `P0[:, 3]` occupy physical column 65. The 128 fp16 values fill 64 physical columns, `[64, 128)`.
 
-有一个 handoff 不符合 tile-readiness 模式：softmax 到 correction 的边。Softmax 并不是传递一个 tile，而是通过一个单槽 SMEM mailbox 向 WG2 传递单个标量（K/V 循环中的 `acc_scale`，或 epilogue 中最终的 `row_sum`）。由于这个槽在每次迭代中都会复用，因此必须用一对 `full`/`empty` barrier 保护它：
+For stage 1, the fp16 start is `128 + 1 × 256 = 384`:
 
-下图放大了这个 mailbox handshake，因此这一对 barrier 应该被读作 scalar producer-consumer channel，而不是 tile-ready gate。
+```text
+P_region[1, 1, :, n]
+    -> tmem_as_f16[:, 384 + n]
+    -> physical column 192 + n // 2
+```
 
-![Flash Attention 4 Softmax Scale-Slot 握手](../img/flash_attention_softmax_correction.png)
+`P1` therefore occupies physical columns `[192, 256)`. The figure and table summarize the final placement of every region:
 
-把 `softmax_corr.full` 和 `softmax_corr.empty` 看作一对 producer-consumer：
+![S, P, and O slots share one TMEM allocation](../img/tmem_layout_v3.png)
 
-1. Softmax 在复用 scale/sum slot 之前等待 `softmax_corr.empty`。
-2. Softmax 将 `acc_scale` 或最终的 `row_sum` 写入该 slot。
-3. Softmax 在 `softmax_corr.full` 上 arrive。
-4. WG2 等待 `softmax_corr.full`，然后读取该 slot。
-5. WG2 在 `softmax_corr.empty` 上 arrive。
-6. Softmax warpgroup 可以在下一阶段复用该 slot。
+| Region | Data stored in each row | Physical columns occupied |
+|---|---:|---:|
+| `S0` | 128 fp32 scores | `[0, 128)` |
+| `P0` | 128 fp16 weights | `[64, 128)`, reusing the second half of `S0` |
+| `S1` | 128 fp32 scores | `[128, 256)` |
+| `P1` | 128 fp16 weights | `[192, 256)`, reusing the second half of `S1` |
+| `O0` | 128 fp32 accumulator values | `[256, 384)` |
+| `O1` | 128 fp32 accumulator values | `[384, 512)` |
 
-需要谨慎区分 `softmax_corr.empty` 的含义和它不表示的内容。它只表示 WG2 已经消费了 scale/sum slot。它不说明 `P` 是否 ready，也绝对 *不是* 让 value MMA 启动的 gate。那个 gate 是 `p_o_rescale`，它在 `P` 的前 96 列已经写入且 `O` slot 可以安全 accumulation 时触发。混淆两者是产生错误结果的经典来源。
+There is no separate region reserved for `P`. The overlap is temporal reuse; `S` and `P` do not coexist in those bits. For stage 0, the QKᵀ MMA first writes the complete `S0` tile to physical columns `[0, 128)`. After softmax has loaded all of `S0` into registers, it packs the 128 fp16 `P0` values two per column and writes them to `[64, 128)`. That store overwrites the final 64 fp32 scores, which are no longer needed.
 
-理解主路径后，完整 barrier 列表可作为参考：
+This reuse requires three operations to occur in order. Softmax must read the complete `S` tile into registers before `P` overwrites the second half of `S`. The PV MMA must wait until the corresponding `P` chunks have been stored. The next QKᵀ MMA must not overwrite the region again until the current `P` has been consumed.
 
-| Barrier | Producer -> consumer | 什么变得安全 |
-|---------|----------------------|-------------------|
-| `q_load.full` | TMA load -> score MMA | Q SMEM tile 可以供 MMA 使用 |
-| `q_load.empty` | 此 Q stage 的所有 score MMA -> TMA load | Q SMEM stage 可以被下一个任务复用 |
-| `kv_load.full` | TMA load -> score/value MMA | K 或 V SMEM tile 可以供 MMA 使用 |
-| `kv_load.empty` | score/value MMA -> TMA load | K/V SMEM stage 可以复用 |
-| `s_ready` | score MMA -> softmax | S TMEM tile 可以被读取 |
-| `p_o_rescale` | softmax + WG2 -> value MMA | P 的前 96 列已在 TMEM 中，并且 O slot 对 value MMA 安全 |
-| `p_ready_2` | softmax -> value MMA | P 的最后四分之一已在 TMEM 中 |
-| `o_ready` | value MMA -> epilogue | 最终 O accumulator 已 ready |
-| `softmax_corr.full` | softmax -> WG2 | `acc_scale` 或最终 `row_sum` 已在 SMEM mailbox 中 ready |
-| `softmax_corr.empty` | WG2 -> softmax | WG2 读取后，同一个 SMEM mailbox slot 可以复用 |
-| `corr_epi.full` | epilogue -> TMA store | O_smem 已 ready，可以 store |
-| `corr_epi.empty` | TMA store -> epilogue | O_smem stage 可以复用 |
+Ordinary source-level program order alone does not establish these conditions. The `tcgen05.commit` for the QKᵀ MMA reports completion through `s_ready`, which releases softmax; softmax uses the scores only after its TMEM-to-register loads have completed. When writing `P`, `tcgen05.wait::st` first waits for the asynchronous TMEM stores, after which the softmax threads arrive on `p_o_rescale` or `p_ready_2`; the PV MMA waits on the matching barrier before reading. Finally, WG3 warp 0 issues the PV MMA and the following QKᵀ MMA as a fixed `tcgen05` sequence from the same issuing thread, and lowering must preserve the required `tcgen05` dependencies between them. Together, these completion and ordering mechanisms prevent the aliased TMEM region from being read or overwritten too early.
 
-和 GEMM 一样，你可以从 producer 是谁预测 barrier 的类型：
+Once these views are defined, the compute code selects `S`, `P`, and `O` with structured indices instead of computing raw TMEM column numbers.
 
-- TMA load 使用 `TMABar`，因为 TMA engine 会自行按字节计数完成。
-- MMA completion 使用 `TCGen05Bar`，因为 `tcgen05.commit` 会 signal completion group。
-- 纯 thread-to-thread handoff 使用 `MBarrier`，参与线程显式 arrive。
+## Key Barrier Protocols
 
-Softmax 到 value 的拆分 handoff 值得更仔细地看。它使用两个 gate：
+The summary table above identifies every barrier's notifier, completion condition, and the operation it releases. This section expands only the two protocols that are easiest to confuse: the conditions that the QKᵀ and PV MMAs wait for, and the named-ready/empty-return handshake through which softmax and WG2 reuse an SMEM exchange slot for per-row state.
 
-- `p_o_rescale` 让 value MMA 在 `P` 的前 96 列已经写入且 `O` tile 可以安全 accumulation 时开始。
-- `p_ready_2` 释放 `P` 的最后 32 列，对应上一节的 `96 + 32` value-MMA schedule。
+### What Each MMA Waits For
 
-第一个 K/V block 是简单情况。WG2 会预先 arrive `p_o_rescale`，因为这时还没有旧的 `O` tile 需要 rescale。
+The next figure shows the readiness gates for the QKᵀ MMA and for each of the two PV MMA segments: which operands and accumulator state must be ready before each segment can be issued.
 
-后续 block 必须更谨慎。WG2 只有在跳过了不必要的 rescale 或完成旧 `O` 的 rescale 之后，才会 arrive `p_o_rescale`。Skip test 有意保守：softmax 计算 log2-scaled delta `(m_old - m_new) * scale_log2`；如果这个值仍然大于 `-rescale_threshold`，说明新的 max 移动幅度还不足以值得 rescale，因此内核保留旧 max 并把 `acc_scale` 精确设为 1.0。只有更大的 max jump 才会走 `exp2` 路径，并要求 WG2 rescale `O`。
+![The QKᵀ MMA waits for Q and K; the two PV MMA segments wait for the corresponding P and V ranges and for O to be ready](../img/flash_attention_main_handoff.png)
 
-随后 WG2 用 `any_sync` 在 warpgroup 内归约 `should_rescale`。如果没有任何行需要更新，它就保持 `O` 不变。这个 skip 很重要，因为 rescaling `O` 是对整个 accumulator 做完整的 TMEM -> RF -> TMEM read-modify-write；当 threshold 逻辑已经把 `acc_scale` 保持为 1.0 时，这完全是浪费工作。
+The upper path is the QKᵀ MMA. `q_load.full` proves that the current Q stage is in SMEM, while `kv_load.full` proves that the current K stage is in SMEM. The QKᵀ MMA can produce `S` only after both conditions hold.
 
-注意，所有新增 barrier 都聚集在一个地方。`s_ready`、`p_o_rescale`、`p_ready_2` 和 softmax/correction 对都围绕 softmax。它们存在的原因只有一个：score MMA 和 value MMA 不再相邻。寄存器数学、TMEM 重写和 output rescaling 现在插在二者之间，而每一步都需要自己的 handoff。
+The lower half separates the PV MMA into the two segments issued by the code and labels their boundary with the generic `K_SPLIT`. The non-causal path uses `K_SPLIT=96`, giving 96+32; the causal specialization uses `K_SPLIT=64`, giving 64+64. `kv_load.full` proves that the complete `V` tile is in SMEM, while `p_o_rescale` combines two conditions: `P[:, 0:K_SPLIT]` is in TMEM, and the `O` slot may be initialized or accumulated into. The first K/V block initializes `O` directly; later blocks must first complete the required rescale or confirm that the current round does not need one.
 
-**请你的 agent 试试**：让它追踪一个 K/V block 如何经过 `s_ready`、`p_o_rescale`、`p_ready_2` 和 `o_ready`。对于每个 barrier，问谁 wait、谁 arrive、哪个 tile 变得可以安全读取，以及之后哪块 storage 可以复用。
+After issuing the first segment, the same MMA warp waits on `p_ready_2`, then issues the second segment with `P[:, K_SPLIT:128]` and `V[K_SPLIT:128, :]`, using `accum=True` to update the same `O` tile. It does not wait on `kv_load.full` again because that barrier already proved that the complete `V` tile was ready. `p_ready_2` gates only the second segment, so it does not delay the first.
 
-## Pipelining 结构
+The expected arrival count of `p_o_rescale` is 256. The softmax warpgroup contributes 128 arrivals after storing the first `K_SPLIT` columns of `P`, and WG2 contributes another 128 after making `O` ready. For the first K/V block, no old `O` exists, so WG2 contributes its half in advance. On later blocks, it arrives after completing the rescale or determining that no rescale is needed. All 256 arrivals must occur before the first PV MMA segment can begin. The expected count of `p_ready_2` is 128; the softmax warpgroup contributes those arrivals after storing the remaining columns, releasing only the second segment.
 
-Barrier 告诉我们角色消费 tile 之前必须有什么已经 *ready*。但它们没有告诉我们什么实际在 *并发* 运行，而这正是接下来要讨论的问题。二者确实不同：正确性 gate 可能在 producer 实际运行之前很久或之后很久才满足。
+### Passing Per-Row State from Softmax to WG2
 
-这里没有单一的 pipeline depth，因为不同 tile stream 以不同速率移动。因此内核为每个 stream 分别维护 ring：
+The softmax warpgroup sends WG2 per-row `acc_scale` values that tell it how much to rescale each row of the old `O` tile in TMEM. On the non-causal path, it also sends the final `row_sum[row]` so WG2 can compute `O[row, :] / row_sum[row]`; the causal path performs that epilogue in WG0/WG1 instead. The kernel reserves one reusable exchange slot per Q stage in the `sScale` SMEM buffer; below, we call this slot a mailbox. After softmax writes the slot, a hardware named barrier supplies the ready signal. After WG2 reads it, `softmax_corr.empty` returns the slot. The figure below shows these two directions for one mailbox slot:
 
-- Q pipeline depth 2：一个 CTA 处理两个 Q stage。WG0 处理一个 stage，WG1 处理另一个。
-- KV pipeline depth 3：K 和 V block 在 inner loop 中流动，同时同一批 Q stage 被复用。
-- TMEM pipeline depth 2：每个 Q stage 有自己的 S/P/O TMEM slot，这些 slot 会在对应 barrier 触发后复用。
+![Softmax and WG2 reuse one SMEM mailbox through a named ready barrier and an empty return barrier](../img/flash_attention_softmax_correction.png)
 
-下图从正确性 gate 切换到 timeline view，展示一旦这些独立 ring 进入运行状态，哪些角色可以大致同时活跃。
+Read the named barrier and `softmax_corr.empty` as a producer-ready/resource-return pair:
 
-![Flash Attention 4 Pipeline 结构](../img/flash_attention_pipeline_v2.png)
+1. Softmax waits for `softmax_corr.empty` before reusing the scale/sum slot.
+2. Softmax writes `acc_scale` or final `row_sum` into that slot.
+3. Softmax executes `ptx_bar_arrive` on the stage's named barrier.
+4. WG2 joins that barrier with `ptx_bar_sync`, then reads the slot.
+5. WG2 arrives on `softmax_corr.empty`.
+6. The softmax warpgroup may reuse the slot in the next phase.
 
-请把它读成 timeline，而不是 barrier graph。它展示的是哪些角色在大致同一时刻活跃；而前面的 barrier-flow 图则用于检查准确的 producer-consumer wait。二者合起来回答了本节开头提出的两个不同问题。
+For `GQA_RATIO != 1`, one 256-thread named barrier pairs a complete softmax warpgroup with WG2 for each Q stage. For `GQA_RATIO == 1`, four 64-thread barriers pair corresponding 32-thread warps instead. Named barriers have no explicit phase argument and are reused by participant count. `softmax_corr.empty`, by contrast, is a phased `MBarrier` pipeline.
 
-每一行都对应代码中的一个角色分支：
+The first K/V block has no old `O`, so it does not need an `acc_scale`. Softmax and WG2 still synchronize once and return the slot so later iterations remain aligned. Later iterations use the same mailbox to carry `acc_scale`; on the non-causal path, the final handoff carries `row_sum`.
 
-- WG3 warp 1 发起 TMA load。
-- WG3 warp 0 发起 score MMA 和 value MMA。
-- WG0 和 WG1 为两个 Q stage 运行 softmax。
-- WG2 释放或 rescale `O`，随后归一化最终输出。
-- WG3 warp 2 发起 TMA store。
+The kernel interleaves correction for two Q stages. After processing stage `i_q`, WG2 calls `softmax_corr.empty.arrive(1 - i_q)` to release the other softmax stage, keeping WG0 and WG1 in their fixed alternating order. During the non-causal epilogue, after reading the final `row_sum`, WG2 returns the slot for the same `i_q`. The figure therefore describes one mailbox slot; the stage index in code also reflects this two-stage interleaving.
 
-从左到右跟随这张图，可以看到一个代表性的 pipeline wave。Load warp 从 `Q0`、`K[n-1]`、`Q1`、`V[n-1]` 开始，然后继续流式加载更低索引的 K/V block。MMA warp 发起最初的 score MMA 来产生 `S0` 和 `S1`，WG0/WG1 则把它们转为 `P0` 和 `P1`。
+`softmax_corr.empty` and `p_o_rescale` serve different purposes. The former advances the softmax mailbox protocol. The latter proves to the PV MMA that both `P` and `O` satisfy the first MMA segment's input conditions.
 
-重要的是，MMA warp *不是* 先运行所有 score MMA，再运行所有 value MMA。一旦两个 Q stage 都 primed，它就交错发起两类操作：当前 `V` block 的 value MMA，然后下一个 `K` block 的 score MMA，如此继续：
+Most barriers that FA4 adds beyond GEMM surround softmax. Register computation, the TMEM rewrite of `P`, and the optional rescale of `O` now sit between the QKᵀ and PV MMAs, so each boundary needs an explicit readiness or reuse signal.
+
+## Pipeline Timeline
+
+The handoff diagram tells us what must be ready before each role can consume a tile, but it does not show which roles execute at the same time. A barrier may complete before the consumer reaches it, or it may force the consumer to wait, so dependencies and execution timing need separate views.
+
+There is no single pipeline depth here, because different tile streams move at different rates. The kernel therefore maintains a separate set of circular stages for each:
+
+- Q pipeline depth 2: one CTA advances two query tiles, with WG0 and WG1 running softmax for stages 0 and 1.
+- KV pipeline depth 3: K and V blocks move in reverse order through three reusable SMEM stages, feeding both query tiles.
+- TMEM pipeline depth 2: the two query tiles use separate S/P/O slots, which enter their next phase after the corresponding handoffs complete.
+
+The figure below uses the non-causal path as a timeline to show which roles can be active at roughly the same time once these pipelines are in flight. It separates initialization, the steady-state K/V loop, and the final drain:
+
+![Overlapping TMA loads, QKᵀ and PV MMAs, softmax, correction, and TMA stores in the FA4 pipeline](../img/flash_attention_pipeline_v2.png)
+
+Use this figure to see which roles can overlap. Use the earlier barrier-flow figure to check the exact waits and arrivals between producers and consumers. The two figures therefore separate execution overlap from correctness dependencies.
+
+Each row matches one of the code's role branches:
+
+- WG3 warp 1 issues TMA loads.
+- WG3 warp 0 issues both QKᵀ MMA and PV MMA.
+- WG0 and WG1 run softmax for the two Q stages.
+- WG2 releases both `O` slots before the first iteration, rescales `O` as needed on later iterations, and finally normalizes the output.
+- WG3 warp 2 issues the TMA store.
+
+Reading the figure from left to right shows one representative pass through the pipeline. Here $n$ is the number of K/V blocks needed by these two query tiles. The kernel starts at the last valid block and visits `n-1`, `n-2`, and so on. The load warp begins with `Q0`, `K[n-1]`, `Q1`, and `V[n-1]`, then continues with lower-index K/V blocks. The MMA warp produces `S0` and `S1`, and WG0/WG1 turn them into `P0` and `P1`.
+
+The MMA warp does *not* run all the QKᵀ MMAs followed by all the PV MMAs. Once both Q stages are primed, it interleaves the two kinds: a PV MMA for the current `V` block, then a QKᵀ MMA for the next `K` block, and so on:
 
 ```text
 score Q0*K[n-1]
@@ -427,109 +703,147 @@ value P0*V[n-2]
 ...
 ```
 
-这种交错正是图中 score、softmax、correction 和 value 各行相互重叠，而不是整齐顺序执行的原因。
+This interleaving is why the QKᵀ MMA, softmax, correction, and PV MMA rows overlap in the figure instead of running serially, one stage after another.
 
-WG2 行标为 `release / rescale`，两部分对应我们已经见过的两种情况。在第一个 K/V block 上，还没有旧的 `O`，所以 WG2 只参与让 value MMA 继续的 handoff；在后续 block 上，它可能在 value MMA 累加进去之前 rescale 旧的 `O`。Normalization 和 TMA store 只在 attention task 的最后一个 K/V block 之后发生一次。
+The `pre-release O0/O1` event at the left of the timeline occurs before the main loop. TMEM contains no old `O` yet, so WG2 immediately contributes arrivals to both `p_o_rescale` slots and lets the first PV MMAs initialize `O0` and `O1` with `accum=false`. In the steady-state loop, WG2 rescales an old `O` as needed after the corresponding softmax produces `acc_scale`, then releases the next PV MMA. The ellipsis carries this interleaving through `V[0]`. Only after the final two PV MMAs finish does WG2 normalize `O0` and `O1`; WG3 warp 2 then issues the two TMA stores in order.
 
-没有单一 GEMM 风格的 pipeline 能描述 FA4，因为 Q、K/V 和 TMEM slot 都按独立 schedule 前进。TIRx 将这些 schedule 显式保留下来，作为独立的 tile buffer、`PipelineState` cursor 和 barrier phase，而不是把内核隐藏在一个 monolithic primitive 之后。代价是 moving parts 更多，但好处是复杂性保持可见且可检查。
+Q tiles, K/V blocks, and TMEM slots advance at different rates. The kernel uses `PipelineState` to track the stage index and phase of the K/V circular pipeline, and separate local phase variables for the Q and TMEM slots. Each path can therefore wait on its own barrier and reuse storage independently after the corresponding consumer is finished.
 
-## Rescaling 和 Writeback
+## Rescaling and Writeback
 
-Rescale 是必需的，不是可以删掉的优化。Online softmax 可能随着每个新 score tile 抬高逐行 maximum；一旦抬高，早期 block 累加得到的 `O` 就是按 *旧* maximum 缩放的。这会让早期每一项都大了一个 `exp(m_new - m_old)` 因子。跳过 correction 会使这些 block 权重过大，最终输出就是错误的。修复方式是一个 TMEM → registers → TMEM tile operation：
+The *Algorithm Structure* section derived the correction rule. When `delta >= -8`, softmax retains the old reference, `acc_scale = 1`, and the `O` tile in TMEM needs no update. When `delta < -8`, softmax adopts the new reference, and the old `O` must be multiplied by `acc_scale = exp2(delta)` before accumulation continues.
 
-$$O_{\text{old}} \leftarrow O_{\text{old}} \cdot e^{(m_{\text{old}} - m_{\text{new}}) / \sqrt{d}}$$
-
-这项工作分给两个角色。Softmax 计算逐行 scale，并把它放入 SMEM mailbox；WG2 等待 `softmax_corr.full`，从 TMEM 读出当前 `O`，乘以该 scale，再把 `O` 写回：
+`row_sum` remains in the softmax warpgroup's registers and can be multiplied by `acc_scale` as part of its normal update. `O`, however, resides in TMEM and requires a separate data path through WG2. Softmax writes the per-row `acc_scale` values to the SMEM mailbox; the statistics named barrier releases WG2, which reads the current `O` from TMEM, multiplies it by the scale, and writes it back:
 
 ```python
 RESCALE_TILE = T.meta_var(16)
 o_row = T.wg_reg_tile(RESCALE_TILE)
-Tx.copy_async(o_row, O_region[i_q, d_start : d_start + RESCALE_TILE])
-Tx.mul(o_row, o_row, acc_scale)
-Tx.copy_async(O_region[i_q, d_start : d_start + RESCALE_TILE], o_row)
+Tx.wg.copy_async(
+    o_row,
+    O_region[SMEM_PIPE_DEPTH_Q + i_q, :, d_start : d_start + RESCALE_TILE],
+)
+Tx.wg.mul(o_row, o_row, acc_scale)
+Tx.wg.copy_async(
+    O_region[SMEM_PIPE_DEPTH_Q + i_q, :, d_start : d_start + RESCALE_TILE],
+    o_row,
+)
 T.ptx.tcgen05.wait.st()
 ```
 
-值得强调的是，这是覆盖整个 `O` accumulator 的完整 TMEM → registers → TMEM tile operation，而不是一点标量 bookkeeping；它和其他阶段一样，也有同样的解读卡片：
+Each warp in WG2 handles 32 rows and decides independently whether its rows need correction. Every lane forms a per-row `should_rescale` flag from `acc_scale`, and `any_sync` combines those 32 flags within the current warp. If all 32 scales are 1, that warp skips the TMEM → registers → TMEM data path. If any row needs correction, the warp processes its 32-row stripe; rows whose scale is 1 are simply multiplied by 1. The other WG2 warps make the same decision for their own rows.
 
-> **Tile-primitive 解读：Correction（rescale）**
-> - Scope：WG2，完整 warpgroup。
-> - Layout：TMEM 中的 `O` → 寄存器 → TMEM 中的 `O`（`O_region[i_q]`）。
-> - Dispatch：用 `tcgen05.ld` 读取，用 TMEM store 写入；中间做 register multiply。
-> - Handoff：等待 `softmax_corr.full`；arrive `p_o_rescale`（→ value MMA）和 `softmax_corr.empty`（→ softmax）。
+The control flow reduces to:
 
-从头到尾追踪同步：
+```python
+should_rescale = T.Select(acc_scale < T.float32(1.0), 1, 0)
+any_needs_rescale = T.ptx.any_sync(0xFFFFFFFF, should_rescale)
 
-1. Softmax 将 scale value 写入 SMEM。
-2. WG2 等待 `softmax_corr.full`。
-3. WG2 rescale TMEM 中的 `O`。
-4. WG2 在 `p_o_rescale` 上 arrive。
-5. WG3 的 value MMA 现在可以消费 `P`，并累加到 rescaled `O` tile 中。
+if any_needs_rescale != 0:
+    # This warp: TMEM -> registers -> multiply -> TMEM
+    ...
 
-当 WG2 读完后，`softmax_corr.empty` 释放 SMEM slot，这就闭合了循环，使 softmax 能在下一次迭代中复用 mailbox。
+# The correction loop returns the other Q stage in its alternating protocol.
+p_o_rescale.arrive(i_q)
+softmax_corr.empty.arrive(1 - i_q)
+```
 
-K/V 循环结束后，WG2 从 correction 切换到 epilogue。它等待最终 `row_sum` 和 `o_ready`，从 TMEM 读取最终 `O`，乘以 `1 / row_sum`（也就是我们从一开始就推迟的归一化），cast 到 fp16，并写入 `O_smem`。随后 WG3 的 TMA store warp 把 `O_smem` 带回 GMEM。
+Skipping the data path does not skip the synchronization protocol. Every warp still contributes the arrivals required by `p_o_rescale` and `softmax_corr.empty`, allowing the PV MMA to proceed and returning the softmax mailbox for reuse.
 
-对于计划扩展这个内核的人，有一个限制值得标出。它只计算 forward output，而训练 forward pass 通常还会存储 backward pass 需要的 log-sum-exp（LSE）。添加这一点时有一个尺度细节要注意：这个内核把 `row_max` 保持为 *原始、未缩放* 的 `QK^T` score 的最大值，而 `row_sum` 累加的是 `exp((S - row_max) / sqrt(d))`。因此在形成 natural-log LSE 时，必须把 `1/\sqrt{d}` 因子重新应用到 `row_max` 上：
+Conditional rescaling therefore acts as a two-level filter. The threshold test first makes `acc_scale = 1` for many rows; `any_sync` then checks whether all 32 rows owned by the current warp can skip the correction data path. Even when it skips the TMEM load, multiply, and store, the warp still performs the barrier arrivals required to advance the pipeline.
 
-$$\mathrm{LSE}_i = \log(\mathrm{row\_sum}_i) + \mathrm{row\_max}_i / \sqrt{d}$$
+When correction is required, each warp applies the following TMEM -> registers -> TMEM tile operation to its own stripe of `O` rows:
 
-这个实现只输出 forward output，不写 LSE。
+> **Tile primitive: Correction (rescale)**
+> - Scope: WG2; each warp independently checks and processes its own 32 rows.
+> - Layout: `O` in TMEM → registers → `O` in TMEM (`O_region[SMEM_PIPE_DEPTH_Q + i_q, :, :]`).
+> - Dispatch: `tcgen05.ld` to read, TMEM store to write; register multiply between them.
+> - Handoff: joins the statistics named barrier; arrives `p_o_rescale` (→ PV MMA) and `softmax_corr.empty` (→ softmax).
 
-## 因果 Masking
+Tracing the synchronization from end to end:
 
-Causal attention 增加了一个约束（一个 query 只能 attend 到其自身位置及之前的 key），内核用两种互补方式满足它：一种便宜，一种精确。
+1. Softmax writes the scale value to SMEM.
+2. WG2 joins the stage's statistics named barrier.
+3. Each WG2 warp checks its 32 rows and updates `O` in TMEM only when needed.
+4. WG2 completes the required arrivals on `p_o_rescale` and `softmax_corr.empty`, whether or not the data path ran.
+5. WG3's PV MMA can now consume `P` and accumulate into the rescaled `O` tile.
 
-便宜的方式是完全跳过工作。许多 K/V block 完全位于对角线之上，对给定 Q block 没有任何贡献，因此 `get_n_block_max(...)` 会计算该 block 可能需要的最后一个 block，循环直接不加载也不计算剩余部分。
+Once the non-causal K/V loop ends, WG2 switches from correction to epilogue. It waits for the final `row_sum`, `o_ready`, and a reusable `O_smem` stage. It then reads the final `O` from TMEM, multiplies by `1 / row_sum`, casts to fp16, and writes `O_smem`. `corr_epi.full` hands that tile to WG3, whose TMA store warp writes it to GMEM. The causal specialization performs the same normalization and staging in WG0/WG1 instead.
 
-精确的方式处理跨过对角线的 block，其中一些列有效、一些列无效。这些 block 仍会运行 score MMA，但 softmax 会在指数运算前 mask 掉无效列。它为每一行根据该行的 query position 和 block offset 推导列上限，保留不超过该上限的列，并在寄存器中把超过它的每一列设为 `-inf`，使这些列既不贡献给 row max，也不贡献给 `exp2` numerator。
+Extending this kernel to a training-time forward pass would normally require writing the log-sum-exp (LSE) for reuse by the backward pass; otherwise, backward must recompute it. The current implementation writes only the output `O`.
 
-实现不是逐元素 branch，而是用 `mask_r2p(...)` 应用上限，将其变成整个 32 宽 score chunk 上的 bit mask，并一次性 mask 整个 chunk。完全位于对角线以下的 block 会保留所有列，不需要 mask。
+Let $r_i$ denote the exponent reference ultimately stored in `row_max`. The source selects this reference from the unscaled $QK^T$ scores and applies `scale_log2` only when evaluating the exponential. Delayed rescaling means that $r_i$ need not equal the exact row maximum, but every accumulated weight is represented relative to the same $r_i$:
 
-从 tile-primitive 视角看，causal mode 完全没有改写数据路径。它只缩短 K/V trip count，并在位于寄存器中的 softmax 里、score MMA 与 `P` writeback 之间插入一个 masking step。
+$$
+\mathrm{row\_sum}_i
+= \sum_{j\in\mathrm{valid}}
+  \exp\left(\frac{s_{ij}-r_i}{\sqrt d}\right)
+= \sum_{j\in\mathrm{valid}}
+  2^{(s_{ij}-r_i)\,\mathrm{scale\_log2}}.
+$$
 
-## GQA 支持
+Adding the reference back gives the natural-log LSE of the scaled logits:
 
-Grouped Query Attention 允许多个 query head 共享一个 K/V head。这节省了内存带宽，但也提出了一个打包问题：如何只保留一个 K/V tile，同时仍把多个 query head 送过它？内核的答案是一次性处理一整组 query head，让它们共同使用一个 scheduled `kv_head_idx`：
+$$\mathrm{LSE}_i = \log(\mathrm{row\_sum}_i) + r_i / \sqrt{d}$$
+
+The derivation requires only that `row_sum` and $r_i$ use the same reference; $r_i$ does not have to be the exact maximum. The formula applies to valid rows with `row_sum > 0`; a row with no valid key has LSE $-\infty$. This implementation does not write LSE.
+
+## Causal Masking
+
+Causal attention allows each query to use only keys at or before its own position. When Q and K have the same sequence length, the valid region lies on and below the main diagonal of the score matrix. For unequal lengths, the current implementation uses a bottom-right-aligned causal mask: query position `i` may access at most key position `i + SEQ_LEN_KV - SEQ_LEN_Q`, clipped to `SEQ_LEN_KV - 1`. The kernel handles this at both levels: it skips blocks that are entirely invalid and masks invalid columns in blocks that cross the boundary.
+
+At the block level, `get_n_block_max(...)` returns the exclusive upper bound of the K/V blocks needed by the current Q task. The loop visits blocks `0` through `n_block_max - 1` and never loads higher-numbered blocks that contain no valid score.
+
+Blocks that straddle the causal boundary contain both valid and invalid columns. They still run the QKᵀ MMA, but softmax masks the invalid columns before exponentiation. For each row, it derives a column limit from the query position and block offset, keeps columns at or below that limit, and sets later columns to `-inf` in registers. Those columns do not affect the row maximum, and their $p_{ij}$ values become zero.
+
+Rather than compare coordinates separately for every element, `mask_r2p(...)` converts the column limit into a set of bit masks. It handles at most 32 elements per mask and uses bit tests to form predicates, which lower to an efficient register-to-predicate path. Blocks that lie fully inside the causal boundary keep every column and need no mask at all.
+
+Causal mode keeps the overall QKᵀ MMA → softmax → PV MMA chain, but it changes several scheduling and handoff details: it trims the K/V trip count, inserts masking into the register-resident softmax, changes the PV split to 64+64, and moves the final epilogue into WG0/WG1, eliminating its final `row_sum` handoff to WG2.
+
+## GQA Support
+
+Grouped Query Attention lets several query heads share a single K/V head, reducing K/V storage and memory traffic. With `num_qo_heads` query heads and `num_kv_heads` K/V heads, each K/V head serves `GQA_RATIO = num_qo_heads // num_kv_heads` query heads. The kernel processes that group against one scheduled `kv_head_idx` at a time:
 
 ```python
 GQA_RATIO = num_qo_heads // num_kv_heads
 SEQ_Q_PER_TILE = BLK_M // GQA_RATIO
 ```
 
-技巧在于重新解释 128 个 Q-tile 行。对于 `GQA_RATIO=4`，它们不再表示 128 个 sequence position；而是表示 32 个 sequence position 乘以 4 个 query head，打包在一起，让四个 head 都乘坐同一个 K/V tile。行解码如下：
+The key is to reinterpret the 128 Q-tile rows. For `GQA_RATIO=4`, they represent 32 sequence positions times four query heads. For a row within the tile:
 
 ```text
-seq_pos = row // GQA_RATIO
-q_head  = row % GQA_RATIO
+seq_offset    = row // GQA_RATIO
+q_head_offset = row % GQA_RATIO
+q_head        = kv_head_idx * GQA_RATIO + q_head_offset
 ```
 
-Q load 用 3D view 表达这种打包。Source 是自然的 `Q[batch, seq, qo_head, dim]` 布局，而 destination 是 score MMA 稍后会作为扁平 `128 x HEAD_DIM` operand 读取的同一个 SMEM tile。这个 view 调和了二者，而且无需任何 copying：
+The Q load expresses this packing with a 4D view: `(stage, sequence, query head within the group, dim)`. The source is the natural `Q[batch, seq, qo_head, dim]` layout, while the destination is the same SMEM tile that the QKᵀ MMA will later read as a flat `128 x HEAD_DIM` operand. The view tells the TMA copy how to interpret the source and destination coordinates; it does not require a separate rearrangement pass:
 
 ```python
-Q_smem_3d = Q_smem.view(SMEM_PIPE_DEPTH_Q, SEQ_Q_PER_TILE, GQA_RATIO, HEAD_DIM)
+Q_smem_4d = Q_smem.view(SMEM_PIPE_DEPTH_Q, SEQ_Q_PER_TILE, GQA_RATIO, HEAD_DIM)
 Tx.copy_async(
-    Q_smem_3d[i_q, :, :, :],
+    Q_smem_4d[i_q, :, :, :],
     Q[batch_idx,
-      m_start : m_start + SEQ_Q_PER_TILE,
+      m_start + i_q * SEQ_Q_PER_TILE : m_start + (i_q + 1) * SEQ_Q_PER_TILE,
       kv_head_idx * GQA_RATIO : (kv_head_idx + 1) * GQA_RATIO,
       :],
     **tma_copy_q,
 )
 ```
 
-K 和 V 从不在内存中展开，而这正是 GQA 的意义：`kv_head_idx` 的单个 K/V tile 被打包到 Q 行中的所有 `GQA_RATIO` 个 query head 复用。输出侧镜像输入侧，使用匹配的 3D view，在 epilogue 后把打包行存回 `O[batch, seq, qo_head, dim]`。
+K and V are not replicated for each query head. Instead, all `GQA_RATIO` query heads packed into the Q rows reuse the single K/V tile for `kv_head_idx`. The output side mirrors the input, with a matching 4D view storing the packed rows back to `O[batch, seq, qo_head, dim]` after the epilogue.
 
-结果是，GQA 完全存在于 Q-load 和 O-store 边界。计算路径内部，score MMA 看到的仍是普通的 `128 x HEAD_DIM` Q tile，其余 tile-primitive 图完全不受影响。
+GQA does not change the QKᵀ MMA, softmax, or PV MMA tile shapes: the compute path still sees a plain `128 x HEAD_DIM` Q operand. The Q load and O store use 4D views to translate between stage-indexed packed rows and `(sequence, query head)` coordinates. The scheduler's query-tile stride and the causal mask's row position also use `SEQ_Q_PER_TILE` and `GQA_RATIO` to interpret those packed rows.
 
-## Tile 调度
+## Tile Scheduling
 
-Scheduler 的工作是把每个 CTA 映射到一个 `(batch, kv_head, m_block)` attention task，而正确策略取决于 masking 是否让这些 task 成本相等：
+The scheduler maps each CTA to a `(batch, kv_head, m_block)` attention task. One `m_block` contains the two Q stages introduced earlier, so each task advances two query tiles together. Causal masking makes task costs uneven, so causal and non-causal modes use different scheduling strategies:
 
-- Non-causal mode 使用 `FlashAttentionLinearScheduler`。每个 task 做同样多的工作，因此一个固定 CTA pool 按 `num_ctas` 前进，就足以均匀分配任务。
-- Causal mode 使用 `FlashAttentionLPTScheduler`，因为 causal masking 让工作量极不均匀：靠近开头的 Q block 大约只 attend 一个 K/V block，而靠近末尾的 Q block 会 attend 全部 block。朴素划分会让某些 CTA 比其他 CTA 晚很多才结束，因此 longest-processing-time scheduler 会把重 block 前置，以拉平完成时间，同时仍为 L2 locality 保持相邻 batch/head task 聚在一起。
+- Non-causal mode uses `FlashAttentionLinearScheduler`. Every task visits the same number of K/V blocks, so the kernel launches a fixed set of persistent CTAs. After completing one task, each CTA advances its linear task index by `num_ctas` and processes the next assignment.
+- Causal mode uses `FlashAttentionLPTScheduler`. A Q block near the beginning may visit only one K/V block, while a later Q block may visit all of them. The scheduler first reverses the `m_block` order so that later, heavier blocks are scheduled first, reducing load imbalance near the end of the launch. It also groups the flattened `batch × kv_head` index by `L2_SWIZZLE`: before advancing to the next `m_block`, it visits the batch/KV-head tasks in the current group. This keeps a bounded group of K/V working sets active in L2 as the scheduler advances through `m_block`. The current implementation launches one CTA per causal task.
 
-虽然两种 scheduler 不同，但它们暴露同一个 loop interface：
+The scheduling constants are tuned for the B200 configuration used in this book; they are not universal Blackwell parameters. `max_ctas=148` caps the non-causal persistent worker count at 148. `L2_SIZE=50 MiB` is the usable cache budget assumed when computing `L2_SWIZZLE`, not the GPU's full reported L2 capacity. A Blackwell GPU with a different SM count or cache configuration should retune these values or derive them from the target configuration.
+
+Both schedulers expose the same loop interface:
 
 ```python
 while scheduler.valid():
@@ -540,31 +854,42 @@ while scheduler.valid():
     scheduler.next_tile()
 ```
 
-唯一的行为差异在于 `next_tile()` 做什么：non-causal mode 中，它把 CTA 推进到另一个 task；causal mode 中，它在当前 task 后结束循环。无论哪种方式，这都纯粹是 scheduling decision：它选择 CTA 拥有 *哪个* attention tile，而不是选择这个 tile 如何计算。在循环内部，相同的局部 primitive 仍然运行：TMA load、score MMA、softmax、value MMA、correction、TMA store。
+The difference lies in `next_tile()`: non-causal mode advances a persistent CTA to another task, while a causal CTA owns only its current task and therefore exits the loop. Both modes run the same local primitives inside the loop: TMA load, QKᵀ MMA, softmax, PV MMA, correction, and TMA store.
 
-## 编译与验证
+## Compile and Verify
 
-以上内容都是摘录；要把它们全部组合起来并实际运行内核，我们导入 `tirx-kernels` 中的真实实现，编译它，并用 torch reference 检查。完整内核位于 `tirx-kernels` 仓库的 [`flash_attention4.py`](https://github.com/mlc-ai/tirx-kernels/blob/main/tirx_kernels/attention/flash_attention4.py)，本章讲过的每个部件都组装在这个文件中。与 GEMM verify cell 有两点不同：Flash Attention 的入口更丰富（`get_flash_attention4_kernel`），并且它为内置 profiler 额外接受一个 `profiler_buf` 参数。这是整章需要运行的一个 cell：
+The preceding sections used excerpts from the complete kernel. To run FA4, install the companion repository as described in the README, import `flash_attention4.py`, compile it, and compare its output with a PyTorch reference. Unlike the GEMM examples, this kernel is constructed with `get_flash_attention4_kernel`.
+
+The current `flash_attention4.py` is specialized for fixed tile shapes rather than serving as a general attention interface. Its inputs must satisfy these constraints:
+
+- `NUM_QO_HEADS` must be divisible by `NUM_KV_HEADS`, producing an integral `GQA_RATIO`.
+- `GQA_RATIO` must divide `BLK_M=128`, so the 128 packed Q rows map evenly back to sequence positions.
+- `HEAD_DIM` must currently be 128; the TMEM regions, PV MMA, and epilogue are organized around that width.
+- On the non-causal path, `SEQ_LEN_KV` must be divisible by `BLK_N=128`. The code rounds the K/V block count up but does not apply a tail mask to a final partial non-causal block. The built-in causal and non-causal test configurations both use multiples of 128.
+
+The example checks these requirements before compiling:
 
 ```python
 import torch
 import torch.nn.functional as F
 import tvm
-from tirx_kernels.attention.flash_attention4 import (
-    get_flash_attention4_kernel, PROFILER_BUFFER_SIZE)
+from tirx_kernels.attention.flash_attention4 import get_flash_attention4_kernel
 
 B, S, Hq, Hkv, D = 1, 1024, 32, 8, 128   # GQA: 32 query heads share 8 KV heads
+assert Hq % Hkv == 0
+assert 128 % (Hq // Hkv) == 0
+assert D == 128
+assert S % 128 == 0
+
 Q = torch.randn(B, S, Hq, D, dtype=torch.float16, device="cuda")
 K = torch.randn(B, S, Hkv, D, dtype=torch.float16, device="cuda")
 V = torch.randn(B, S, Hkv, D, dtype=torch.float16, device="cuda")
 O = torch.empty(B, S, Hq, D, dtype=torch.float16, device="cuda")
-prof = torch.zeros(PROFILER_BUFFER_SIZE, dtype=torch.uint64, device="cuda")
-
 kernel = get_flash_attention4_kernel(B, S, S, Hq, Hkv, D, is_causal=False)
 target = tvm.target.Target("cuda")
 with target:
     ex = tvm.compile(tvm.IRModule({"main": kernel}), target=target, tir_pipeline="tirx")
-ex.mod(Q, K, V, O, prof)   # ex.mod takes torch tensors directly, like every other chapter
+ex.mod(Q, K, V, O)
 torch.cuda.synchronize()
 
 # torch reference; enable_gqa lets the 32 query heads share the 8 KV heads
@@ -574,35 +899,19 @@ torch.testing.assert_close(O, ref, rtol=1e-2, atol=1e-2)
 print(f"FA4: B={B} S={S} Hq={Hq} Hkv={Hkv} D={D}, non-causal -> PASS")
 ```
 
-**预期输出**：`... -> PASS`。内核以 fp32 累加 online softmax，但仍有几种不同近似使其结果不同于高精度 reference。包括输入和 operand 的 fp16 存储与舍入；基于 `exp2` 的 softmax 重写（把每个指数改写为 `scale_log2 = log2(e)/√d` 形式）；online-softmax 的重排和逐行 rescaling，它在 running scale 中按 block 累加，而不是一次性累加；最后还有 writeback 时对 `O` 的 fp16 cast。这里选用的 `rtol`/`atol` 与源内核自己的测试相同，用于同时覆盖所有这些因素相对 torch reference 的差异，而不只是 fp16 rounding 本身。因此，如果你在这里看到真正的失败，而不仅是临界的 near-miss，就应该把它看作指回 softmax 路径的路标：可能是漏掉了某个 `s_ready` / `p_o_rescale` / `p_ready_2` wait，或者 `row_max` / `row_sum` update 没有被 rescale step 正确应用。这些正是本章花大量篇幅讨论的 handoff。
+**Expected output**: `... -> PASS`. The kernel accumulates online softmax in fp32, but several finite-precision effects still cause it to differ from the PyTorch float32 reference above: fp16 storage and rounding of inputs and operands, the finite precision of both hardware `exp2` and the cubic polynomial approximation, blockwise accumulation with a different summation order, and the final fp16 cast of `O`.
 
-## 与 GEMM 的差异
+The `rtol`/`atol` values match the source kernel's own test and cover these effects together. A larger error usually points back to the softmax handoffs: a missing `s_ready`, `p_o_rescale`, or `p_ready_2` wait, or a `row_max` / `row_sum` update that did not reach the correction path.
 
-下表沿着变化的轴比较 FA4 与 GEMM：
+FA4 reuses the TMA, `tcgen05`, TMEM, and barrier machinery developed for the GEMM kernels, but its dependency chain is longer: the QKᵀ MMA produces `S`, softmax transforms `S` into `P`, and the PV MMA uses `P` and `V` to update `O`. Because `S`, `P`, and `O` pass between different warpgroups and reuse the same TMEM allocation, the kernel must overlap these stages while ensuring that each tile is read or overwritten only after the corresponding handoff completes.
 
-| 方面 | GEMM | Flash Attention 4 |
-|--------|------|-------------------|
-| MMA phases | 一个重复的 MMA | score MMA 和 value MMA |
-| MMAs 之间的工作 | 除 pipeline handoff 外没有 | online softmax、masking 和 O rescaling |
-| Running state | 只有 accumulator | row max、row sum、O accumulator |
-| Main intermediate | accumulator TMEM tile | S、P 和 O TMEM tile region |
-| Warp roles | TMA producer、MMA consumer、writeback | TMA load、MMA、softmax、correction、TMA store |
-| Barriers | 主要是 load/compute/writeback handoff | 额外的 score/softmax/value/correction handoff |
-| Scheduling unit | output matrix tile | attention task：`(batch, kv_head, m_block)` |
+## Exercises
 
-这些差异都可以追溯到本章开头指出的结构变化：第二个 MMA，以及夹在两个 MMA 之间的 softmax。另一方面，底层 TIRx contract 完全没有改变：
-
-- tile primitive 说明哪个 tile 在移动或计算，
-- surrounding scope 说明哪些线程协作，
-- layout 说明 tile 位于哪里，
-- barrier 说明下一个角色何时可以消费它。
-
-因此 FA4 比 GEMM 更难，不是因为它依赖不同硬件，而是因为 tile value 更多、它们之间的 handoff 更多。
-
-## 练习
-
-1. 与 GEMM 相比，FA4 的两个 MMA 阶段之间出现了什么新的 tile handoff？说出 producer、TMEM tile 和 consumer。
-2. 为什么 softmax 要把 numerator tile `P` 写回 TMEM，而不是只把它保留在寄存器中供 value MMA 使用？
-3. 选择 `p_o_rescale` 或 `p_ready_2`。这个 barrier 到底证明了什么？如果 value MMA 跳过这个 wait，会出什么问题？
-
-**请你的 agent 试试**：选择一个未注释的 tile primitive，例如 epilogue `Tx.copy_async`、fp32 -> fp16 `Tx.cast`，或第二个 `gemm_pv` sub-MMA。让它给出 scope / layout / dispatch / handoff 卡片，然后用源代码中的 guard、allocation 和 wait 核对答案。
+1. Consider one query row with `scale_log2=1`, `rescale_threshold=8`, `row_max=2`, `row_sum=3`, and `O=[4,6]`. Let the next block have `S=[5,4]` and `V=[[1,0],[0,1]]`. Compute `candidate_max`, `delta`, `new_ref`, `acc_scale`, `P`, and the updated `row_sum` and `O`. Repeat with `S=[11,10]`, and explain why only the second case rescales the old state.
+2. Trace these four paths separately: Q/K in SMEM → S in TMEM, S in TMEM → P in TMEM, P in TMEM + V in SMEM → O in TMEM, and O in TMEM → O in GMEM. For each path, identify the executing role, source and destination storage, tile primitive, and hardware path. Which paths do not exist in the preceding GEMM kernel?
+3. A column $c$ in the fp16 view maps to physical 32-bit column $\lfloor c/2\rfloor$. Use this relation to derive the physical column ranges of `S0`, `S1`, `P0`, `P1`, `O0`, and `O1`. Which regions overlap, and which waits or barriers prevent an overlapping region from being read or overwritten too early?
+4. Trace one K/V block through `s_ready`, `p_o_rescale`, `p_ready_2`, and `o_ready`. For each barrier, identify who waits, who contributes arrivals, and which tile becomes safe to consume. Why does `p_o_rescale` expect 256 arrivals, and what overlap is gained by handing `P` to the PV MMA as 64+64 columns for causal attention or 96+32 for non-causal attention?
+5. WG3, which issues the TMA and MMA instructions, reduces its register ceiling to 48 registers per thread. The two softmax warpgroups, WG0 and WG1, raise theirs to 200, while WG2 uses 64. Compute the total register budget for the four 128-thread warpgroups, then compare it with assigning 200 registers to every thread in the CTA. Why do the softmax roles need the largest allocation, and how does reducing WG3's ceiling make that allocation possible?
+6. The kernel already rewrites the natural exponential as base-2 `exp2`. Why can the hardware exponential path still bottleneck softmax? Explain how splitting the elements between hardware `exp2` and the FMA-based cubic approximation changes execution-unit utilization, and identify which online-softmax equations remain unchanged.
+7. Let `SEQ_LEN_Q=6` and `SEQ_LEN_KV=8` with a bottom-right-aligned causal mask. What is the largest key index visible to query positions 0 and 5? With `BLK_N=4`, classify the K/V blocks for each query as fully valid, partially valid, or skipped. How does this difference affect causal task cost and scheduling order?
+8. Let `num_qo_heads=32`, `num_kv_heads=8`, and `BLK_M=128`. Compute `GQA_RATIO` and `SEQ_Q_PER_TILE`. For `kv_head_idx=3`, map packed rows 0, 5, and 127 to `(sequence offset, query head)`, and explain why all 128 rows can share one K/V tile.

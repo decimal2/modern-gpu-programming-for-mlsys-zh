@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Blackwell SM 架构</title>
+<title>Blackwell SM Architecture</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
-  body { padding: 14px 24px; max-width: 1300px; margin: 0 auto; }
+  html { overflow-x: hidden; }
+  body { padding: 14px 18px; max-width: 1300px; width: 100%; box-sizing: border-box; margin: 0 auto; overflow-x: hidden; }
   h1 { font-size: 28px; line-height: 1.1; margin-bottom: 12px; }
 
   .diagram-wrap {
-    max-width: 1000px; margin: 0 auto; position: relative;
+    max-width: min(1000px, 100%); margin: 0 auto; position: relative;
   }
   .gpu-row {
     display: grid; grid-template-columns: 1fr auto; gap: 14px;
@@ -100,7 +101,7 @@
 
   /* ── Detail panel ──────────────────────────────────────── */
   .detail-panel {
-    max-width: 1000px; margin: 10px auto 0;
+    max-width: min(1000px, 100%); margin: 10px auto 0;
     border: 1px solid var(--border); border-radius: 10px;
     background: var(--surface); padding: 10px 16px;
     min-height: 110px; transition: border-color .3s;
@@ -122,38 +123,38 @@
 </style>
 </head>
 <body>
-  <h1>Blackwell SM 架构</h1>
+  <h1>Blackwell SM Architecture</h1>
 
   <div class="diagram-wrap" id="diagramWrap">
     <div class="gpu-row">
     <div class="sm-box" id="smBox" style="margin-bottom:0;">
-      <div class="sm-label">流式多处理器（SM）</div>
+      <div class="sm-label">Streaming Multiprocessor (SM)</div>
 
       <!-- Compute row: TC (col1), empty (col2), CUDA Core (col3) -->
       <div class="row-compute">
         <div class="hw-unit u-tc" data-unit="tc" id="boxTC">
           <div class="hw-name">Tensor Core (tcgen05)</div>
-          <div class="hw-sub">第五代 MMA</div>
+          <div class="hw-sub">5th-gen MMA</div>
         </div>
         <div></div>
         <div class="hw-unit u-cuda" data-unit="cuda" id="boxCUDA">
           <div class="hw-name">CUDA Core</div>
-          <div class="hw-sub">FP/INT 单元</div>
+          <div class="hw-sub">FP/INT units</div>
         </div>
       </div>
 
       <!-- Memory row: SMEM, TMEM, RegFile -->
       <div class="row-mem">
         <div class="hw-unit u-smem" data-unit="smem" id="boxSMEM">
-          <div class="hw-name">Shared Memory（SMEM）</div>
-          <div class="hw-sub">每个 SM 228 KB</div>
+          <div class="hw-name">Shared Memory (SMEM)</div>
+          <div class="hw-sub">228 KB per SM</div>
         </div>
         <div class="hw-unit u-tmem" data-unit="tmem" id="boxTMEM">
-          <div class="hw-name">Tensor Memory（TMEM）</div>
-          <div class="hw-sub">TMEM — 128 条 lane</div>
+          <div class="hw-name">Tensor Memory (TMEM)</div>
+          <div class="hw-sub">TMEM — 128 lanes</div>
         </div>
         <div class="hw-unit u-rf" data-unit="rf" id="boxRF">
-          <div class="hw-name">寄存器文件</div>
+          <div class="hw-name">Register File</div>
           <div class="hw-sub"></div>
         </div>
       </div>
@@ -161,8 +162,8 @@
       <!-- TMA row: col1 only (aligned with SMEM) -->
       <div class="row-tma">
         <div class="hw-unit u-tma" data-unit="tma" id="boxTMA">
-          <div class="hw-name">TMA 引擎</div>
-          <div class="hw-sub">数据搬运器</div>
+          <div class="hw-name">TMA Engine</div>
+          <div class="hw-sub">Data Mover</div>
         </div>
         <div></div>
         <div></div>
@@ -176,7 +177,7 @@
 
     <!-- HBM outside SM -->
     <div class="hbm-box" id="boxHBM">
-      <div class="hbm-name">Global Memory（GMEM）</div>
+      <div class="hbm-name">Global Memory (GMEM)</div>
     </div>
 
     <!-- SVG overlay for data path arrows -->
@@ -227,7 +228,7 @@
   <!-- Detail panel -->
   <div class="detail-panel empty" id="detailPanel">
     <div class="dp-title" id="dpTitle"></div>
-    <div class="dp-body" id="dpBody">点击硬件单元查看详情。实线箭头 = 加载路径，虚线箭头 = 存储路径。</div>
+    <div class="dp-body" id="dpBody">Click a hardware unit to see details. Solid arrows = load path, dashed arrows = store path.</div>
   </div>
 
 
@@ -236,34 +237,34 @@
   /* ── Unit info ─────────────────────────────────────────── */
   var info = {
     tma: {
-      title: 'TMA 引擎 — 硬件数据搬运器',
+      title: 'TMA Engine — Hardware Data Mover',
       color: '#3b82f6',
-      body: '专用 DMA 引擎，在 <strong>HBM</strong> 与 <strong>Shared Memory</strong> 之间复制张量块。只需 1 个线程派发；硬件负责地址计算和 swizzling。<br><code>cp.async.bulk.tensor</code>'
+      body: 'Dedicated DMA engine that copies tensor tiles between <strong>HBM</strong> and <strong>Shared Memory</strong>. Only 1 thread dispatches; HW handles address calculation and swizzling.<br><code>cp.async.bulk.tensor</code>'
     },
     tc: {
-      title: 'Tensor Core (tcgen05) — 第五代 MMA',
+      title: 'Tensor Core (tcgen05) — 5th-gen MMA',
       color: '#059669',
-      body: '从 <strong>SMEM</strong> 读取 A、B，并累加到 <strong>TMEM</strong>。一条指令支持 128×256 数据块。由单个线程发出 MMA；硬件分布到 128 条 lane。<br><code>tcgen05.mma</code> &middot; <code>tcgen05.commit</code>'
+      body: 'Reads A, B from <strong>SMEM</strong>, accumulates into <strong>TMEM</strong>. Supports 128×256 tiles in one instruction. Single thread issues MMA; HW distributes across 128 lanes.<br><code>tcgen05.mma</code> &middot; <code>tcgen05.commit</code>'
     },
     smem: {
-      title: 'Shared Memory（SMEM）— 228 KB',
+      title: 'Shared Memory (SMEM) — 228 KB',
       color: '#8b5cf6',
-      body: 'CTA 中所有线程共享的片上暂存存储。用于 <strong>TMA 加载</strong>（HBM&rarr;SMEM）和 <strong>TMA 存储</strong>（SMEM&rarr;HBM）的暂存区。Swizzled 布局避免 bank 冲突。'
+      body: 'On-chip scratchpad shared by all threads in a CTA. Staging area for <strong>TMA loads</strong> (HBM&rarr;SMEM) and <strong>TMA stores</strong> (SMEM&rarr;HBM). Swizzled layout avoids bank conflicts.'
     },
     tmem: {
-      title: 'Tensor Memory（TMEM）— Blackwell 新增',
+      title: 'Tensor Memory (TMEM) — New in Blackwell',
       color: '#f59e0b',
-      body: '由硬件管理、SM 私有的内存。128 条 lane &times; N 列 fp32。tcgen05 MMA 在这里累加，不增加寄存器压力。<code>tcgen05.ld</code> 读出数据用于写回。'
+      body: 'HW-managed memory private to the SM. 128 lanes &times; N columns of fp32. tcgen05 MMA accumulates here &mdash; no register pressure. <code>tcgen05.ld</code> reads data out for writeback.'
     },
     rf: {
-      title: '寄存器文件',
+      title: 'Register File',
       color: '#dc2626',
-      body: '每个线程私有。写回路径：通过 <code>tcgen05.ld</code> 将 TMEM &rarr; 寄存器（fp32），再将 fp32&rarr;fp16，存储到 SMEM，最后由 TMA 写回 HBM。'
+      body: 'Private per-thread. Writeback: TMEM &rarr; Registers via <code>tcgen05.ld</code> (fp32), then cast fp32&rarr;fp16, store to SMEM, TMA writes back to HBM.'
     },
     cuda: {
-      title: 'CUDA Core — 标量 FP/INT 单元',
+      title: 'CUDA Core — Scalar FP/INT Units',
       color: '#6b7280',
-      body: '通用计算单元。在写回期间处理 fp32&rarr;fp16 转换、地址算术、循环控制和数据重排。对 <strong>寄存器</strong> 中的数据进行操作。'
+      body: 'General-purpose compute units. Handle fp32&rarr;fp16 casts, address arithmetic, loop control, and data reformatting during writeback. Operate on data in <strong>registers</strong>.'
     }
   };
 
@@ -295,7 +296,7 @@
     panel.classList.add('empty');
     panel.style.borderColor = '';
     titleEl.textContent = '';
-    bodyEl.innerHTML = '点击硬件单元查看详情。箭头显示 GEMM 数据路径。';
+    bodyEl.innerHTML = 'Click a hardware unit to see details. Arrows show the GEMM data path.';
   }
 
   /* ── Arrow positioning (rectangular paths) ─────────────── */
@@ -342,7 +343,7 @@
     /* 4. TC → TMEM (rectangular: down from TC right side, right to TMEM top) */
     var y4mid = (tc.bottom + smem.top) / 2;
     setElbow('arr4', tc.right + G, tc.cy, tc.right + G + 10, tc.cy, tmem.cx, tc.cy, tmem.cx, tmem.top - G);
-    setLabel('lbl4', '累加', (tc.right + tmem.cx) / 2 + 10, tc.cy - 7, 'middle');
+    setLabel('lbl4', 'accumulate', (tc.right + tmem.cx) / 2 + 10, tc.cy - 7, 'middle');
 
     /* 5. TMEM → RF (rectangular: down from TMEM bottom, right to RF bottom) */
     var y5bot = tmem.bottom + 22;
@@ -352,7 +353,7 @@
     /* 6. RF → SMEM (rectangular elbow below tcgen05.ld) */
     var y6bot = y5bot + 22;
     setElbow('arr6', rf.cx, rf.bottom + G, rf.cx, y6bot, smem.cx, y6bot, smem.cx, smem.bottom + G);
-    setLabel('lbl6', '存储', (rf.cx + smem.cx) / 2, y6bot + 11, 'middle');
+    setLabel('lbl6', 'store', (rf.cx + smem.cx) / 2, y6bot + 11, 'middle');
 
     /* ── Store path (dashed arrows) ────────────── */
     var storeX = smem.cx + 20;

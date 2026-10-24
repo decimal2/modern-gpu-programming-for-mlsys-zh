@@ -1,187 +1,251 @@
 (chap_tensor_cores)=
-# Tensor Cores：`tcgen05`
+# Blackwell Tensor Core: `tcgen05.mma`
 
-:::{admonition} 概览
+:::{admonition} Overview
 :class: overview
 
-- `tcgen05` 是 Blackwell 的 Tensor Core 指令族。它的 MMA 指令以协作方式执行 tile 级矩阵乘加工作，并由一个被选出的线程提交该指令。
-- 累加器位于 TMEM 中，而不是寄存器中。epilogue 稍后用 `tcgen05.ld` 将它带回寄存器。
-- `cta_group::1` 和 `cta_group::2` 控制是一个 CTA 还是两个 CTA 协作执行 MMA。这个选择也会改变 M 维度映射到 TMEM 的方式。
-- Block-scaled MMA 模式（例如 `mxfp8` 和 `nvfp4`）会增加 scale-factor 操作数。数据操作数位于 SMEM 中，而 scale factors 通过 TMEM 暂存。
+- `tcgen05.mma` typically reads A and B from SMEM and updates the C/D accumulator in TMEM. The epilogue later brings the result back into registers with `tcgen05.ld`.
+- `cta_group::1` uses the current CTA, while `cta_group::2` uses a CTA pair. The two modes use different TMEM accumulator mappings.
+- Block-scaled MMA also needs SFA and SFB in TMEM. In the loading path used here, these scale factors first enter SMEM, then move to TMEM through `tcgen05.cp`, where they are sharded or replicated according to how the CTA pair divides A and B.
 :::
 
-密集线性代数是现代 GPU 大部分有效工作发生的地方。普通 CUDA core 矩阵乘法无法接近芯片标称峰值 ({ref}`chap_background`)。高速 GEMM 和 attention kernel 通过用正确的 tile 形状、布局和同步来供给 Tensor Core，才能达到这个峰值。
+{ref}`Tensor Core Operand Layouts Across GPU Generations <chap_layout_generations>` traced the data path for matrix multiply-accumulate (MMA) across Ampere, Hopper, and Blackwell. This chapter narrows the focus to Blackwell's `tcgen05.mma`: how one MMA is issued, how its accumulator maps into TMEM, and how `cta_group` determines whether the operation uses the current CTA or a CTA pair.
 
-自 Volta 以来，基本操作在精神上没有改变。Tensor Core 消费矩阵 tile，将它们相乘，并累加结果。代际变化的是操作如何发出、操作数如何布局，以及累加器位于哪里。
-
-Blackwell 对最后一部分做了很大改变。`tcgen05` 的累加器不再作为长生命周期的寄存器 fragment 保存。它会写入 Tensor Memory，或 TMEM ({ref}`chap_tmem`)。这一个改变会影响整个 kernel。MMA 写入 TMEM。完成状态以异步方式跟踪。epilogue 稍后从 TMEM 中加载累加器，并把它转换回自己需要的寄存器 fragment，以便做转换和 store。
-
-本章聚焦计算指令本身。TMA ({ref}`chap_tma`) 负责把操作数移动到 SMEM。TMEM 负责保存累加器和一些 scale-factor 操作数。`tcgen05.mma` 是位于这两种内存移动之间的 Tensor Core 操作。
+TMA, introduced in the previous chapter ({ref}`chap_tma`), usually moves A and B tiles into SMEM asynchronously. We begin after those tiles have arrived. From there, we will see how `tcgen05.mma` performs the matrix multiply-accumulate, where it places the result in TMEM, and why block-scaled MMA needs an additional scale-factor path.
 
 ```{raw} html
 <div style="overflow-x:auto;">
-<iframe src="../demo/tcgen05_intro.html" title="tcgen05 and Tensor Memory" loading="lazy"
+<iframe src="../demo/tcgen05_intro.html?v=block-units-20260715" title="tcgen05 and Tensor Memory" loading="lazy"
         style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 </div>
 ```
-*交互：`tcgen05` 累加器行为。切换 A 或 B 的转置，选择输出宽度 `N`，并逐步执行 `K` 次迭代，观察 partial sums 在 TMEM 中累加。*
+*Keep the default `M=128` and `N=16`, then step forward along K to watch the partial products accumulate in TMEM. You can also transpose A or B, or change N, to compare the input tiles, output tile, and instruction parameters for different configurations.*
 
-## `tcgen05` MMA
+Start with the default view. Each cell represents a `16 × 16` block of elements. Although the output tile C has shape `128 × 16`, it therefore appears as an 8-by-1 grid of cells. Each click on **K iteration** makes the Tensor Core read one `128 × 16` slice of A, shown as `8 × 1` blocks, and one `16 × 16` slice of B, shown as a single block. Their product contributes one `128 × 16` partial result.
 
-`tcgen05` MMA 是 Blackwell Tensor Core 的矩阵乘加指令。它是一条协作指令。工作为一个 warpgroup 执行，在某些模式下还可以涉及同一 cluster 中的两个 CTA。该指令不是由每个线程独立发出。一个被选出的线程代表参与组提交该操作。
+The first iteration uses `accum=0`. It does not read the existing TMEM accumulator and writes the current product directly into the C tile:
 
-把 MMA 拆成三个问题会更容易理解。
+```text
+C[0:128, 0:16] =
+    A[0:128, k:k+16] × B[k:k+16, 0:16]
+```
 
-第一个问题是谁参与协作。普通模式使用一个 CTA，写作 `cta_group::1`。更大的模式使用 cluster 中的两个 CTA，写作 `cta_group::2`。在两种情况下，该指令都表示对一个 tile 执行一次 Tensor Core 操作，而不是由一个线程执行的标量操作。
+Later iterations use `accum=1` and add each new partial result to the value already in TMEM:
 
-第二个问题是操作数和结果位于哪里。数据操作数通常位于 SMEM 中。一些变体也可以从 TMEM 读取 A 操作数。累加器写入 TMEM。操作数布局必须匹配 Tensor Core 的期望，包括数据操作数使用的 swizzled 共享内存布局 ({ref}`chap_data_layout`)。
+```text
+C[0:128, 0:16] +=
+    A[0:128, k:k+16] × B[k:k+16, 0:16]
+```
 
-第三个问题是如何观察完成状态。`tcgen05.mma` 是异步的。发出 MMA 并不意味着乘加已经完成。指令在操作被提交后返回，而 Tensor Core 会继续运行。kernel 使用 commit group 和 `mbarrier` 来获知结果何时准备好 ({ref}`chap_async_barriers`)。
+Every K iteration updates the same `128 × 16` TMEM region. That region contains the final C tile only after the last iteration completes.
 
-这种异步行为使 overlap 成为可能。高速 kernel 不会发出 MMA 后立刻停住等待它完成。它可以发出 MMA，开始准备后续 tile，并且只在真正需要结果时等待。代价是每次交接都必须显式完成。如果 epilogue 在 MMA completion barrier 触发前读取 TMEM，那就是读得太早。
+The bottom of the figure also shows the descriptors and PTX instruction used by this MMA. The next section explains their fields.
 
-## 累加器位于 TMEM 中
+We will now look at how the instruction is issued, what `cta_group` controls, and how the accumulator maps into TMEM.
 
-在 Ampere 和 Hopper 上，累加器以寄存器形式暴露给程序。MMA 产生一个 per-lane register fragment，epilogue 直接消费该 fragment。这很简单，但会把累加器大小绑定到每个线程的寄存器预算上。
+## How `tcgen05.mma` Executes
 
-Blackwell 打破了这种绑定。`tcgen05.mma` 把累加器写入 TMEM，这是 Blackwell 中作用域限定到 CTA 的内存空间。累加器可以在计算阶段一直留在 TMEM 中，epilogue 稍后使用 `tcgen05.ld` 将它加载回寄存器。
+`tcgen05.mma` is Blackwell's Tensor Core matrix multiply-accumulate instruction. It operates on a complete matrix tile rather than assigning an independent scalar multiply-accumulate to each thread.
 
-这会改变 kernel 的形状。寄存器 fragment 在边界处仍然重要。epilogue 仍然需要寄存器，以便转换、应用逐元素工作并存储结果。但长生命周期的累加器状态不再是寄存器分配问题。它变成了 TMEM 分配和布局问题 ({ref}`chap_tmem`)。
+Unlike Ampere's `mma.sync` and Hopper's `wgmma.mma_async`, `tcgen05.mma` has single-thread semantics. One elected thread issues the instruction, and the hardware launches the full tile-level MMA. The other threads do not each submit a copy of the same instruction.
 
-这就是为什么必须一起理解 `tcgen05` 和 TMEM。MMA 指令决定计算哪个 tile。TMEM 决定累加器落在哪里。epilogue 必须使用匹配的加载路径，以它期望的寄存器布局恢复累加器。
+The following is a common `tcgen05.mma` form for the case where both A and B reside in SMEM and block scaling is disabled:
 
-## `cta_group::1` 和 `cta_group::2`
+```text
+tcgen05.mma.cta_group.kind
+    [d-tmem], a-desc, b-desc, idesc,
+    {disable-output-lane}, enable-input-d {, scale-input-d};
+```
 
-`tcgen05` MMA 可以在 `cta_group::1` 或 `cta_group::2` 模式下运行。
+Its operands and qualifiers have the following roles:
 
-在 `cta_group::1` 中，一个 CTA 拥有该 MMA。它的操作数位于该 CTA 的 SMEM 中，累加器写入该 CTA 的 TMEM。
+| Field | Role |
+| --- | --- |
+| `cta_group` | Selects the current CTA or a CTA pair as the resources used by the MMA |
+| `kind` | Selects the data-type family for A and B |
+| `d-tmem` | Gives the starting TMEM address of the C/D accumulator |
+| `a-desc`, `b-desc` | Describe the addresses and layouts of A and B in SMEM |
+| `idesc` | Specifies M, N, K, the concrete A/B and C/D data types, operand major modes, and other instruction parameters |
+| `disable-output-lane` | Selects TMEM lanes that will not be updated; the default example leaves every lane enabled |
+| `enable-input-d` | Corresponds to `accum` in the interactive figure: false computes `D=A × B`, while true computes `D=A × B+D` |
+| `scale-input-d` | Optionally scales the existing D before accumulation; the examples in this chapter do not use it |
 
-在 `cta_group::2` 中，一个 cluster 内的两个 CTA 协作处理一个 MMA tile。每个 CTA 都有自己的 SMEM 和自己的 TMEM。累加器不是存储在跨两个 CTA 的一块物理 TMEM 区域中。它被拆分到两个 CTA 上，每个 CTA 保存自己的部分。偶数 CTA 发出指令，并为这对 CTA 提交 completion barrier。
+The default configuration in the interactive figure uses `cta_group::1.kind::f16`. Later kernels in this book also commonly use `.kind::f16` with an `f32` accumulator selected in `idesc`. Here `.kind::f16` identifies the 16-bit floating-point family for A and B. `idesc` separately chooses whether A and B are `f16` or `bf16`, and whether C/D is `f16` or `f32`.
 
-这个选择很重要，因为它改变了逻辑累加器 tile `C(M, N)` 映射到 TMEM 的方式。TMEM 有 128 个硬件 Lane 行，以及最多 512 个硬件 Col 列。在 TIRx 布局记法中，这些轴写作 `TLane` 和 `TCol`。MMA 模式决定 `C` 的行和列如何放置到这些 TMEM 轴上。
+`cta_group` does not change the single-thread issue semantics. It only determines whether the operation uses the current CTA or a CTA pair. The corresponding CTA responsibilities and TMEM mappings, along with the SFA and SFB addresses needed by block-scaled forms, appear later in this chapter.
 
-有四种有用的情况需要记住。
+For the path considered here, where A and B come from SMEM, two layouts matter:
 
-下图沿用 demo 的颜色约定：紫色表示 SMEM 操作数，橙色表示 TMEM 累加器状态，绿色表示 Tensor Core MMA 路径。CTA 身份通过标签和位置展示，而不是改变这些硬件颜色。
+- The SMEM layout determines how the Tensor Core interprets and reads A and B.
+- The TMEM layout determines how the C/D accumulator maps to TMEM lanes and columns.
+
+These layouts belong to different memory spaces. Their concrete mappings depend on the instruction shape, data types, and operand major modes of the current `tcgen05.mma`. We will use the named axes and swizzle concepts introduced in {ref}`Data Layout and Its Notation <chap_data_layout>` to describe them.
+
+Issuing `tcgen05.mma` starts an asynchronous operation; it does not mean the result has already reached TMEM. The same thread can issue one or more MMA instructions and then execute
+
+```text
+tcgen05.commit
+```
+
+to make an `mbarrier` track the asynchronous `tcgen05` operations previously issued by that thread. When the hardware finishes those operations, it signals completion through the barrier.
+
+Other warps can move data or prepare later tiles while the MMA is in flight. Before a consumer reads the accumulator with `tcgen05.ld`, it must wait for the corresponding `mbarrier` and execute
+
+```text
+tcgen05.fence::after_thread_sync
+```
+
+to order the completion notification before the subsequent TMEM access. Otherwise, the epilogue could read TMEM while the accumulator is still being updated. The asynchronous synchronization chapter develops this protocol in detail.
+
+## The Accumulator in TMEM
+
+In the PTX programming model for Ampere and Hopper, the accumulator resides in registers. MMA results are distributed across the participating threads as register fragments, which the epilogue can read and process directly. As the accumulator tile grows, those long-lived fragments consume more registers.
+
+Blackwell moves the long-lived accumulator into TMEM. TMEM is a two-dimensional, CTA-scoped on-chip memory space. On `sm_100a`, each CTA has 128 Lane rows and 512 Col columns, with one 32-bit cell at each Lane/Col coordinate. `tcgen05.mma` repeatedly updates the accumulator in TMEM, and the epilogue eventually loads it into registers with `tcgen05.ld` for conversion, elementwise work, and stores.
+
+`tcgen05.ld` is itself asynchronous. Before using its destination registers, the warp must execute `tcgen05.wait::ld` to confirm that its earlier TMEM loads have completed.
+
+The accumulator therefore no longer occupies registers throughout the main loop. Instead, the kernel must manage TMEM allocation and layout: MMA must write each result to the right TMEM coordinates, and the epilogue must read it back with a matching layout. The next chapter covers TMEM allocation, addressing, and data movement.
+
+## How `cta_group` Sets the Operation Scope
+
+With `cta_group::1`, the MMA updates only the current CTA's TMEM. We begin with the common dense-A path, where every A element is stored explicitly and descriptors supply both A and B from SMEM. Some `tcgen05.mma` variants can instead read A from TMEM.
+
+With `cta_group::2`, the MMA accesses the TMEM of both CTAs in a pair. A CTA pair consists of two CTAs in the same cluster whose `%cluster_ctarank` values differ only in the least-significant bit. One rank is even and the other is odd; we refer to them below as the even CTA and the odd CTA.
+
+Only one thread in the CTA pair needs to issue `tcgen05.mma`. That thread may belong to either CTA, but the peer CTA must remain active. The kernels later in this book generally elect one thread in the even CTA to issue the MMA and use `tcgen05.commit` to associate the completion of the previously issued operations with an `mbarrier`.
+
+The accumulator layout depends on four choices: `cta_group`, the size of M, whether A is dense or structured sparse, and whether the instruction is ordinary `tcgen05.mma` or the weight-stationary `tcgen05.mma.ws`. The selected layout maps each logical coordinate `(m,n)` to `TLane` and `TCol`.
+
+The instruction descriptor supplies N. For the `f16`/`bf16` path considered here, `cta_group::1` supports N from 8 through 256 in increments of 8, while `cta_group::2` supports N from 16 through 256 in increments of 16. The four figures below use the symbol N for any of these legal values. Purple denotes SMEM operands, orange denotes the TMEM accumulator, and green denotes the Tensor Core MMA path.
 
 ### `cta_group::1`, `M = 128`
 
-这是最简单的情况。一个 CTA 计算一个 128 行 tile。TMEM 也有 128 个 Lane 行。因此映射是直接的：累加器的行 `m` 映射到 Lane `m`，N 维度映射到 TMEM 列。
+This is the direct case. One CTA computes a 128-row output tile, and its TMEM has exactly 128 Lane rows. Accumulator row `m` therefore maps directly to TMEM Lane `m`, while N extends across TMEM columns.
 
-结果填满 128 个 Lane 行乘 N 个 Col 列。这是基准图。CTA 在 SMEM 中拥有 A 和 B，并在自己的 TMEM 中拥有完整累加器 tile。
+The result occupies 128 Lane rows and N Col columns. The CTA reads A and B from its own SMEM and keeps the complete accumulator tile in its own TMEM.
 
-![cta_group::1，M=128：行 m 直接映射到 TMEM Lane m](../img/mma_cg1_m128.svg)
+![`cta_group::1`, `M=128`: row m maps directly to TMEM Lane m](../img/mma_cg1_m128.svg)
 
-### `cta_group::1`, `M = 64`
+### `cta_group::1`, `M = 64` (without `.ws`)
 
-当 `M = 64` 时，累加器只有 64 行，但 TMEM 仍有 128 个 Lane 行。硬件并不会简单地把第 0 到 63 行打包进第 0 到 63 个 lane。相反，它会把这些行分散到 128 个 lane 中的四段 16 行 run。
+Following the notation used above, the figures label the MMA output accumulator as `C`. Its logical shape is `M x N`; this section sets `M = 64`, so `C` has shape `64 x N`. TMEM still has 128 Lane rows. This section covers ordinary `tcgen05.mma`, not the weight-stationary `.ws` form. Its TMEM mapping uses Layout F.
 
-第 0 到 15 行进入第 0 到 15 个 lane。第 16 到 31 行进入第 32 到 47 个 lane。第 32 到 47 行进入第 64 到 79 个 lane。第 48 到 63 行进入第 96 到 111 个 lane。
+Layout F divides the 128 TMEM lanes into four 32-lane regions, corresponding to `warp-rank % 4 = 0,1,2,3` in the hardware data path. It also divides the 64 M rows into four groups of 16 and places one group in each region. Because a group contains only 16 rows, the current tile uses only half of each 32-lane region.
 
-这会在第 16 到 31、48 到 63、80 到 95 以及 112 到 127 个 lane 留下空隙。这些空隙是有意的。使用不同的 lane 对齐方式时，另一个独立的 `M = 64` MMA 可以占据互补 lane。这让两个较小的 M tile 能共享 128-lane TMEM 结构，而不会互相踩踏。
+Let `a` be the TMEM lane alignment, either 0 or 16. Logical row `m` maps to
 
-N 维度仍然映射到 TMEM 列。唯一不寻常的部分是 M 行在 Lane 上的放置方式。
+```text
+group        = m // 16
+row_in_group = m % 16
+TLane        = group * 32 + a + row_in_group
+```
 
-![cta_group::1，M=64：四段 16 行 run，Lane stride 为 32，为另一个对齐的 M=64 tile 留出空间](../img/mma_cg1_m64.svg)
+With lane alignment 0, the mapping is
+
+```text
+rows  0-15  -> lanes   0-15
+rows 16-31  -> lanes  32-47
+rows 32-47  -> lanes  64-79
+rows 48-63  -> lanes 96-111
+```
+
+Lanes `16-31`, `48-63`, `80-95`, and `112-127` do not belong to this tile.
+
+If the kernel needs to retain a second, independent `M=64` accumulator tile, it can set that tile's lane alignment to 16. Its four row groups then map to the Lane positions left unused above:
+
+```text
+rows  0-15  -> lanes  16-31
+rows 16-31  -> lanes  48-63
+rows 32-47  -> lanes  80-95
+rows 48-63  -> lanes 112-127
+```
+
+In the figure, the orange bands show the current tile with lane alignment 0, while the hatched bands show the positions available with lane alignment 16. The two tiles can use the same TMEM columns because their Lane positions do not overlap. N still extends across the TMEM columns.
+
+![`cta_group::1`, `M=64`, without `.ws`: four 16-row groups use a Lane stride of 32; lane alignment 0 or 16 selects complementary positions](../img/mma_cg1_m64.svg)
 
 ### `cta_group::2`, `M = 256`
 
-当 M 维度大于一个 CTA 能自然容纳的大小时，MMA 可以使用 `cta_group::2`。对于 `M = 256`，拆分是直接的。CTA 0 保存第 0 到 127 行。CTA 1 保存第 128 到 255 行。
+When `M = 256`, the 128 Lane rows of one CTA cannot hold the complete M dimension, so the accumulator is distributed across the two TMEM allocations in the CTA pair.
 
-每个 CTA 使用自己的 TMEM Lane 第 0 到 127 行以及完整 N 列。从物理上看，这是两个独立的 128 行 TMEM 区域，每个 CTA 一个。从逻辑上看，它们形成一个 256 by N 的累加器 tile。
+The even CTA stores logical rows `0-127`, and the odd CTA stores rows `128-255`. Each CTA uses lanes `0-127` in its own TMEM, while N extends across all of its corresponding TMEM columns.
 
-每个 CTA 还提供与自己 M 行对应的 A 部分。B 按模式要求对两个 CTA 都可用。偶数 CTA 负责发出 MMA，并为这对 CTA 提交 completion barrier。
+Physically, these are two separate 128-row TMEM regions owned by different CTAs. Logically, they form one `256 × N` accumulator tile. How A and B are distributed across the two CTAs' SMEM depends on the kernel and is not part of this accumulator layout.
 
-这是 {ref}`chap_gemm_advanced` 中 two-CTA cluster GEMM 使用的模式。
+![`cta_group::2`, `M=256`: M is split contiguously across the CTA pair, with 128 rows in each CTA](../img/mma_cg2_m256.svg)
 
-![cta_group::2，M=256：M 在两个 CTA 间连续拆分，每个 CTA 128 行](../img/mma_cg2_m256.svg)
+### `cta_group::2`, `M = 128` (dense A)
 
-### `cta_group::2`, `M = 128`
+For `cta_group::2, M=128` with dense A, PTX uses Layout B for the accumulator. It first divides M across the pair: the even CTA stores C rows `0-63`, and the odd CTA stores rows `64-127`.
 
-`cta_group::2`, `M = 128` 模式仍然使用两个 CTA，但 M 维度更短。由于总共只有 128 行，每个 CTA 接收 64 个 M 行。
+Within each CTA, its 64 M rows are divided into two groups of 32, and N is divided into a lower and an upper half. The two row groups and two N halves form a 2-by-2 mapping onto that CTA's four 32-lane regions:
 
-剩余 lane 容量用于打包 N 维度。在每个 CTA 内，N 的一半占据第 0 到 63 个 lane，另一半占据第 64 到 127 个 lane。这样即使每个 CTA 只拥有 64 行 M，它也能使用全部 128 个 Lane 行。
+| N range | Local M rows in the CTA | TMEM lanes |
+| --- | --- | --- |
+| `0 ... N/2-1` | `0-31` | `0-31` |
+| `0 ... N/2-1` | `32-63` | `32-63` |
+| `N/2 ... N-1` | `0-31` | `64-95` |
+| `N/2 ... N-1` | `32-63` | `96-127` |
 
-因此拆分有两个部分。M 在 CTA 对之间拆分，每个 CTA 64 行。随后 N 在每个 CTA 内拆分到 TMEM Lane 行的下半部分和上半部分。
+Let `m_local = m % 64`. The CTA and TLane for logical element `C[m,n]` are
 
-![cta_group::2，M=128：每个 CTA 64 个 M 行，N 的两半堆叠在较低和较高的 Lane 半区](../img/mma_cg2_m128.svg)
+```text
+CTA   = even,  if m < 64
+        odd,   if m >= 64
 
-在这些模式中，原则相同。`tcgen05.mma` 计算一个逻辑累加器 tile，但该 tile 必须放入物理的 128 Lane、最多 512 Col 的 TMEM 空间中。模式和 M 形状决定这种放置方式。kernel 的其余部分在稍后读回累加器时必须使用同样的映射。
+TLane = m_local,       if n < N/2
+        64 + m_local,  if n >= N/2
+```
 
-对于这里的 kernel，TMEM 中的累加器通常是 f32。这是常见的高精度路径。它不是唯一可能的累加器类型。`.kind::f16` 路径可以用 f16 累加。
+For example, when `N=16`, `C[10,3]` resides at TLane 10 in the even CTA. `C[10,11]` remains in the even CTA, but because it belongs to the upper half of N, it maps to TLane 74.
 
-## 操作数放置
+This is Layout B for dense A. With structured-sparse A, `cta_group::2, M=128` uses Layout C instead, so the mapping above does not apply.
 
-对于密集 MMA 模式，A 和 B 在 MMA 运行前准备在 SMEM 中。TMA 负责把全局内存 tile 移动到 SMEM。kernel 会把这些 SMEM tile 排列成 Tensor Core 期望的布局，包括任何必需的 swizzle。
+![`cta_group::2`, `M=128`, dense A: each CTA stores 64 M rows, and the two halves of N map to the lower and upper halves of the Lane axis](../img/mma_cg2_m128.svg)
 
-累加器 C 写入 TMEM。这是与早期代际的主要区别。epilogue 不会直接收到 MMA 指令输出的累加器。它必须用 `tcgen05.ld` 从 TMEM 显式加载。
-
-在 `cta_group::1` 中，一个 CTA 提供操作数并拥有累加器。在 `cta_group::2` 中，每个 CTA 从自己的 SMEM 提供自己那一侧的操作数，并拥有累加器在自己 TMEM 中的部分。当 A 按 M 拆分时，每个 CTA 保留自己 M slice 对应的 A 行。B 按模式共享，因为两个 M slice 都要与同一个 N by K tile 相乘。
-
-阅读 kernel 时，这种分离很重要。SMEM 放置回答 Tensor Core 如何读取 A 和 B。TMEM 放置回答累加器去哪里。两种布局由 MMA 模式关联，但它们不是同一个内存空间，不能互换看待。
+These four layouts specify the CTA and TMEM location to which `tcgen05.mma` writes each accumulator element. A later `tcgen05.ld` must use a compatible TMEM address and load shape to reconstruct the original logical C tile.
 
 ## Block-Scaled MMA
 
-密集模式直接从 SMEM 读取数据操作数，并累加到 TMEM 中。Block-scaled MMA 会增加两个操作数：A 和 B 的 scale-factor tensors。
+MXFP8 and NVFP4 are two concrete block-scaled formats introduced earlier. {ref}`Data Layout and Its Notation <chap_data_layout>` explained block scaling and derived the packing and cross-warp replication of SFA and SFB in TMEM. {ref}`Tensor Core Operand Layouts Across GPU Generations <chap_layout_generations>` then followed the `tcgen05.cp` data path and explained how `scale_vec` selects bytes. We will not repeat those details here. Instead, we will focus on where the scale factors reside in a CTA pair.
 
-这用于 `mxfp8` 和 `nvfp4` 等极低精度格式。低精度格式效率很高，但动态范围很小。单一全局 scale 通常过于粗糙。如果 scale 为最大值选择，较小值会损失精度。如果 scale 为较小值选择，较大值可能会裁剪。
-
-Block scaling 通过为小的 K block 分配 scale factors 来解决这一点。一组连续 K 元素共享一个 scale。MMA 在概念上用对应 scale 反量化每个 block，然后把乘积累加到累加器类型中。
-
-对于 A 和 B，这引入了两个 scale-factor tensors：
+We need two relationships. `SFA(M,SFK)` supplies scale factors for each row of A, while `SFB(N,SFK)` supplies them for each column of B. Block-scaled `tcgen05.mma` reads these factors from TMEM while continuing to read A and B from SMEM:
 
 ```text
-SFA(M, SFK)
-SFB(N, SFK)
+A, B:     global memory -> SMEM -> tcgen05.mma
+SFA, SFB: global memory -> SMEM -> tcgen05.cp -> TMEM -> tcgen05.mma
 ```
 
-其中 `SFK = K / B`，`B` 是沿 K 方向的 block size。
+### Placing Scale Factors Across Two CTAs
 
-确切 block size 取决于格式。关键点是 scale 轴以更粗粒度跟随 K。每个 scale factor 描述一个 K 值 block，而不是单个元素，也不是整个矩阵。
+For output coordinate `(m,n)`, A uses `SFA[m,sfk]` and B uses `SFB[n,sfk]`. Scale-factor placement in a CTA pair therefore follows the division of M and N.
 
-数学形状是：
+Consider the `M=256` MMA in the figure. The even CTA computes C rows `0-127`, while the odd CTA computes rows `128-255`. Each side needs only the SFA entries for its own A rows:
 
 ```text
-acc += (Aq * scale_a) * (Bq * scale_b)
+even CTA: SFA[0:128,   :]
+odd CTA:  SFA[128:256, :]
 ```
 
-其中 `Aq` 和 `Bq` 是量化后的低精度值，scales 在累加前恢复它们的近似幅度。
-
-scale dtype 也很重要。使用 `e8m0` scales 时，每个 scale 实际上是 2 的幂。使用 `e4m3` scales 时（如 `nvfp4` 所用），scale 是一个小浮点值，可以表示 2 的幂之间的值。
-
-## Scale Factors 位于哪里
-
-Block-scaled `tcgen05.mma` 与密集 MMA 有一个重要的放置规则差异：scale factors 从 TMEM 读取。
-
-数据操作数 A 和 B 仍然暂存在 SMEM 中。scale factors SFA 和 SFB 通过 TMEM 暂存。由于 TMA 加载到 SMEM，scale factors 通常需要额外一步。kernel 先把它们加载到 SMEM，然后用 `tcgen05.cp` 从 SMEM 复制到 TMEM。只有当 scale factors 位于 TMEM 中后，block-scaled MMA 才能读取它们。
-
-这使 scale factors 具有不同于数据操作数的移动路径：
+The figure uses a common implementation: each CTA moves half of B's N columns into its local SMEM, while the cooperative MMA consumes the complete B tile. The SFB entries for the full N dimension must therefore be available to both CTAs:
 
 ```text
-A, B:     global memory to SMEM, then MMA reads SMEM
-SFA, SFB: global memory to SMEM, then tcgen05.cp copies SMEM to TMEM, then MMA reads TMEM
+SFB[0:N, :]
 ```
 
-scale factors 的 TMEM 布局很紧凑。一个 128 行 scale vector 可以打包进 32 个 Lane 行，lane 位置基于 `r % 32` 映射，列方向基于 `r / 32` 映射。随后数据可以广播到读取完整 128 Lane 空间的四个 warp ({ref}`chap_layout_generations`)。
+A common implementation first multicasts SFB into the two SMEM allocations in the CTA pair. A `tcgen05.cp.cta_group::2` operation then copies the data from each CTA's local SMEM into its local TMEM.
 
-这是为什么 TMEM 布局必须显式的一个好例子。累加器布局和 scale-factor 布局都在 TMEM 中，但它们不是同一种布局。累加器使用 MMA 输出映射。scale factors 使用 block-scaled MMA 期望的紧凑布局。
+There is a second level of replication within each CTA. For both SFA and SFB, `tcgen05.cp.32x128b.warpx4` copies the packed 32-lane base layout into all four 32-lane TMEM partitions: `TLane 0-31`, `32-63`, `64-95`, and `96-127`.
 
-## `cta_group::2` 中的 Scale Factors
+The figure therefore shows SFA sharded along M and a complete SFB copy in each CTA. Within each CTA, both scale-factor layouts are also replicated across its four 32-lane partitions.
 
-在 two-CTA 情况下，scale factors 跟随它们所缩放的数据。
+![Data placement for block-scaled MMA: A and B are packed in SMEM; SFA, SFB, and C reside in TMEM; SFA is sharded along M, while SFB is multicast to the CTA pair](../img/mma_block_scaled.svg)
 
-SFA 缩放 A。由于 A 按 M 在 CTA 对之间拆分，SFA 也按 M 拆分。每个 CTA 保存与自己的 A 行对应的 SFA 行。
+## Handing Data Between `tcgen05` Instructions
 
-SFB 缩放 B。由于两个 CTA 都与同一个 B tile 相乘，SFB 必须对两个 CTA 都可见。实践中，这意味着 SFB 会在 CTA 对之间 multicast。
+Although one thread issues `tcgen05.mma`, the instruction performs a tile-level cooperative operation. `cta_group` determines whether it uses the SMEM and TMEM resources of the current CTA or of a CTA pair. The corresponding TMEM layout then determines the CTA and `TLane`/`TCol` coordinates that receive each accumulator element. In the block-scaled path used here, SFA and SFB first move into TMEM through `tcgen05.cp` and are sharded or replicated according to the division of A and B across the pair.
 
-这就是 block-scaled cluster GEMM 中常见加载模式的来源。SFA 按每个 CTA 加载，使用该 CTA 自己 M slice 的 mask。SFB 广播给这一对 CTA，因为两个 CTA 都需要同一份 N 侧 scale factors。
+Connecting asynchronous instructions such as `tcgen05.cp`, `tcgen05.mma`, and `tcgen05.ld` requires three conditions: the operation must target the correct CTA or CTA pair, the producer's output layout must match the layout expected by the consumer, and the consumer must use the corresponding completion and ordering mechanism before accessing the data. If any condition fails, the hardware may interpret the wrong TMEM coordinates or read data that is still being updated.
 
-![Block-scaled MMA 放置：A 和 B 打包在 SMEM 中；SFA、SFB 和 C 位于 TMEM 中，其中 SFA 按 M 在 CTA 间拆分，SFB 在 CTA 对之间 multicast](../img/mma_block_scaled.svg)
-
-## 保持 MMA 契约匹配
-
-一个 Blackwell GEMM tile 会经过若干专用路径。
-
-TMA 将 A 和 B 从全局内存带入 SMEM。对于 block-scaled 模式，它还会把 scale factors 带入 SMEM。需要时，`tcgen05.cp` 将这些 scale factors 移动到 TMEM。`tcgen05.mma` 读取其操作数，在 Tensor Core 上异步运行，并累加到 TMEM。completion barrier 告诉 kernel 该累加器何时准备好。epilogue 随后使用 `tcgen05.ld` 从 TMEM 把累加器加载回寄存器，并存储最终输出。
-
-跨这些路径，kernel 必须保持三个契约匹配：SMEM 操作数布局、TMEM 累加器或 scale-factor 布局，以及让下一个消费者安全运行的异步完成信号。
+The key to understanding `tcgen05` is therefore to ask three questions: which CTA resources does this instruction use, where does it map the data, and when may the next stage safely consume the result?

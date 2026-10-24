@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>TMA：张量内存加速器</title>
+<title>TMA: Tensor Memory Accelerator</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -72,41 +72,41 @@
 </head>
 <body>
 
-<h1>TMA：全局内存到共享内存</h1>
-<div class="sub">硬件 2D copy，可选 swizzle &mdash; 一条指令，无需线程搬运</div>
+<h1>TMA: Global to Shared Memory</h1>
+<div class="sub">One thread issues a 2D copy; the TMA engine moves the full tile and can swizzle it as it writes</div>
 
 <div class="controls">
   <div><span class="lbl">Swizzle</span>
     <div class="bg" id="sw">
-      <button class="btn" data-v="none">无</button>
+      <button class="btn" data-v="none">None</button>
       <button class="btn on" data-v="128">128B</button>
     </div>
   </div>
-  <div><span class="lbl">行偏移</span><div class="bg" id="rc"></div></div>
-  <div><span class="lbl">列偏移</span><div class="bg" id="cc"></div></div>
+  <div><span class="lbl">Row offset</span><div class="bg" id="rc"></div></div>
+  <div><span class="lbl">Col offset</span><div class="bg" id="cc"></div></div>
 </div>
 
 <div class="main" id="main">
   <svg class="arrow-svg" id="arrowsvg"></svg>
 
   <div class="mat-box" style="border-color:#6b7280; background:#f3f4f6;">
-    <h2>全局内存</h2>
-    <div class="dims">16&times;128 fp16（每个单元格 = 16B = 1&times;8 fp16）</div>
+    <h2>Global Memory</h2>
+    <div class="dims">16&times;128 fp16 (each cell = 16B = 1&times;8 fp16)</div>
     <div class="grid" id="gg"></div>
   </div>
 
   <div class="arrow-box">
     <div class="tma-hw-box">
-      <div class="tma-name">TMA 引擎</div>
-      <div class="tma-sub">数据搬运器</div>
+      <div class="tma-name">TMA Engine</div>
+      <div class="tma-sub">Data Mover</div>
     </div>
     <div class="arrow-line">→</div>
     <div class="detail" id="tmainfo">cp.async.bulk.tensor.2d<br>+ SWIZZLE_128B</div>
   </div>
 
   <div class="mat-box" style="border-color:#8b5cf6; background:#ede9fe;">
-    <h2 style="color:#5b21b6;">共享内存</h2>
-    <div class="dims" id="sdims">8&times;8 个 sector（已 swizzle）</div>
+    <h2 style="color:#5b21b6;">Shared Memory</h2>
+    <div class="dims" id="sdims">8&times;8 sectors (swizzled)</div>
     <div class="grid" id="gs"></div>
   </div>
 </div>
@@ -118,9 +118,9 @@
 </div>
 
 <ul class="notes">
-  <li><span class="icon">▸</span> <strong>单线程派发</strong>（非阻塞）</li>
-  <li><span class="icon">▸</span> <strong>自动 swizzling</strong> — 数据到达后无 bank 冲突</li>
-  <li><span class="icon">▸</span> <strong>双向：</strong>load (GMEM→SMEM) 和 store (SMEM→GMEM)</li>
+  <li><span class="icon">▸</span> <strong>One thread submits the request;</strong> the TMA engine performs the asynchronous copy</li>
+  <li><span class="icon">▸</span> <strong>Swizzle on arrival</strong> reduces bank conflicts for the target access pattern</li>
+  <li><span class="icon">▸</span> <strong>Copies in both directions:</strong> load (GMEM→SMEM) and store (SMEM→GMEM)</li>
 </ul>
 
 <script>
@@ -148,17 +148,17 @@ function draw() {
     'cp.async.bulk.tensor.2d<br>(row=' + rowCoord + ', col=' + colCoord + ')' +
     (useSw ? '<br>+ SWIZZLE_128B' : '');
   document.getElementById('sdims').textContent =
-    BOX_R + '\u00d7' + BOX_C + ' 个 sector（' + (useSw ? '已 swizzle' : '线性') + '）';
+    BOX_R + '\u00d7' + BOX_C + ' sectors (' + (useSw ? 'swizzled' : 'linear') + ')';
 
-  // Info box with TensorMap descriptor (concrete strides)
+  // Info box with tensor map descriptor (concrete strides)
   var swName = useSw ? 'CU_TENSOR_MAP_SWIZZLE_128B' : 'CU_TENSOR_MAP_SWIZZLE_NONE';
   document.getElementById('infobox').innerHTML =
-    '<b>TensorMap</b>：<span class="formula">' +
+    '<b>TensorMap</b>: <span class="formula">' +
     'dtype = f16, globalDim = [128, 16], globalStrides = [256B], ' +
     'boxDim = [64, 8], swizzle = ' + swName + '</span><br>' +
-    '<b>指令</b>：<span class="formula">cp.async.bulk.tensor.2d.shared::cta.global.mbarrier::complete_tx::bytes [smem], [tensormap, {' +
+    '<b>Instruction</b>: <span class="formula">cp.async.bulk.tensor.2d.shared::cta.global.mbarrier::complete_tx::bytes [smem], [tensormap, {' +
     colCoord + ', ' + rowCoord + '}], [mbar]</span><br>' +
-    '<b>注意</b>：TensorMap 和 PTX 按官方规范采用列主序 \u2014 globalDim、globalStrides、boxDim 以及 copy 指令坐标都与行主序相反。';
+    '<b>Note</b>: TensorMap and PTX list dimensions from innermost to outermost. For the row-major matrix shown here, the order is therefore (col, row).';
 
   // Global memory: 16 rows x 16 cells
   var gg = document.getElementById('gg');
@@ -238,7 +238,7 @@ function draw() {
   var sep = mk('div', 'leg-sep');
   sl.appendChild(sep);
   var cv = mk('div', 'li');
-  cv.textContent = '单元格值 = 逻辑列索引 | @N = smem 字节偏移';
+  cv.textContent = 'cell value = source-tile logical column  |  @N = SMEM byte offset';
   sl.appendChild(cv);
 }
 
@@ -289,7 +289,7 @@ function drawArrow() {
     tx.setAttribute('x', mx);
     tx.setAttribute('y', my - 4);
     tx.setAttribute('text-anchor', 'middle');
-    tx.textContent = '列 ' + ST.hovC + ' XOR 行 ' + ST.hovR + ' = sector ' + ((ST.hovC ^ ST.hovR) % 8);
+    tx.textContent = 'col ' + ST.hovC + ' XOR row ' + ST.hovR + ' = sector ' + ((ST.hovC ^ ST.hovR) % 8);
     svg.appendChild(tx);
   }
 }

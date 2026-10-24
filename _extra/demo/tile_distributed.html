@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>分布式布局</title>
+<title>Distributed Layout</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -36,15 +36,15 @@
 </head>
 <body>
 
-<h1>分布式布局 — 2×2 GPU Mesh 上的 8×8 矩阵</h1>
-<div class="sub" id="subtitle">完全切分到 4 个 GPU &nbsp;|&nbsp; 点击单元格查看放置位置</div>
+<h1>Distributed Layout — 8×8 Matrix on 2×2 GPU Mesh</h1>
+<div class="sub" id="subtitle">Fully sharded across 4 GPUs &nbsp;|&nbsp; click cell to see placement</div>
 
 <div class="controls">
-  <div><span class="lbl">布局</span>
+  <div><span class="lbl">Layout</span>
     <div class="bg" id="mode">
-      <button class="btn on" data-v="shard">完全切分 (S0S1)</button>
-      <button class="btn" data-v="replica">切分 + 复制 (S0R)</button>
-      <button class="btn" data-v="offset">切分 + 偏移 (S0+O)</button>
+      <button class="btn on" data-v="shard">Fully Sharded (S0S1)</button>
+      <button class="btn" data-v="replica">Shard + Replica (S0R)</button>
+      <button class="btn" data-v="offset">Shard + Offset (S0+O)</button>
     </div>
   </div>
 </div>
@@ -177,9 +177,9 @@ function draw() {
 
   // Subtitle
   const subtitles = {
-    shard:   '完全切分到 4 个 GPU &nbsp;|&nbsp; 点击单元格查看放置位置',
-    replica: '按行切分，数据被复制 &nbsp;|&nbsp; 点击单元格查看放置位置',
-    offset:  '按行切分，数据仅在 GPU-x=1 上（偏移）&nbsp;|&nbsp; 点击单元格查看放置位置',
+    shard:   'Fully sharded across 4 GPUs &nbsp;|&nbsp; click cell to see placement',
+    replica: 'Rows sharded, data replicated &nbsp;|&nbsp; click cell to see placement',
+    offset:  'Rows sharded, data on GPU-x=1 only (offset) &nbsp;|&nbsp; click cell to see placement',
   };
   document.getElementById('subtitle').innerHTML = subtitles[ST.mode];
 
@@ -263,7 +263,7 @@ function draw() {
     if (data.length === 0) {
       // Empty GPU box (offset mode: no data on this GPU)
       const empty = mk('div', 'gpu-lbl');
-      empty.textContent = '无数据（偏移 → gpuid_x=1）';
+      empty.textContent = 'no data (offset → gpuid_x=1)';
       empty.style.color = '#bbb';
       empty.style.fontWeight = '400';
       empty.style.fontSize = '11px';
@@ -311,7 +311,7 @@ function draw() {
     if (isShard) {
       const gy = Math.floor(r / 4), gx = Math.floor(c / 4);
       const addr = localAddr(gpus[0], loc.lr, loc.lc);
-      html = `<div class="ftitle">元素 ${r*N+c} 位于 (row=${r}, col=${c})</div>`;
+      html = `<div class="ftitle">Element ${r*N+c} at (row=${r}, col=${c})</div>`;
       html += '<div class="fcontent">';
       html += `addr = (row // 4) × 1@gpuid_y + (row % 4) × 4@m + (col // 4) × 1@gpuid_x + (col % 4) × 1@m<br>`;
       html += `&nbsp;&nbsp;&nbsp;&nbsp; = (${r} // 4) × 1@gpuid_y + (${r} % 4) × 4@m + (${c} // 4) × 1@gpuid_x + (${c} % 4) × 1@m<br>`;
@@ -320,17 +320,17 @@ function draw() {
     } else if (ST.mode === 'replica') {
       const gy = Math.floor(r / 4);
       const addr = localAddr(gpus[0], loc.lr, loc.lc);
-      html = `<div class="ftitle">元素 ${r*N+c} 位于 (row=${r}, col=${c})</div>`;
+      html = `<div class="ftitle">Element ${r*N+c} at (row=${r}, col=${c})</div>`;
       html += '<div class="fcontent">';
       html += `addr = (row // 4) × 1@gpuid_y + (row % 4) × 8@m + col × 1@m + R[2 : 1@gpuid_x]<br>`;
       html += `&nbsp;&nbsp;&nbsp;&nbsp; = (${r} // 4) × 1@gpuid_y + (${r} % 4) × 8@m + ${c} × 1@m + R[2 : 1@gpuid_x]<br>`;
       html += `&nbsp;&nbsp;&nbsp;&nbsp; = <b>${gy}</b>@gpuid_y + <b>${addr}</b>@m + R[2 : 1@gpuid_x]<br>`;
-      html += `&nbsp;&nbsp;&nbsp;&nbsp; = {<b>${gy}</b>@gpuid_y + <b>0</b>@gpuid_x + <b>${addr}</b>@m, <b>${gy}</b>@gpuid_y + <b>1</b>@gpuid_x + <b>${addr}</b>@m} <span style="color:var(--dim);font-size:11px">&larr; 集合值</span>`;
+      html += `&nbsp;&nbsp;&nbsp;&nbsp; = {<b>${gy}</b>@gpuid_y + <b>0</b>@gpuid_x + <b>${addr}</b>@m, <b>${gy}</b>@gpuid_y + <b>1</b>@gpuid_x + <b>${addr}</b>@m} <span style="color:var(--dim);font-size:11px">&larr; set value</span>`;
       html += '</div>';
     } else {
       const gy = Math.floor(r / 4);
       const addr = localAddr(gpus[0], loc.lr, loc.lc);
-      html = `<div class="ftitle">元素 ${r*N+c} 位于 (row=${r}, col=${c})</div>`;
+      html = `<div class="ftitle">Element ${r*N+c} at (row=${r}, col=${c})</div>`;
       html += '<div class="fcontent">';
       html += `addr = (row // 4) × 1@gpuid_y + (row % 4) × 8@m + col × 1@m<br>`;
       html += `&nbsp;&nbsp;&nbsp;&nbsp; = (${r} // 4) × 1@gpuid_y + (${r} % 4) × 8@m + ${c} × 1@m<br>`;
@@ -339,7 +339,7 @@ function draw() {
     }
     fb.innerHTML = html;
   } else {
-    fb.innerHTML = '<div class="ftitle">点击单元格查看 GPU 放置位置和存储位置</div>';
+    fb.innerHTML = '<div class="ftitle">Click a cell to see GPU placement and store location</div>';
   }
 
   drawArrow();
@@ -398,15 +398,14 @@ panels.addEventListener('click', e => {
   const cell = e.target.closest('.cell') || e.target.closest('.gcell');
   if (!cell || cell.dataset.r === undefined) return;
   const r = +cell.dataset.r, c = +cell.dataset.c;
-  if (hovCell && hovCell.r === r && hovCell.c === c) return;
+  if (hovCell && hovCell.r === r && hovCell.c === c) {
+    clearHov();
+    draw();
+    return;
+  }
   clearHov();
   hovCell = { r, c };
   draw();
-});
-panels.addEventListener('mouseout', e => {
-  if (drawing) return;
-  const next = e.relatedTarget;
-  if (hovCell && !(next?.closest('.cell') || next?.closest('.gcell'))) { clearHov(); draw(); }
 });
 
 // ── Legend ──────────────────────────────────────────────────────
@@ -424,32 +423,32 @@ function drawLegend() {
     const w = mk('div', 'swtch');
     w.style.background = TILE_COLORS[i];
     d.appendChild(w);
-    d.appendChild(document.createTextNode('分区 ' + i));
+    d.appendChild(document.createTextNode('Partition ' + i));
     r1.appendChild(d);
   }
 
   r1.appendChild(mk('div', 'leg-sep'));
   const hint = mk('div', 'li');
-  hint.textContent = 'GPU 单元格 = 逻辑元素值';
+  hint.textContent = 'GPU cells = logical element value';
   r1.appendChild(hint);
 
   if (ST.mode === 'replica') {
     r1.appendChild(mk('div', 'leg-sep'));
     const rep = mk('div', 'li');
-    rep.textContent = '跨 GPU 同色 = 复制数据';
+    rep.textContent = 'Same color across GPUs = replicated data';
     r1.appendChild(rep);
   }
   if (isOffset) {
     r1.appendChild(mk('div', 'leg-sep'));
     const off = mk('div', 'li');
-    off.textContent = 'O[1@gpuid_x] = 数据放在 gpuid_x=1，而不是复制';
+    off.textContent = 'O[1@gpuid_x] = data placed at gpuid_x=1, not replicated';
     r1.appendChild(off);
   }
 
   r1.appendChild(mk('div', 'leg-sep'));
   const bdr = mk('div', 'li');
   const bs = mk('div', 'swtch'); bs.style.borderColor = '#8C1515'; bs.style.background = '#e2e5ea';
-  bdr.appendChild(bs); bdr.appendChild(document.createTextNode('切分边界'));
+  bdr.appendChild(bs); bdr.appendChild(document.createTextNode('Shard boundary'));
   r1.appendChild(bdr);
 
   lg.appendChild(r1);

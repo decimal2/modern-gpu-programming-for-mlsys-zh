@@ -15,16 +15,18 @@
     specific language governing permissions and limitations
     under the License.
 
-控制流
-======
+Control flow
+============
 
-控制流包括 ``if``、循环族和 ``while``，它们都会映射到直接对应的 CUDA。
+TIRx provides ``if``, several loop forms, and ``while``. Each maps directly to the
+corresponding CUDA control flow.
 
 if
 --
 
-Python ``if`` / ``else`` 会变成 CUDA ``if`` / ``else``。你可以用
-thread/lane 比较来保护工作，或者用 ``T.ptx.elect_sync()`` 选出一个发起线程：
+A Python ``if`` / ``else`` becomes a CUDA ``if`` / ``else``. Guard work by a
+thread/lane comparison, or elect a single issuing thread with
+``T.ptx.elect_sync()``:
 
 .. code-block:: python
 
@@ -34,7 +36,7 @@ thread/lane 比较来保护工作，或者用 ``T.ptx.elect_sync()`` 选出一�
         A[tx] = A[tx] + T.float32(1.0)
 
     if T.ptx.elect_sync():
-        ...                              # one elected lane (e.g. to issue TMA/MMA)
+        pass                             # one elected lane (e.g. to issue TMA/MMA)
 
 .. code-block:: c++
 
@@ -44,40 +46,45 @@ thread/lane 比较来保护工作，或者用 ``T.ptx.elect_sync()`` 选出一�
       A_ptr[tx] = A_ptr[tx] + 1.0f;
     }
 
-对于表达式级选择（没有分支），使用 ``T.if_then_else(cond, a, b)``。它会
-lower 为三元表达式，因此不会引入 control-flow divergence：
+For an expression-level choice without an explicit TIRx control-flow branch, use
+``T.if_then_else(cond, a, b)``. It lowers to a ternary expression; the backend
+still decides which machine instructions implement that expression:
 
 .. code-block:: c++
 
     O_ptr[tx] = (A_ptr[tx] > 0.0f) ? A_ptr[tx] : 0.0f;
 
-Uniform 与 divergent 控制流
----------------------------
+Uniform vs. divergent control flow
+----------------------------------
 
-像 ``if tx < 128`` 这样的 per-thread guard 适合普通工作，但 **collective**
-操作必须被其同步范围内的每个线程 *uniformly* 到达。
+Per-thread guards such as ``if tx < 128`` are fine for ordinary work, but
+**collective** operations must be reached *uniformly* by every thread they
+synchronize. 
 
-例如，``T.cuda.cta_sync()`` 映射到 ``__syncthreads()``，它要求 thread block
-中的所有线程都到达。它绝不能放在线程或 warpgroup divergent 的分支中：如果放在
-``if wg_id == 0:`` 内，其他 warpgroup 永远不会到达，kernel 将死锁。当只有一个
-warpgroup 需要同步时，使用 warpgroup scope 的 ``T.cuda.warpgroup_sync(id)``
-（见 :ref:`chap_gemm_advanced` 和 :doc:`threads_sync`）。
+For example, ``T.cuda.cta_sync()`` maps to ``__syncthreads()``, which requires all
+threads in the thread block. It must never sit inside a thread- or
+warpgroup-divergent branch: if placed inside ``if wg_id == 0:``, the other
+warpgroups will never arrive and the kernel will deadlock. When only one warpgroup
+needs to synchronize, use a warpgroup-scoped ``T.cuda.warpgroup_sync(id)`` (see
+:ref:`chap_gemm_advanced` and :doc:`threads_sync`). 
 
-同样的注意事项也适用于 barrier setup。``mbarrier`` ``.init()`` 会 lower 为
-single-thread guard（``if (threadIdx.x < 1)``）。如果把它嵌套在另一个
-divergent 分支里，barrier 可能保持未初始化，从而导致未定义的 launch failure。
+The same caution applies to barrier setup. The high-level ``MBarrier.init()``
+wrapper emits a single-thread guard (``if (threadIdx.x < 1)``). Nesting that call
+inside another divergent branch can leave the barrier uninitialized and cause an
+unspecified launch failure. The raw ``T.ptx.mbarrier.init`` intrinsic does not add
+this guard automatically; its caller must select the initializing thread.
 
 loop
 ----
 
-循环有四种形式；普通 Python ``range`` 会变成 ``T.serial``：
+Loops come in four flavors; a plain Python ``range`` becomes ``T.serial``:
 
-- ``T.serial(n)`` — 顺序循环（ptxas 仍可能展开它）。
-- ``T.unroll(n)`` — 完全展开（展开成直线语句）。
-- ``T.vectorized(n)`` — vectorized 循环。
-- ``T.grid(*extents)`` — 嵌套循环。
+- ``T.serial(n)`` — a sequential loop (ptxas may still unroll it).
+- ``T.unroll(n)`` — fully unrolled (expanded to straight-line statements).
+- ``T.vectorized(n)`` — a vectorized loop.
+- ``T.grid(*extents)`` — a nested loop nest.
 
-``break`` / ``continue`` 可以在循环中使用。
+``break`` / ``continue`` work inside loops.
 
 .. code-block:: python
 
@@ -90,13 +97,13 @@ loop
       for (int j = 0; j < 8; ++j)
         B_ptr[i * 8 + j] = max(A_ptr[i * 8 + j], 0.0f);
 
-``T.unroll(4)`` 则会展开为四条直线语句，不再有循环。
+``T.unroll(4)`` instead expands to four straight-line statements with no loop.
 
 while
 -----
 
-``while`` 循环会一直运行，直到条件为 false。请使用 mutable scalar counter
-（见 :doc:`buffers`）：
+A ``while`` loop runs until its condition is false. Use a mutable scalar counter
+(see :doc:`buffers`):
 
 .. code-block:: python
 
@@ -105,8 +112,8 @@ while
         A[i] = A[i] + T.float32(1.0)
         i += 1
 
-它会 lower 为带 early-exit ``break`` 的 ``while (1)`` （counter 是一个单元素
-register buffer）：
+It lowers to a ``while (1)`` with an early-exit ``break`` (the counter is a
+one-element register buffer):
 
 .. code-block:: c++
 

@@ -29,6 +29,9 @@
 
 'use strict';
 
+const ZH = window.TIRX_LAYOUT_LANG === 'zh';
+function tr(en, zh) { return ZH ? zh : en; }
+
 // ── TIRx named axes (from tvm/python/tvm/tirx/layout.py _AXIS_NAMES, plus the
 // device axis `pid` used by distributed layouts) ──────────────────────────────
 const AXIS_ORDER = [
@@ -59,12 +62,12 @@ function splitTopLevel(s, sep) {
     if (ch === '(' || ch === '[') depth++;
     else if (ch === ')' || ch === ']') {
       depth--;
-      if (depth < 0) throw new Error('右括号或右方括号没有匹配项');
+      if (depth < 0) throw new Error('unmatched closing bracket or parenthesis');
     }
     if (ch === sep && depth === 0) { out.push(cur); cur = ''; }
     else cur += ch;
   }
-  if (depth !== 0) throw new Error('左括号或左方括号没有匹配项');
+  if (depth !== 0) throw new Error('unmatched opening bracket or parenthesis');
   out.push(cur);
   return out;
 }
@@ -77,7 +80,7 @@ function stripParens(s) {
 
 function parseIntStrict(s) {
   const t = s.trim();
-  if (!/^-?\d+$/.test(t)) throw new Error(`需要整数，但得到 "${t}"`);
+  if (!/^-?\d+$/.test(t)) throw new Error(`expected integer, got "${t}"`);
   return parseInt(t, 10);
 }
 
@@ -85,16 +88,16 @@ function parseTerm(tok) {
   const t = tok.trim();
   if (t.includes('@')) {
     const parts = t.split('@');
-    if (parts.length !== 2) throw new Error(`非法项 "${t}"`);
+    if (parts.length !== 2) throw new Error(`bad term "${t}"`);
     const numPart = parts[0].trim();
     const axis = parts[1].trim();
-    if (!KNOWN_AXES.has(axis)) throw new Error(`未知轴 "${axis}"`);
+    if (!KNOWN_AXES.has(axis)) throw new Error(`unknown axis "${axis}"`);
     const stride = numPart === '' ? 1 : parseIntStrict(numPart);
     return { stride, axis };
   }
   if (/^-?\d+$/.test(t)) return { stride: parseInt(t, 10), axis: 'm' };
   if (KNOWN_AXES.has(t)) return { stride: 1, axis: t };
-  throw new Error(`非法项 "${t}"`);
+  throw new Error(`bad term "${t}"`);
 }
 
 function defaultStrides(extents) {
@@ -110,8 +113,8 @@ function parseExtents(s) {
   // NaN-propagate or freeze the tab with huge loops in physOwners().
   const extents = splitTopLevel(stripParens(s), ',').map(parseIntStrict);
   for (const e of extents) {
-    if (e <= 0) throw new Error(`extent 必须为正数，但得到 ${e}`);
-    if (e > MAX_ELEMENTS) throw new Error(`extent ${e} 超过上限 ${MAX_ELEMENTS}`);
+    if (e <= 0) throw new Error(`extent must be positive, got ${e}`);
+    if (e > MAX_ELEMENTS) throw new Error(`extent ${e} exceeds maximum ${MAX_ELEMENTS}`);
   }
   return extents;
 }
@@ -123,11 +126,11 @@ function parseBracket(inner) {
     const strides = defaultStrides(extents);
     return extents.map((e, i) => ({ extent: e, stride: strides[i], axis: 'm' }));
   }
-  if (parts.length !== 2) throw new Error('layout 方括号必须写成 "shape : stride"');
+  if (parts.length !== 2) throw new Error('layout bracket must be "shape : stride"');
   const extents = parseExtents(parts[0]);
   const terms = splitTopLevel(stripParens(parts[1]), ',').map(parseTerm);
   if (extents.length !== terms.length) {
-    throw new Error(`shape 有 ${extents.length} 维，但 stride 有 ${terms.length} 维`);
+    throw new Error(`shape has ${extents.length} dims but stride has ${terms.length}`);
   }
   return extents.map((e, i) => ({ extent: e, stride: terms[i].stride, axis: terms[i].axis }));
 }
@@ -135,30 +138,102 @@ function parseBracket(inner) {
 function bracketBody(piece, prefix) {
   const open = piece.indexOf('[');
   const close = piece.lastIndexOf(']');
-  if (open < 0 || close < 0 || close < open) throw new Error(`${prefix}[...] 格式错误`);
+  if (open < 0 || close < 0 || close < open) throw new Error(`malformed ${prefix}[...]`);
   return piece.slice(open + 1, close);
 }
 
-function parseSwizzlePrefix(src) {
-  // Optional "Swizzle(per_element, swizzle_len, atom_len[, inner]) [∘|o|*] <layout>".
-  const m = src.match(/^Swizzle\s*\(([^)]*)\)\s*(?:∘|o|\.|\*)?\s*([\s\S]*)$/i);
-  if (!m) return { swizzle: null, rest: src };
-  const a = m[1].split(',').map((s) => s.trim()).filter((s) => s.length);
-  if (a.length < 3) throw new Error('Swizzle 需要 (per_element, swizzle_len, atom_len)');
-  const per_element = parseIntStrict(a[0]);
-  const swizzle_len = parseIntStrict(a[1]);
-  const atom_len = parseIntStrict(a[2]);
+function callBody(src, name) {
+  const s = src.trim();
+  const open = s.indexOf('(');
+  if (open < 0 || s.slice(0, open).trim() !== name) return null;
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < s.length; i++) {
+    if (s[i] === '(') depth++;
+    else if (s[i] === ')') {
+      depth--;
+      if (depth < 0) throw new Error(`unmatched closing parenthesis in ${name}`);
+      if (depth === 0) { close = i; break; }
+    }
+  }
+  if (close < 0) throw new Error(`unmatched opening parenthesis in ${name}`);
+  if (s.slice(close + 1).trim() !== '') throw new Error(`unexpected text after ${name}(...)`);
+  return s.slice(open + 1, close);
+}
+
+function parseComposeLayout(src) {
+  // Exact 0.26 API form:
+  // ComposeLayout(per_element, swizzle_len, atom_len,
+  //               tile_layout=TileLayout(...), swizzle_inner=True)
+  const body = callBody(src, 'ComposeLayout');
+  if (body === null) return { swizzle: null, rest: src };
+  const args = splitTopLevel(body, ',').map((s) => s.trim());
+  // Python permits one trailing comma, but not a missing argument in any other
+  // position. Keep the demo's accepted call syntax aligned with ComposeLayout.
+  if (args.length && args[args.length - 1] === '') args.pop();
+  if (args.some((s) => s === '')) throw new Error('empty ComposeLayout argument');
+  const params = ['per_element', 'swizzle_len', 'atom_len', 'tile_layout', 'swizzle_inner'];
+  const positional = [];
+  const named = Object.create(null);
+  let sawNamed = false;
+  for (const arg of args) {
+    const kv = splitTopLevel(arg, '=').map((s) => s.trim());
+    if (kv.length === 1) {
+      if (sawNamed) throw new Error('positional argument follows keyword argument');
+      if (positional.length === params.length) {
+        throw new Error('ComposeLayout takes at most 5 arguments');
+      }
+      positional.push(kv[0]);
+    } else if (kv.length === 2 && kv[0] !== '' && kv[1] !== '') {
+      sawNamed = true;
+      const name = kv[0];
+      if (!params.includes(name)) {
+        throw new Error('unexpected ComposeLayout keyword "' + name + '"');
+      }
+      if (Object.hasOwn(named, name)) {
+        throw new Error('duplicate ComposeLayout keyword "' + name + '"');
+      }
+      named[name] = kv[1];
+    } else {
+      throw new Error('bad ComposeLayout argument "' + arg + '"');
+    }
+  }
+  for (let i = 0; i < positional.length; i++) {
+    if (Object.hasOwn(named, params[i])) {
+      throw new Error('multiple values for ComposeLayout argument "' + params[i] + '"');
+    }
+  }
+  const pick = (name, index) => named[name] === undefined ? positional[index] : named[name];
+  const perRaw = pick('per_element', 0);
+  const lenRaw = pick('swizzle_len', 1);
+  const atomRaw = pick('atom_len', 2);
+  if (perRaw === undefined || lenRaw === undefined || atomRaw === undefined) {
+    throw new Error('ComposeLayout needs per_element, swizzle_len, and atom_len');
+  }
+  const tileRaw = pick('tile_layout', 3);
+  if (tileRaw === undefined) throw new Error('ComposeLayout needs tile_layout=TileLayout(...)');
+  const tileBody = callBody(tileRaw, 'TileLayout');
+  if (tileBody === null) throw new Error('tile_layout must be TileLayout(...)');
+  const per_element = parseIntStrict(perRaw);
+  const swizzle_len = parseIntStrict(lenRaw);
+  const atom_len = parseIntStrict(atomRaw);
   if (per_element < 0 || swizzle_len < 0 || atom_len < swizzle_len
       || per_element >= 31 || atom_len >= 31) {
     // atom_len/per_element feed 32-bit bitwise shifts in swizzleAddr; cap < 31.
-    throw new Error('swizzle 要求 0≤per_element<31、swizzle_len≥0、swizzle_len≤atom_len<31');
+    throw new Error('swizzle requires 0≤per_element<31, swizzle_len≥0, swizzle_len≤atom_len<31');
   }
-  const inner = a[3] === undefined ? true : (a[3] === 'true' || a[3] === '1');
-  return { swizzle: { per_element, swizzle_len, atom_len, inner }, rest: m[2].trim() };
+  const innerRaw = pick('swizzle_inner', 4);
+  let inner = true;
+  if (innerRaw !== undefined) {
+    if (/^(True|1)$/.test(innerRaw)) inner = true;
+    else if (/^(False|0)$/.test(innerRaw)) inner = false;
+    else throw new Error('swizzle_inner must be True or False');
+  }
+  return { swizzle: { per_element, swizzle_len, atom_len, inner }, rest: tileBody.trim() };
 }
 
 function parseLayout(srcRaw) {
-  const { swizzle, rest } = parseSwizzlePrefix(srcRaw.trim());
+  const { swizzle, rest } = parseComposeLayout(srcRaw.trim());
   const src = rest;
   const layout = { shard: [], replica: [], offset: {}, swizzle };
   let sawShard = false;
@@ -175,7 +250,7 @@ function parseLayout(srcRaw) {
       layout.offset[t.axis] = (layout.offset[t.axis] || 0) + t.stride;
     }
   }
-  if (!sawShard) throw new Error('layout 需要 shard 项，例如 S[...]');
+  if (!sawShard) throw new Error('layout needs a shard term, e.g. S[...]');
   return layout;
 }
 
@@ -244,8 +319,8 @@ function coordStr(phys, axes) {
   return axes.map((a) => `${a}=${phys[a] || 0}`).join(' ');
 }
 
-// Swizzle a linear memory address (mirrors src/tirx/ir/layout/swizzle_layout.cc
-// SwizzleLayoutNode::Apply): low `per_element` bits are kept; above them, the
+// Swizzle a linear memory address (mirrors src/tirx/ir/layout/compose_layout.cc
+// ComposeLayoutNode::Apply): low `per_element` bits are kept; above them, the
 // swizzle bits are XOR'd to scatter bank conflicts.
 function swizzleAddr(m, sw) {
   const base = 1 << sw.per_element;
@@ -258,13 +333,41 @@ function swizzleAddr(m, sw) {
 }
 
 // Resolve the swizzle from the dtype + mode dropdowns (mirrors
-// tma_utils.mma_atom_layout): per_element = bit_length(128//bits) - 1,
-// swizzle_len = mode, atom_len = 3. Falls back to a typed Swizzle(...) prefix.
+// tma_utils.mma_shared_layout): per_element = bit_length(128//bits) - 1,
+// swizzle_len = mode, atom_len = 3. Falls back to an exact ComposeLayout(...,
+// tile_layout=TileLayout(...)) expression entered in the layout field.
 const SWIZZLE_LEN = { none: 0, '32': 1, '64': 2, '128': 3 };
+
+// Swizzle XOR-permutes a linear shared-memory address, so it only applies when
+// the layout's sole physical axis is @m (a pure memory layout). With owner or
+// other storage axes (laneid, warpid, pid, P/F, TLane/TCol, ...) there is no
+// linear SMEM address to swizzle, and a bank view would be meaningless.
+function swizzleApplies(layout) {
+  if (!layout) return false;
+  const used = axesUsed(layout);
+  return used.length === 1 && used[0] === 'm';
+}
+
+function updateSwizzleControls(enabled) {
+  if (!dtypeSel || !swmodeSel) return;
+  dtypeSel.disabled = !enabled;
+  swmodeSel.disabled = !enabled;
+  const hint = document.getElementById('swhint');
+  if (hint) hint.hidden = enabled;
+  const tip = enabled ? '' : tr(
+    'Swizzle applies only to shared-memory layouts whose sole physical axis is @m',
+    'Swizzle 只适用于唯一物理轴为 @m 的 shared-memory layout');
+  dtypeSel.title = tip;
+  swmodeSel.title = tip;
+}
+
 function computeSwizzle() {
   const mode = swmodeSel ? swmodeSel.value : 'off';
-  if (mode === 'off') return (ST.layout && ST.layout.swizzle) ? ST.layout.swizzle : null;
   const bits = +(dtypeSel ? dtypeSel.value : 16) || 16;
+  if (mode === 'off') {
+    const parsed = ST.layout && ST.layout.swizzle;
+    return parsed ? { ...parsed, bits } : null;
+  }
   const per_element = Math.floor(128 / bits).toString(2).length - 1;
   return {
     per_element, swizzle_len: SWIZZLE_LEN[mode] || 0, atom_len: 3, inner: true,
@@ -302,7 +405,7 @@ function recompute() {
   ST.error = null; ST.tooBig = false;
   try {
     ST.shape = splitTopLevel(stripParens(shapeInput.value), ',').map(parseIntStrict);
-    if (ST.shape.length === 0 || ST.shape.some((x) => x <= 0)) throw new Error('shape 必须是正整数');
+    if (ST.shape.length === 0 || ST.shape.some((x) => x <= 0)) throw new Error('shape must be positive ints');
     ST.layout = parseLayout(exprInput.value);
   } catch (e) { ST.error = e.message; return; }
 
@@ -312,7 +415,9 @@ function recompute() {
   ST.shapeTotal = total;
   ST.shardTotal = product(ST.layout.shard.map((it) => it.extent));
   ST.mismatch = ST.shardTotal !== total;
-  ST.swizzle = computeSwizzle();
+  ST.swizzleOk = swizzleApplies(ST.layout);
+  updateSwizzleControls(ST.swizzleOk);
+  ST.swizzle = ST.swizzleOk ? computeSwizzle() : null;
   // elements that share one 4-byte bank word (e.g. 2 fp16, 4 fp8, 1 fp32)
   ST.elemsPerBank = ST.swizzle ? Math.max(1, Math.round(4 / ((ST.swizzle.bits || 32) / 8))) : 1;
 
@@ -365,7 +470,11 @@ function recompute() {
       keys.push(gridKey(o, ST.gridAxes));
       const ck = y + '#' + x;
       if (!ST.byCell.has(ck)) ST.byCell.set(ck, []);
-      ST.byCell.get(ck).push({ flat, slot: ST.swizzle ? ('addr ' + o.__sm) : coordStr(o, ST.cellAxes) });
+      ST.byCell.get(ck).push({
+        flat,
+        phys: o,
+        slot: ST.swizzle ? ('addr ' + o.__sm) : coordStr(o, ST.cellAxes),
+      });
     }
     rec.keys = keys;
     const cv = ST.colorAxis ? (rec.owners[0][ST.colorAxis] || 0) : 0;
@@ -406,7 +515,7 @@ function fitEmbed() {
 function postHeight() {
   if (window.parent === window) return;
   const h = Math.ceil(document.body.scrollHeight);
-  window.parent.postMessage({ tirxLayoutDemoHeight: h + 4 }, '*');
+  window.parent.postMessage({ type: 'demoHeight', height: h + 4 }, '*');
 }
 function draw() {
   drawing = true;
@@ -418,35 +527,48 @@ function draw() {
   const lg = document.getElementById('lg');
 
   if (ST.error) {
-    status.innerHTML = `<span style="color:var(--color-bad)">解析错误：${escapeHtml(ST.error)}</span>`;
+    status.innerHTML = `<span style="color:var(--color-bad)">${tr('parse error', '解析错误')}: ${escapeHtml(ST.error)}</span>`;
     g0.innerHTML = ''; phys.innerHTML = ''; lg.innerHTML = '';
-    fb.innerHTML = '<div class="ftitle">修正 layout 表达式后继续。</div>';
+    fb.innerHTML = `<div class="ftitle">${tr('Fix the layout expression to continue.', '请先修正 layout 表达式。')}</div>`;
     setTimeout(() => { drawing = false; }, 0); return;
   }
   if (ST.tooBig) {
-    status.innerHTML = `<span style="color:var(--color-bad)">${product(ST.shape)} 个元素超过 ${MAX_ELEMENTS} 的渲染上限，请使用更小的 shape。</span>`;
+    status.innerHTML = `<span style="color:var(--color-bad)">${tr(
+      `${product(ST.shape)} elements exceeds the ${MAX_ELEMENTS} render cap — use a smaller shape.`,
+      `${product(ST.shape)} 个元素超过 ${MAX_ELEMENTS} 个元素的显示上限，请缩小 shape。`)}</span>`;
     g0.innerHTML = ''; phys.innerHTML = ''; lg.innerHTML = '';
-    fb.innerHTML = '<div class="ftitle">Shape 太大，无法可视化。</div>';
+    fb.innerHTML = `<div class="ftitle">${tr('Shape too large to visualize.', 'Shape 过大，无法显示。')}</div>`;
     setTimeout(() => { drawing = false; }, 0); return;
   }
 
-  status.innerHTML = `<span style="color:var(--color-good)">正常</span> &nbsp; ` +
-    `${product(ST.shape)} 个逻辑元素 &nbsp;|&nbsp; ` +
-    `${ST.yVals.length * (ST.xVals.length || 1)} 个物理单元`;
+  status.innerHTML = `<span style="color:var(--color-good)">ok</span> &nbsp; ` +
+    tr(`${product(ST.shape)} logical elements`, `${product(ST.shape)} 个逻辑元素`) + ' &nbsp;|&nbsp; ' +
+    tr(`${ST.yVals.length * (ST.xVals.length || 1)} physical cells`,
+       `${ST.yVals.length * (ST.xVals.length || 1)} 个物理位置`);
   if (ST.mismatch) {
     status.innerHTML += ` &nbsp;<span style="color:#b45309;font-weight:600">` +
-      `⚠ shard 总量 ${ST.shardTotal} ≠ shape 总量 ${ST.shapeTotal}，映射可能不合法</span>`;
+      tr(`⚠ shard total ${ST.shardTotal} ≠ shape total ${ST.shapeTotal} — mapping may be ill-formed`,
+         `⚠ shard 元素数 ${ST.shardTotal} ≠ shape 元素数 ${ST.shapeTotal}，映射可能不合法`) + '</span>';
+  }
+  if (ST.layout.swizzle && !ST.swizzleOk) {
+    status.innerHTML += ` &nbsp;<span style="color:var(--dim)">` +
+      tr('ComposeLayout(...) prefix ignored — swizzle applies only when the sole physical axis is @m',
+         '已忽略 ComposeLayout(...) 前缀：swizzle 只适用于唯一物理轴为 @m 的 layout') + '</span>';
   }
   if (ST.swizzle) {
     const s = ST.swizzle;
-    const label = s.mode ? (s.mode === 'none' ? '无 swizzle' : s.mode + 'B swizzle') : 'swizzle';
+    const label = s.mode ? (s.mode === 'none' ? tr('no swizzle', '无 swizzle') : s.mode + 'B swizzle') : 'swizzle';
     status.innerHTML += ` &nbsp;<span style="color:var(--dim)">` +
-      `${label}${s.bits ? ', ' + s.bits + '-bit' : ''} → Swizzle(${s.per_element},${s.swizzle_len},${s.atom_len})</span>`;
+      `${label}${s.bits ? ', ' + s.bits + '-bit' : ''} → ComposeLayout(` +
+      `per_element=${s.per_element}, swizzle_len=${s.swizzle_len}, ` +
+      `atom_len=${s.atom_len}, tile_layout=TileLayout(...)` +
+      `${s.inner ? '' : ', swizzle_inner=False'})</span>`;
   }
-  document.getElementById('n0').textContent = `逻辑 shape (${ST.shape.join(', ')})`;
+  document.getElementById('n0').textContent = `${tr('logical shape', '逻辑 shape')} (${ST.shape.join(', ')})`;
   document.getElementById('nphys').textContent =
-    (ST.xAxis ? `行 = ${ST.yAxis}, 列 = ${ST.xAxis}` : `tiles = ${ST.yAxis || '(none)'}`) +
-    (ST.cellAxes.length ? '   ·   单元内：' + ST.cellAxes.join(', ') : '');
+    (ST.xAxis ? `${tr('rows', '行')} = ${ST.yAxis}, ${tr('cols', '列')} = ${ST.xAxis}`
+              : `tiles = ${ST.yAxis || tr('(none)', '（无）')}`) +
+    (ST.cellAxes.length ? `   ·   ${tr('in-cell', 'cell 内')}: ` + ST.cellAxes.join(', ') : '');
 
   const hovKeys = hovFlat !== null ? new Set(ST.byFlat[hovFlat].keys) : null;
   drawLogical(hovKeys);
@@ -489,7 +611,14 @@ function drawLogical(hovKeys) {
   }
 }
 
-function cellEntries(y, x) { return ST.byCell.get(y + '#' + x) || []; }
+function cellEntries(y, x) {
+  const entries = (ST.byCell.get(y + '#' + x) || []).slice();
+  if (!ST.cellAxes.includes('m')) return entries;
+  return entries.sort((a, b) => {
+    const byM = (a.phys.m || 0) - (b.phys.m || 0);
+    return byM || a.flat - b.flat;
+  });
+}
 
 function makeSlot(entry) {
   const s = mk('div', 'gcell');
@@ -497,7 +626,8 @@ function makeSlot(entry) {
   s.style.color = '#fff';
   s.dataset.flat = entry.flat;
   s.textContent = entry.flat;
-  s.title = entry.slot ? `元素 ${entry.flat} @ ${entry.slot}` : `元素 ${entry.flat}`;
+  s.title = entry.slot ? `${tr('element', '元素')} ${entry.flat} @ ${entry.slot}`
+                       : `${tr('element', '元素')} ${entry.flat}`;
   if (hovFlat !== null) {
     if (entry.flat === hovFlat) s.classList.add('hov');
     else s.classList.add('dm');
@@ -508,7 +638,7 @@ function makeSlot(entry) {
 function drawPhysical(hovKeys) {
   const wrap = document.getElementById('phys');
   wrap.innerHTML = '';
-  if (!ST.yAxis) { wrap.textContent = '（无物理轴）'; return; }
+  if (!ST.yAxis) { wrap.textContent = tr('(no physical axes)', '（没有物理轴）'); return; }
 
   if (ST.xAxis) {
     // 2D table: rows = yAxis values, cols = xAxis values.
@@ -538,7 +668,7 @@ function drawPhysical(hovKeys) {
       const tile = mk('div', 'thread-tile');
       const lbl = mk('div', 'thread-lbl'); lbl.textContent = `${ST.yAxis}=${y}`; tile.appendChild(lbl);
       const slots = mk('div', 'thread-slots');
-      const entries = cellEntries(y, 0).slice().sort((a, b) => a.flat - b.flat);
+      const entries = cellEntries(y, 0);
       if (hovFlat !== null && entries.some((e) => e.flat === hovFlat)) tile.classList.add('hov-tile');
       else if (hovFlat !== null && entries.length) tile.classList.add('dm-tile');
       for (const e of entries) slots.appendChild(makeSlot(e));
@@ -552,7 +682,7 @@ function drawPhysical(hovKeys) {
 function corner() {
   const d = mk('div', 'ax-hdr corner');
   d.textContent = '↘';
-  if (ST.yAxis) d.title = `行 = ${ST.yAxis}` + (ST.xAxis ? `, 列 = ${ST.xAxis}` : '');
+  if (ST.yAxis) d.title = `rows = ${ST.yAxis}` + (ST.xAxis ? `, cols = ${ST.xAxis}` : '');
   return d;
 }
 function axHdr(text, isRow, title) {
@@ -564,7 +694,12 @@ function axHdr(text, isRow, title) {
 
 function drawFormula() {
   const fb = document.getElementById('fb');
-  if (hovFlat === null) { fb.innerHTML = '<div class="ftitle">点击一个逻辑元素查看它的映射。</div>'; return; }
+  if (hovFlat === null) {
+    fb.innerHTML = `<div class="ftitle">${tr(
+      'Click a logical element to see its mapping.',
+      '点击一个逻辑元素，查看它对应的物理位置。')}</div>`;
+    return;
+  }
   const flat = hovFlat;
   const coord = coordFromFlat(flat, ST.shape);
   const comps = splitCoord(flat, ST.layout.shard.map((it) => it.extent));
@@ -581,23 +716,24 @@ function drawFormula() {
     offStrings.push(`${ST.layout.offset[axis]}@${axis}`);
   }
   const owners = ST.byFlat[flat].owners;
-  let html = `<div class="ftitle">元素 ${flat} 位于逻辑坐标 (${coord.join(', ')})` +
-    ` &nbsp;→&nbsp; shard 拆分 = (${comps.join(', ')})</div>`;
+  let html = `<div class="ftitle">${tr('element', '元素')} ${flat} ${tr('at logical', '的逻辑坐标为')} (${coord.join(', ')})` +
+    ` &nbsp;→&nbsp; shard ${tr('split', '拆分')} = (${comps.join(', ')})</div>`;
   html += '<div class="fcontent">';
-  html += `项：${termStrings.join('  +  ')}` +
+  html += `${tr('terms', '各项')}: ${termStrings.join('  +  ')}` +
     (offStrings.length ? `  +  offset[${offStrings.join(', ')}]` : '') + '<br>';
   const baseParts = AXIS_ORDER.filter((a) => perAxis[a] !== undefined).map((a) => `<b>${perAxis[a]}</b>@${a}`);
-  html += `基础位置：${baseParts.join(' , ')}`;
+  html += `${tr('base location', '基础位置')}: ${baseParts.join(' , ')}`;
   if (ST.swizzle) {
     const o0 = owners[0];
     const sw = ST.swizzle;
     const bytes = (sw.bits || 32) / 8;
-    html += `<br>swizzle(${sw.per_element},${sw.swizzle_len},${sw.atom_len}): ` +
+    html += `<br>swizzle(${sw.per_element},${sw.swizzle_len},${sw.atom_len}, ` +
+      `inner=${sw.inner ? 'True' : 'False'}): ` +
       `m=${o0.m || 0} → elem ${o0.__sm} → byte ${o0.__sm * bytes} → ` +
-      `<b>bank ${o0.bank}</b>, line ${o0.line}（${bytes}-byte dtype，4-byte bank ×32）`;
+      `<b>bank ${o0.bank}</b>, line ${o0.line} (${bytes}-byte dtype, 4-byte banks ×32)`;
   }
   if (owners.length > 1) {
-    html += `<br>owner（通过 replica 得到 ×${owners.length}）：` +
+    html += `<br>${tr('owners', '物理位置')} (×${owners.length}, replica): ` +
       owners.map((o) => '{ ' + coordStr(o, ST.gridAxes) + ' }').join('  ,  ');
   }
   html += '</div>';
@@ -662,7 +798,7 @@ function drawLegend() {
   // Color key: an actual swatch-per-value table using the same palette as the grid.
   const r0 = mk('div', 'leg-row');
   const lead = mk('div', 'li');
-  lead.innerHTML = `<b>颜色 = ${ST.colorAxis || 'physical'} 值：</b>`;
+  lead.innerHTML = `<b>${tr('color', '颜色')} = ${ST.colorAxis || tr('physical', '物理坐标')} ${tr('value', '值')}:</b>`;
   r0.appendChild(lead);
   const vals = ST.colorVals || [];
   if (vals.length <= 8) {
@@ -680,17 +816,21 @@ function drawLegend() {
       r0.appendChild(li);
     }
     const note = mk('div', 'li');
-    note.textContent = `（${ST.colorAxis} mod 8；${vals.length} 个值）`;
+    note.textContent = `(${ST.colorAxis} mod 8; ${vals.length} ${tr('values', '个值')})`;
     r0.appendChild(note);
   }
   lg.appendChild(r0);
 
   const r1 = mk('div', 'leg-row');
-  const c2 = mk('div', 'li'); c2.textContent = '数字 = 逻辑元素索引'; r1.appendChild(c2);
+  const c2 = mk('div', 'li');
+  c2.textContent = tr('number = logical element index', '数字 = 逻辑元素编号');
+  r1.appendChild(c2);
   if (ST.layout.replica.length) {
     r1.appendChild(mk('div', 'leg-sep'));
     const c3 = mk('div', 'li');
-    c3.textContent = 'replica → 相同副本：同一种颜色会出现在多个物理单元中';
+    c3.textContent = tr(
+      'replica → identical copies: the same color appears in multiple physical cells',
+      'replica → 相同副本：同一种颜色会出现在多个物理位置');
     r1.appendChild(c3);
   }
   lg.appendChild(r1);
@@ -699,8 +839,9 @@ function drawLegend() {
   const m = mk('div', 'li');
   const owners = axesUsed(ST.layout).filter(isOwnerAxis);
   const mem = axesUsed(ST.layout).filter((a) => !isOwnerAxis(a));
-  m.textContent = 'owner 轴：' + (owners.join(', ') || '（无，纯内存布局）') +
-    '   ·   memory 轴：' + (mem.join(', ') || '（无）');
+  m.textContent = tr('owner axes', 'ownership 轴') + ': ' +
+    (owners.join(', ') || tr('(none — pure memory layout)', '（无，纯 memory layout）')) +
+    '   ·   ' + tr('memory axes', 'memory 轴') + ': ' + (mem.join(', ') || tr('(none)', '（无）'));
   r2.appendChild(m);
   lg.appendChild(r2);
 }
@@ -713,21 +854,21 @@ function escapeHtml(s) {
 // Case-study presets use scaled-down shapes so every element renders; the
 // mapping semantics match the full-size examples in the docs.
 const PRESETS = [
-  { label: 'Shard → lanes（入门）', shape: '4, 8', expr: 'S[(4,8):(8@laneid,1@laneid)]' },
-  { label: 'Shard + 寄存器', shape: '4, 8', expr: 'S[(4,2,4):(8@laneid,1@m,1@laneid)]' },
-  { label: 'Shard + replica', shape: '4, 8', expr: 'S[(4,8):(8@laneid,1@laneid)] + R[2:1@warpid]' },
+  { label: tr('Shard → lanes (intro)', 'Shard → lanes（入门）'), shape: '4, 8', expr: 'S[(4,8):(8@laneid,1@laneid)]' },
+  { label: tr('Shard + registers', 'Shard + registers'), shape: '4, 8', expr: 'S[(4,2,4):(8@laneid,1@m,1@laneid)]' },
+  { label: tr('Shard + replica', 'Shard + replica'), shape: '4, 8', expr: 'S[(4,8):(8@laneid,1@laneid)] + R[2:1@warpid]' },
   {
-    label: 'Tensor-core tile（文档示例）', shape: '8, 16',
+    label: tr('Tensor-core tile (doc example)', 'Tensor Core tile（正文示例）'), shape: '8, 16',
     expr: 'S[(8,2,4,2):(4@laneid,1@warpid,1@laneid,1)] + R[2:4@warpid] + 5@warpid',
   },
-  { label: 'Distributed 2×2 GPU mesh（pid）', shape: '4, 4', expr: 'S[(2,2,2,2):(1@pid,2@m,2@pid,1@m)]' },
-  { label: 'Mesh + replica（pid）', shape: '4, 4', expr: 'S[(2,2,4):(1@pid,2@m,1@m)] + R[2:2@pid]' },
-  { label: 'Accelerator scratchpad（P/F）', shape: '4, 8', expr: 'S[(2,4,4):(4@F,1@P,1@F)]' },
-  { label: 'Blackwell tensor memory（TLane/TCol）', shape: '4, 8', expr: 'S[(2,4,4):(4@TCol,1@TLane,1@TCol)]' },
-  { label: 'SMEM，无 swizzle（bank conflict）', shape: '8, 64', expr: 'S[(8,64):(64@m,1@m)]', dtype: 16, mode: 'none' },
-  { label: 'SMEM swizzle 128B (fp16)', shape: '8, 64', expr: 'S[(8,64):(64@m,1@m)]', dtype: 16, mode: '128' },
-  { label: '1-D shard', shape: '8', expr: 'S[8:4@laneid]' },
-  { label: '仅 extents（默认 strides）', shape: '8, 4', expr: 'S[(8,4)]' },
+  { label: tr('Distributed 2×2 GPU mesh (pid)', '分布在 2×2 GPU mesh（pid）'), shape: '4, 4', expr: 'S[(2,2,2,2):(1@pid,2@m,2@pid,1@m)]' },
+  { label: tr('Mesh + replica (pid)', 'GPU mesh + replica（pid）'), shape: '4, 4', expr: 'S[(2,2,4):(1@pid,2@m,1@m)] + R[2:2@pid]' },
+  { label: tr('Accelerator scratchpad (P/F)', '加速器 scratchpad（P/F）'), shape: '4, 8', expr: 'S[(2,4,4):(4@F,1@P,1@F)]' },
+  { label: tr('Blackwell tensor memory (TLane/TCol)', 'Blackwell TMEM（TLane/TCol）'), shape: '4, 8', expr: 'S[(2,4,4):(4@TCol,1@TLane,1@TCol)]' },
+  { label: tr('SMEM, no swizzle (bank conflicts)', 'SMEM，无 swizzle（bank conflict）'), shape: '8, 64', expr: 'S[(8,64):(64@m,1@m)]', dtype: 16, mode: 'none' },
+  { label: tr('SMEM swizzle 128B (fp16)', 'SMEM 128B swizzle（fp16）'), shape: '8, 64', expr: 'S[(8,64):(64@m,1@m)]', dtype: 16, mode: '128' },
+  { label: tr('1-D shard', '一维 shard'), shape: '8', expr: 'S[8:4@laneid]' },
+  { label: tr('Extents only (default strides)', '只写 extents（默认 strides）'), shape: '8, 4', expr: 'S[(8,4)]' },
 ];
 
 const DTYPES = [
@@ -739,8 +880,8 @@ const DTYPES = [
   { label: 'float64 (64-bit)', bits: 64 },
 ];
 const SWMODES = [
-  { label: '关闭（通用 layout）', value: 'off' },
-  { label: 'none — 原始 banks', value: 'none' },
+  { label: tr('off (general layout)', '关闭（普通 layout）'), value: 'off' },
+  { label: tr('none — raw banks', '无 swizzle，直接显示 banks'), value: 'none' },
   { label: '32B swizzle', value: '32' },
   { label: '64B swizzle', value: '64' },
   { label: '128B swizzle', value: '128' },

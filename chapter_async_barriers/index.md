@@ -1,94 +1,118 @@
 (chap_async_barriers)=
-# 异步协调：mbarriers
+# Async Coordination: mbarrier
 
-:::{admonition} 概览
+:::{admonition} Overview
 :class: overview
 
-- TMA 和 Tensor Core 都是异步的，因此发出工作并不等于完成工作，消费者需要显式完成信号。
-- mbarrier 就是这个信号：生产者 arrive，消费者 wait，并且它会跟踪 arrival count 以及（对 TMA 而言）byte count。
-- 每个 barrier 都携带一个每轮翻转的 *phase*；等待正确的 phase 才能安全地 gate 住消费者。
+- Issuing a TMA or Tensor Core instruction only starts an asynchronous operation. A consumer must wait for the corresponding completion signal before reading the result or reusing the resource.
+- An `mbarrier` separates the producer's `arrive` from the consumer's `wait`. It combines ordinary thread arrivals with hardware completion notifications and, for TMA, also tracks bytes still in flight.
+- A multistage pipeline typically uses a `full` barrier to signal that each stage is ready and an `empty` barrier to return its buffer. Barriers are reused through phases, so the kernel tracks phase parity to distinguish consecutive uses.
 :::
 
-TMA ({ref}`chap_tma`) 和 Tensor Core ({ref}`chap_tensor_cores`) 操作都是异步的。当 kernel 发出 TMA load 或 `tcgen05` MMA 时，发起线程不会等待操作完成。该指令只是提交给硬件引擎；实际的数据移动或矩阵操作会与程序其余部分并行继续执行。
+The previous chapters on TMA and the Blackwell Tensor Core introduced two kinds of asynchronous operations. In both cases, a thread issues an instruction while the hardware continues the data transfer or matrix multiply-accumulate independently. The issuing thread does not have to wait in place.
 
-这很有用，因为它让内存移动和计算能够 overlap。它也意味着程序顺序不足以证明数据已经准备好。后续指令可能会在前面的异步操作完成前运行。如果 TMA 仍在写共享内存 tile 时 MMA 就开始读取它，MMA 会读到不完整的数据。如果 epilogue 在 Tensor Core 写完累加器前读取 TMEM，它会读到错误值。如果 kernel 等待了错误条件，它可能永远无法推进。
+Consider a TMA load. Program order can show that the TMA instruction was issued before an MMA reads the SMEM tile, but that only proves the transfer **started** first. It does not prove that the transfer has **finished**. If TMA is still writing the tile, MMA may read incomplete data. The same problem appears between `tcgen05.mma` and the epilogue: the epilogue must not read the TMEM accumulator until the Tensor Core has finished writing it.
 
-因此，kernel 需要在每个异步交接点使用显式完成信号。`mbarrier` 就是这个信号。生产者在工作完成时 arrive 到 barrier，消费者在使用产生的数据前 wait 该 barrier。同一机制用于 TMA 到 MMA 的交接、MMA 到 epilogue 的交接，以及跨流水线 stage 的 buffer 复用。
+These handoffs need an explicit completion signal. The producer reports when its work is complete, and the consumer waits for that report before using the data or reusing the resource. The hardware object that carries this signal is an `mbarrier`.
 
-barrier 不只是一次性的 flag。它携带一个 phase bit，并且每当 barrier 完成一轮 arrivals 后，该 phase bit 就会改变。phase 让一个 barrier 可以在许多 loop iteration 中复用，而不会把一次 iteration 的完成与另一次 iteration 的完成混淆。
+## `mbarrier`
 
-## mbarrier
-
-`mbarrier` 是 memory barrier 的缩写，是存储在共享内存中的硬件同步对象。从概念上说，它包含两部分状态：arrival counter 和 phase bit。counter 告诉 barrier 当前轮次还缺少多少次 arrival。phase bit 告诉 kernel 该 barrier 当前处于哪一轮。
+`mbarrier` is short for memory barrier. It is a hardware synchronization object stored in shared memory, and its internal encoding is opaque. To understand its behavior, it is enough to track an arrival counter and a phase. The arrival counter says how many arrivals are still missing in the current round; the phase identifies the current round. With a parity-based wait, the kernel only tracks `phase % 2`, a zero-or-one value called the phase parity. For TMA loads, the barrier also uses a tx-count to track bytes that have not yet finished transferring.
 
 ```{raw} html
 <div style="overflow-x:auto;">
-<iframe src="../demo/mbarrier_mechanism.html" title="mbarrier data structure and APIs" loading="lazy"
-        style="width:100%; min-width:1320px; height:620px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+<iframe src="../demo/mbarrier_mechanism.html?v=review-20260720" title="mbarrier state and operations" loading="lazy"
+        style="width:100%; min-width:1320px; height:850px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 </div>
 ```
-*交互：`mbarrier` 状态视图，显示 arrival counter、phase bit 以及 `init`、`arrive` 和 `wait` 操作；点击字段可聚焦。*
+*Click any field to focus on its role in the barrier state.*
 
-barrier 从初始化开始。在 `init` 期间，kernel 设置该 barrier 应期待多少次 arrival。barrier 从 phase 0 开始，并把 counter 加载为该 expected arrival count。从那一刻起，barrier 会等待所有必需的生产者或资源使用者报告自己已经完成。
+An `mbarrier` must first be initialized. During `init`, the kernel specifies how many arrivals each phase expects. The barrier starts in phase 0, with its pending arrival count set to the expected arrival count. It is now waiting for the relevant producers or resource users to report completion.
 
-一次 arrival 会减少 barrier 仍在等待的工作量。kernel 的不同部分可以用不同方式 arrive 到 barrier，这些区别很重要。
+Every arrival reduces the amount of work the barrier is still waiting for. Different participants in a kernel report arrival in different ways.
 
-对于 TMA loads，常见 arrival 路径是 tx-count arrival。诸如 `mbarrier.arrive.expect_tx(bytes)` 的操作会做两件事。首先，它算作发起线程在 barrier 上的一次 arrival。其次，它记录 TMA 引擎预计传输的字节数。barrier 不会仅因为发起线程已经 arrived 而完成。它还会等待 TMA 引擎随着传输完成而 drain 字节计数。只有两个条件都满足后 phase 才会翻转：普通 arrival count 已降为零，pending tx byte count 也已降为零。
+For a TMA load, the usual path uses `mbarrier.arrive.expect_tx(bytes)`. This operation does two things. First, the issuing thread contributes one arrival, reducing the pending arrival count. Second, it adds the number of bytes that the TMA engine is expected to transfer to the tx-count.
 
-这就是为什么不应把 `expect_tx` 理解为“又一次普通 arrival”。它为异步复制设置了字节预算。硬件稍后通过 complete-tx 更新来统计实际复制完成。只有 arrivals 和字节传输都完成时，barrier 才完成。
+The thread's arrival therefore does not mean that the barrier is complete. As the TMA engine finishes each transfer, hardware reports complete-tx updates that reduce the tx-count. The current phase completes only when both conditions below hold. The barrier then advances to the next phase, and its phase parity flips between 0 and 1:
 
-对于 Tensor Core 工作，arrival 路径不同。`tcgen05` MMA 不会仅因为 MMA 已经发出就自动推进 barrier。kernel 必须把一次 barrier arrival 显式附加到 commit 路径上，例如通过 `tcgen05.commit.mbarrier::arrive` 操作。当被提交的 group 完成时，Tensor Core 侧会执行 barrier arrival。如果 kernel 忘记了这次 commit arrival，等待该 barrier 的消费者会永远等待。
+```text
+pending arrival count == 0
+tx-count              == 0
+```
 
-普通线程也可以直接 arrive 到 barrier。当普通线程代码是生产者时，或者当一组线程宣布自己已经用完某个资源时，会使用这种方式。例如，消费者读完一个共享内存 buffer 后，可以 arrive 到一个 barrier，告诉生产者该 buffer 可以复用了。
+For this reason, `expect_tx` is more than another ordinary arrival. It also registers the number of transfer bytes that the barrier must wait for. Completion requires all expected arrivals and all associated data transfers to finish.
 
-等待是同一协议的消费者侧。消费者会一直等待，直到 barrier 完成当前 iteration 所期望的 phase。只有这样，读取数据或复用该 barrier 保护的资源才是安全的。
+Tensor Core work follows a different arrival path. Issuing `tcgen05.mma` alone does not update a barrier. The kernel must use `tcgen05.commit...mbarrier::arrive` to associate one barrier arrival with the previously issued asynchronous tcgen05 operations. Hardware reports that arrival only after those operations complete. Without the commit arrival, a consumer waiting for it cannot make progress.
 
-关键点是，异步硬件不只是先于程序运行；它也通过 barrier 报告完成。TMA 可以发出共享内存 tile 已准备好的信号。Tensor Core 工作可以发出 TMEM 结果已准备好的信号。普通线程可以发出 buffer 不再被使用的信号。barrier 给所有这些情况提供了同一种生产者-消费者形状：生产者 arrive，消费者 wait。
+An ordinary thread can also execute `mbarrier.arrive` directly. For example, after a consumer finishes reading a shared-memory buffer, it can arrive to tell the producer that the buffer may now be overwritten and reused.
 
-## Phase 跟踪
+`wait` is the consumer side of the same protocol. A consumer waits for the phase associated with the current iteration and may read the data or reuse the protected resource only after that wait completes. Raw PTX `mbarrier.try_wait.parity` may return `false` before the phase completes and therefore has to be retried. The `T.ptx.mbarrier.try_wait` operation used in this book wraps that retry loop and blocks until the requested phase completes. Because `arrive` and `wait` are separate, a producer can report progress and continue with other work, while the consumer waits only when it actually needs the result.
 
-barrier 通常不是只分配给一次使用。流水线化的 K-loop 可能执行同一个交接数百次，而为每次 iteration 分配新的共享内存 barrier 并不实际。相反，kernel 保持一小组固定 barrier，并随着 loop 推进复用它们。
+The common pattern is simple: asynchronous hardware runs independently and reports completion through the barrier. TMA can announce that an SMEM tile is ready, Tensor Core work can announce that a TMEM result is complete, and ordinary threads can announce that a buffer is no longer in use. In every case, the producer arrives and the consumer waits.
 
-phase bit 让这种复用变得安全。
+## How phases distinguish consecutive uses
+
+The same `mbarrier` can be reused, with each round called a phase. After one phase completes, the barrier automatically enters the next phase and begins waiting for a new set of arrivals. If a consumer recorded only that the barrier had completed at some point, it could mistake the previous round's completion for the current data being ready. Phase parity alternates between 0 and 1 so the consumer can identify the particular completion it is waiting for.
 
 ```{raw} html
 <div style="overflow-x:auto;">
-<iframe src="../demo/phase_tracking.html" title="mbarrier phase tracking" loading="lazy"
+<iframe src="../demo/phase_tracking.html?v=phase-order-20260720" title="phase tracking when an mbarrier is reused" loading="lazy"
         style="width:100%; min-width:1320px; height:640px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 </div>
 ```
-*交互：一个在多次流水线 iteration 间复用的 barrier，展示每轮完成后 phase bit 如何翻转。*
+*Select an iteration to see the phase parity alternate after each completed round.*
 
-每当 barrier 完成当前轮的全部 arrivals 时，它都会翻转 phase：phase 0 变成 phase 1，phase 1 变成 phase 0，如此往复。wait 操作会检查消费者期望的 phase。这个 expected phase 由 kernel 保存在寄存器中。某个 stage 成功等待一轮后，kernel 会在下一轮使用该 barrier 前切换自己的 local phase 值。
+The figure shows one barrier alternating between phase 0 and phase 1. A two-stage TMA pipeline has two SMEM buffers, one for stage 0 and one for stage 1, and one TMA barrier for each stage. This lets the consumer wait for the two stages independently.
 
-这防止 kernel 把旧完成误认为新完成。假设某个 barrier 曾用于一次 TMA load，并且已经完成。如果下一次 loop iteration 在不跟踪 phase 的情况下复用同一个 barrier，消费者可能观察到上一次完成，并错误地认为新的 load 已经准备好。phase bit 将这两轮分开。Iteration 0 等待一个 phase，iteration 1 等待相反的 phase，iteration 2 再等待第一个 phase，这个模式持续下去。
+When the pipeline visits stage 0 and stage 1 in a fixed cycle, one `phase_tma` value can represent the current pass through the circular buffer. The parity flips after both stages have been visited:
 
-在真实流水线中，簿记通常按 stage 进行。kernel 有固定数量的共享内存 stage、匹配数量的 barrier，以及一小组保存在寄存器中的 phase 值。随着 loop 推进，每个逻辑 iteration 映射到一个物理 stage，phase 值告诉 wait 操作它正在等待该物理 barrier 的哪一轮。
+```text
+stage = iteration % 2
+T.ptx.mbarrier.try_wait(tma_bar.ptr_to([stage]), phase_tma)
 
-这就是为什么后面的 GEMM 代码不需要每个 K tile 一个 barrier ({ref}`chap_gemm_async`)。它需要的是每个可复用 stage 一个 barrier，再加上 phase tracking。stage index 选择共享内存 buffer 和 barrier。phase 值区分该 stage 的当前使用与上一次使用。
+if stage == 1:
+    phase_tma ^= 1
+```
 
-**用你的 agent 试试**：给它一个 two-stage pipeline，并让它跟踪四次 iteration。对每次 iteration，列出 stage index、local phase 值、barrier 何时翻转，以及如果 stage 复用前没有切换 phase 会出什么问题。
+Both barriers start in phase 0, and `phase_tma` also starts at 0. The first four iterations evolve as follows:
 
-## 同步规则
+| iteration | stage | phase parity waited on | barrier parity after completion | `phase_tma` after iteration |
+|---:|---:|---:|---:|---:|
+| 0 | 0 | 0 | 1 | 0 |
+| 1 | 1 | 0 | 1 | 1 |
+| 2 | 0 | 1 | 0 | 1 |
+| 3 | 1 | 1 | 0 | 0 |
 
-一旦 barrier 和 phase 机制清楚，tensor-core kernel 中的同步模式就相当机械。每当一条路径产生数据，或释放另一路径将消费的资源时，交接都必须显式完成。
+Iteration 0 waits for phase 0 of stage 0. When it completes, that barrier advances to phase 1, but the current pass through the circular buffer is not finished, so `phase_tma` remains 0. Iteration 1 waits for phase 0 of stage 1. Once both stages have been visited, `phase_tma` flips to 1.
 
-有三种常见情况。
+Iteration 2 returns to stage 0 and waits for phase 1. That completion moves the stage 0 barrier back to phase 0. Iteration 3 does the same for stage 1, after which `phase_tma` returns to 0.
 
-第一种情况是线程代码为异步引擎产生数据。如果线程写共享内存，而后续 TMA store 或 MMA 指令会读取该共享内存，kernel 必须在引擎读取前让线程写入可见。这需要适当的线程级同步或 fence。具体指令取决于交接 scope，但原因始终相同：引擎不能在生产线程完成写入前观察到共享内存 buffer。
+`phase_tma` describes the software's progress through the circular buffer. It does not assume that the two TMA transfers complete in any particular hardware order. A depth-`S` TMA pipeline therefore typically uses one TMA-completion, or `full`, barrier per stage and phase parity to distinguish consecutive uses of each stage. A complete buffer-reuse protocol adds the `empty` barriers introduced below.
 
-第二种情况是 TMA 为 MMA 产生数据。TMA load 异步填充共享内存 tile。MMA 路径不能仅因为 TMA 指令已经发出就推断该 tile 已准备好。TMA 操作必须与 `mbarrier` 关联，MMA 路径必须在读取 tile 前等待该 barrier。
+## Common synchronization handoffs
 
-第三种情况是 MMA 为 epilogue 产生数据。`tcgen05` MMA 异步地把结果写入 TMEM。在 Tensor Core 完成相关工作之前，epilogue 不能安全读取累加器。因此 MMA commit 路径会 arrive 到 completion barrier，epilogue 在读取 TMEM 前等待该 barrier。
+In a Tensor Core kernel, `mbarrier` commonly coordinates three kinds of data handoff.
+
+**Threads to asynchronous hardware.** If threads write shared memory and a later TMA store or MMA reads that memory, the kernel must first establish the required synchronization and ordering. Otherwise, the asynchronous operation may begin reading before the threads have finished writing the buffer.
+
+**TMA to MMA.** A TMA load fills an SMEM tile asynchronously. The producer arranges for the `mbarrier` to track both its arrival and the transfer bytes. The MMA consumer waits for the current barrier phase to complete, along with any ordering required by the instruction, before reading the tile. The timeline below shows this handoff.
 
 ```{raw} html
 <div style="overflow-x:auto;">
-<iframe src="../demo/mbarrier_tma_timeline.html" title="mbarrier signalling TMA completion" loading="lazy"
-        style="width:100%; min-width:1320px; height:700px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
+<iframe src="../demo/mbarrier_tma_timeline.html?v=review-20260720" title="tracking TMA loads with an mbarrier" loading="lazy"
+        style="width:100%; min-width:1320px; height:500px; border:1px solid var(--pst-color-border, #d0d0d0); border-radius:6px;"></iframe>
 </div>
 ```
-*交互：一次 TMA load 通过 `mbarrier` 发出完成信号。MMA 路径在读取共享内存 tile 前等待 barrier。Tensor Core 到 epilogue 的交接遵循同样的形状，只是执行 arrival 的是 Tensor Core commit 路径，而不是 TMA。*
+*Step through the timeline to see two 2,048-byte TMA copies complete. The barrier advances atomically to the next phase only after both the pending arrival count and tx-count reach zero, allowing the consumer's wait to finish.*
 
-同样的思想也适用于资源复用。barrier 不只是 data-ready 信号。它也可以是“资源空闲”信号。共享内存 stage 不能在旧 tile 的所有消费者完成前被覆盖。TMEM 区域不能在前一个使用者完成读写前被复用。在这些情况下，arrival 表示“我已经用完这个资源”，wait 表示“现在可以安全地为下一个 stage 复用这个资源”。
+**MMA to the epilogue.** `tcgen05.mma` updates a TMEM accumulator asynchronously. The thread that issues MMA uses `tcgen05.commit` to associate completion with an `mbarrier`. The epilogue waits for that barrier and applies the ordering fence required by tcgen05 before reading the result from TMEM.
 
-这才是阅读流水线化 GEMM kernel 中同步的正确方式。wait 和 arrive 并不是作为防御性编程散落在各处。每一个都标记一次具体的所有权转移：tile 变得就绪，累加器变得可读，或者 buffer 变得可复用。一旦识别出这些交接，控制流就容易理解得多。
+## Using barriers to reuse a stage
+
+A barrier can mean either "data is ready" or "the buffer is no longer in use." A pipelined kernel therefore usually gives each SMEM stage a pair of barriers: `full[stage]` means that TMA has filled the stage, while `empty[stage]` means that the consumer has finished with the buffer. Once the pipeline reaches steady state, one stage follows this cycle:
+
+![The full/empty barrier protocol for one SMEM stage](../img/mbarrier_stage_reuse_v2.svg)
+
+`full` hands data from producer to consumer, while `empty` returns the buffer from consumer to producer. Each barrier's expected arrival count depends on how many threads report completion. When the pipeline reuses the same pair of barriers, it must track the phase parity of `full` and `empty` separately.
+
+When reading waits and arrivals in a pipelined kernel, first identify three things: the producer, the consumer, and the data or resource being handed off. Each wait and arrival can then be tied to a concrete event: data becoming ready, a result becoming readable, or a buffer becoming reusable.

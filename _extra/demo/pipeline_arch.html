@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Blackwell 上的 GEMM 数据流水线</title>
+<title>GEMM Data Pipeline on Blackwell</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -148,8 +148,8 @@
 </style>
 </head>
 <body>
-  <h1>Blackwell 上的 GEMM 数据流水线</h1>
-  <p class="sub" style="margin-bottom:4px;">D = A × B &mdash; 点击一个动作查看架构上的数据路径</p>
+  <h1>GEMM Data Pipeline on Blackwell</h1>
+  <p class="sub" style="margin-bottom:4px;">D = A × B — click an action to see the data path on the architecture</p>
 
   <!-- ── Pipeline ──────────────────────────────────────── -->
   <div class="pipeline">
@@ -158,7 +158,7 @@
     </div>
     <div class="arrow-h">
       <svg viewBox="0 0 40 20"><path d="M2 10 H30" stroke="#3b82f6" stroke-width="2.5" fill="none"/><polygon points="28,5 38,10 28,15" fill="#3b82f6"/></svg>
-      <div class="p-arrow-label c-blue" data-action="tma_load">TMA 加载</div>
+      <div class="p-arrow-label c-blue" data-action="tma_load">TMA load</div>
     </div>
     <div class="stage">
       <div class="stage-box s-smem" data-stage="smem1">SMEM</div>
@@ -168,25 +168,25 @@
       <div class="p-arrow-label c-green" data-action="mma">tcgen05.mma</div>
     </div>
     <div class="stage">
-      <div class="stage-box s-tmem" data-stage="tmem">TMEM<br><span style="font-size:11px;font-weight:500;">累加</span></div>
+      <div class="stage-box s-tmem" data-stage="tmem">TMEM<br><span style="font-size:11px;font-weight:500;">accum</span></div>
     </div>
     <div class="arrow-h">
       <svg viewBox="0 0 40 20"><path d="M2 10 H30" stroke="#f59e0b" stroke-width="2.5" fill="none"/><polygon points="28,5 38,10 28,15" fill="#f59e0b"/></svg>
       <div class="p-arrow-label c-amber" data-action="ld">tcgen05.ld</div>
     </div>
     <div class="stage">
-      <div class="stage-box s-reg" data-stage="reg">寄存器<br><span style="font-size:11px;font-weight:500;">转换</span></div>
+      <div class="stage-box s-reg" data-stage="reg">Reg<br><span style="font-size:11px;font-weight:500;">cast</span></div>
     </div>
     <div class="arrow-h">
       <svg viewBox="0 0 40 20"><path d="M2 10 H30" stroke="#dc2626" stroke-width="2.5" fill="none"/><polygon points="28,5 38,10 28,15" fill="#dc2626"/></svg>
-      <div class="p-arrow-label c-red" data-action="store">存储</div>
+      <div class="p-arrow-label c-red" data-action="store">store</div>
     </div>
     <div class="stage">
       <div class="stage-box s-smem" data-stage="smem2">SMEM</div>
     </div>
     <div class="arrow-h">
       <svg viewBox="0 0 40 20"><path d="M2 10 H30" stroke="#3b82f6" stroke-width="2.5" fill="none"/><polygon points="28,5 38,10 28,15" fill="#3b82f6"/></svg>
-      <div class="p-arrow-label c-blue" data-action="tma_store">TMA 存储</div>
+      <div class="p-arrow-label c-blue" data-action="tma_store">TMA store</div>
     </div>
     <div class="stage">
       <div class="stage-box s-gmem" data-stage="gmem2">GMEM<br><span style="font-size:11px;font-weight:500;">D</span></div>
@@ -195,7 +195,7 @@
 
   <div style="max-width:1000px; margin:4px auto 10px; display:flex; align-items:center; gap:10px;">
     <div style="flex:1; height:1px; background:#e2e8f0;"></div>
-    <span style="font-size:13px; font-weight:700; color:#94a3b8; letter-spacing:.05em; text-transform:uppercase;">Blackwell 架构</span>
+    <span style="font-size:13px; font-weight:700; color:#94a3b8; letter-spacing:.05em; text-transform:uppercase;">Blackwell Architecture</span>
     <div style="flex:1; height:1px; background:#e2e8f0;"></div>
   </div>
 
@@ -203,38 +203,38 @@
   <div class="arch-wrap" id="archWrap">
     <div class="gpu-row">
     <div class="sm-box" id="smBox" style="margin-bottom:0;">
-      <div class="sm-label">流式多处理器（SM）</div>
+      <div class="sm-label">Streaming Multiprocessor (SM)</div>
 
       <div class="row-compute">
         <div class="hw-unit u-tc" data-unit="tc" id="boxTC">
           <div class="hw-name">Tensor Core (tcgen05)</div>
-          <div class="hw-sub">第五代 MMA</div>
+          <div class="hw-sub">5th-gen MMA</div>
         </div>
         <div></div>
         <div class="hw-unit u-cuda" data-unit="cuda" id="boxCUDA">
           <div class="hw-name">CUDA Core</div>
-          <div class="hw-sub">FP/INT 单元</div>
+          <div class="hw-sub">FP/INT units</div>
         </div>
       </div>
 
       <div class="row-mem">
         <div class="hw-unit u-smem" data-unit="smem" id="boxSMEM">
-          <div class="hw-name">Shared Memory（SMEM）</div>
-          <div class="hw-sub">每个 SM 228 KB</div>
+          <div class="hw-name">Shared Memory (SMEM)</div>
+          <div class="hw-sub">228 KB per SM</div>
         </div>
         <div class="hw-unit u-tmem" data-unit="tmem" id="boxTMEM">
-          <div class="hw-name">Tensor Memory（TMEM）</div>
-          <div class="hw-sub">128 条 lane</div>
+          <div class="hw-name">Tensor Memory (TMEM)</div>
+          <div class="hw-sub">128 lanes</div>
         </div>
         <div class="hw-unit u-rf" data-unit="rf" id="boxRF">
-          <div class="hw-name">寄存器文件</div>
+          <div class="hw-name">Register File</div>
         </div>
       </div>
 
       <div class="row-tma">
         <div class="hw-unit u-tma" data-unit="tma" id="boxTMA">
-          <div class="hw-name">TMA 引擎</div>
-          <div class="hw-sub">数据搬运器</div>
+          <div class="hw-name">TMA Engine</div>
+          <div class="hw-sub">Data Mover</div>
         </div>
         <div></div>
         <div></div>
@@ -247,7 +247,7 @@
     </div>
 
     <div class="hbm-box" id="boxHBM">
-      <div class="hbm-name">Global Memory（GMEM）</div>
+      <div class="hbm-name">Global Memory (GMEM)</div>
     </div>
 
     <!-- SVG overlay for data path arrows -->
@@ -291,35 +291,35 @@
   <!-- Detail panel -->
   <div class="detail-panel empty" id="detailPanel">
     <div class="dp-title" id="dpTitle"></div>
-    <div class="dp-body" id="dpBody">点击流水线中的动作以高亮数据路径。</div>
+    <div class="dp-body" id="dpBody">Click an action in the pipeline to highlight the data path.</div>
   </div>
 
 <script>
 (function() {
   /* ── Action definitions ──────────────────────────────── */
   var actions = {
-    tma_load:  { title: 'TMA 加载 — cp.async.bulk.tensor', color: '#3b82f6',
-      body: 'TMA 引擎将数据块从 GMEM 复制到 SMEM。一个线程发出指令；硬件负责地址计算、swizzling 和异步传输。',
+    tma_load:  { title: 'TMA Load — cp.async.bulk.tensor', color: '#3b82f6',
+      body: 'TMA engine copies a tile from GMEM to SMEM. One thread issues the instruction; HW handles address calculation, swizzling, and async transfer.',
       pipeStages: ['gmem1', 'smem1'],
       archUnits: ['boxHBM', 'boxTMA', 'boxSMEM'],
       archArrows: 'tma_load' },
     mma:       { title: 'tcgen05.mma — Tensor Core MMA', color: '#059669',
-      body: 'Tensor Core 从 SMEM 读取 A/B 数据块，并将 C += A × B 累加到 TMEM。由单个 warp 发出；硬件分布到 128 条 TMEM lane。',
+      body: 'Tensor Core reads A/B tiles from SMEM and accumulates C += A × B into TMEM. Single warp issues; HW distributes across 128 TMEM lanes.',
       pipeStages: ['smem1', 'tmem'],
       archUnits: ['boxSMEM', 'boxTC', 'boxTMEM'],
       archArrows: 'mma' },
-    ld:        { title: 'tcgen05.ld — 从 Tensor Memory 加载', color: '#f59e0b',
-      body: '从 TMEM 将累加后的 fp32 结果读入寄存器用于写回。每个线程获得输出数据块中自己的切片。',
+    ld:        { title: 'tcgen05.ld — Load from Tensor Memory', color: '#f59e0b',
+      body: 'Reads accumulated fp32 results from TMEM into registers for writeback. Each thread gets its slice of the output tile.',
       pipeStages: ['tmem', 'reg'],
       archUnits: ['boxTMEM', 'boxRF'],
       archArrows: 'ld' },
-    store:     { title: '存储 — 转换并写入 SMEM', color: '#dc2626',
-      body: 'CUDA Core 在寄存器中将 fp32 转换为 fp16，然后把结果存入 SMEM 写回缓冲区，供 TMA 刷回 GMEM。',
+    store:     { title: 'Store — Cast & Write to SMEM', color: '#dc2626',
+      body: 'CUDA cores cast fp32 → fp16 in registers, then store results to SMEM writeback buffer for TMA to flush to GMEM.',
       pipeStages: ['reg', 'smem2'],
       archUnits: ['boxRF', 'boxCUDA', 'boxSMEM'],
       archArrows: 'store' },
-    tma_store: { title: 'TMA 存储 — cp.async.bulk.tensor', color: '#3b82f6',
-      body: 'TMA 引擎将 fp16 结果数据块从 SMEM 写回缓冲区复制回 GMEM。异步执行，可与下一次迭代重叠。',
+    tma_store: { title: 'TMA Store — cp.async.bulk.tensor', color: '#3b82f6',
+      body: 'TMA engine copies the fp16 result tile from SMEM writeback buffer back to GMEM. Async — overlaps with next iteration.',
       pipeStages: ['smem2', 'gmem2'],
       archUnits: ['boxSMEM', 'boxTMA', 'boxHBM'],
       archArrows: 'tma_store' }
@@ -348,7 +348,7 @@
     panel.classList.add('empty');
     panel.style.borderColor = '';
     titleEl.textContent = '';
-    bodyEl.innerHTML = '点击流水线中的动作以高亮数据路径。';
+    bodyEl.innerHTML = 'Click an action in the pipeline to highlight the data path.';
   }
 
   function showAction(key) {
@@ -461,7 +461,7 @@
 
     /* 4. TC → TMEM (elbow) */
     setElbow('arr4', tc.right + G, tc.cy, tc.right + G + 8, tc.cy, tmem.cx, tc.cy, tmem.cx, tmem.top - G);
-    setLabel('lbl4', '累加', (tc.right + tmem.cx) / 2 + 8, tc.cy - 6, 'middle');
+    setLabel('lbl4', 'accumulate', (tc.right + tmem.cx) / 2 + 8, tc.cy - 6, 'middle');
 
     /* 5. TMEM → RF (elbow below) */
     var y5 = tmem.bottom + 18;
@@ -471,7 +471,7 @@
     /* 6. RF → SMEM (rectangular elbow below tcgen05.ld) */
     var y6 = y5 + 22;
     setElbow('arr6', rf.cx, rf.bottom + G, rf.cx, y6, smem.cx, y6, smem.cx, smem.bottom + G);
-    setLabel('lbl6', '存储', (rf.cx + smem.cx) / 2, y6 + 10, 'middle');
+    setLabel('lbl6', 'store', (rf.cx + smem.cx) / 2, y6 + 10, 'middle');
 
     /* Store path — centered like load path, label on right */
 

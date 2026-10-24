@@ -1,58 +1,103 @@
-# 面向 MLSys 的现代 GPU 编程
+# Modern GPU Programming For MLSys
 
-> 本仓库是 [mlc-ai/modern-gpu-programming-for-mlsys](https://github.com/mlc-ai/modern-gpu-programming-for-mlsys) 的中文翻译版，由 Codex 基于原仓库内容翻译生成。
+> 本仓库同步 [MLC 上游仓库](https://github.com/mlc-ai/modern-gpu-programming-for-mlsys)
+> 的英文与中文内容：[English](index.md) · [中文](zh/index.md)。
+> 原独立中文翻译保留在 [历史提交](https://github.com/decimal2/modern-gpu-programming-for-mlsys-zh/tree/1617203f943ead85e02d6c6b31fd5450b14a7d57) 中。
+> 本次同步基于上游提交 `ffd21a3c1cba5814af376591cd39cd5eed3111a1`。
 
-本书以循序渐进的方式讲解现代 GPU kernel 编程：**理解 GPU 硬件 → 学习如何编程 → 编写最先进的 kernel。** 它把 Blackwell 级 GPU 本身作为真正的主题，包括它的内存层次结构和 Tensor Memory、Tensor Core 与异步数据移动引擎、warpgroup 和 cluster。承载这些内容的是 **TIRx** (Tensor IR neXt)，一个用于在 IR 层编写 GPU kernel 的 Python DSL。
+This book teaches modern GPU kernel programming as a progression: **understand the
+GPU hardware → learn to program it → write state-of-the-art kernels.** It treats
+the Blackwell-class GPU — its memory hierarchy and Tensor Memory, its tensor-core and
+asynchronous data-movement engines, warpgroups and clusters — as the real subject. The
+vehicle is **TIRx** (Tensor IR next), a Python DSL for writing GPU kernels at the IR level.
 
-📖 **在线阅读：<https://mlc.ai/modern-gpu-programming-for-mlsys/>**
+📖 **Upstream English edition: <https://mlc.ai/modern-gpu-programming-for-mlsys/>**
 
-## 内容概览
+**上游中文版：<https://mlc.ai/modern-gpu-programming-for-mlsys/zh/>**
 
-- **第一部分 — 理解 GPU。** 执行与内存模型、性能模型（roofline、overlap）、数据布局的深入讲解、内存与计算引擎（TMA、Tensor Memory、Tensor Cores）、异步协同，以及高级调度（CLC）。
-- **第二部分 — 使用 TIRx 编程 GPU。** 通过一个可运行的 single-MMA GEMM 介绍 TIRx，包括 scope、layout、dispatch 以及编译如何工作，另有张量布局模型（`TileLayout`、命名轴、swizzle）。
-- **第三部分 — GEMM：从分块到 SOTA。** 从 tiled GEMM 出发，逐步加入 TMA 流水线、persistent scheduling、warp specialization 和 2-CTA cluster。
-- **第四部分 — Flash Attention 4。** 使用第三部分的技术构建完整的 attention kernel：两个 MMA，中间插入 softmax、online-softmax rescaling、causal masking 和 GQA。
-- **参考资料。** TIRx 语言参考和编译器内部机制。
+🤝 **Contribute:** Corrections, examples, and improvements are welcome through the
+[GitHub repository](https://github.com/mlc-ai/modern-gpu-programming-for-mlsys).
 
-## 本地构建本书
+## What's inside
 
-本书是一个 [Sphinx](https://www.sphinx-doc.org/) 站点（Markdown/MyST + reStructuredText）：
+- **Part I — Understanding the GPU.** Execution and memory model, the performance model
+  (roofline, overlap), a deep dive into data layout, the memory and compute engines (TMA,
+  Tensor Memory, Tensor Cores), asynchronous coordination, and advanced scheduling (CLC).
+- **Part II — Programming a GPU with TIRx.** An introduction to TIRx through one runnable
+  single-MMA GEMM — scope, layout, and dispatch, and how compilation works — plus the tensor
+  layout model (`TileLayout`, named axes, swizzle).
+- **Part III — GEMM: Tiled to SOTA.** A tiled GEMM built up through TMA pipelining,
+  persistent scheduling, warp specialization, and 2-CTA clusters.
+- **Part IV — Flash Attention 4.** A complete attention kernel built from the Part III techniques:
+  two MMAs with softmax between them, online-softmax rescaling, causal masking, and GQA.
+- **Appendices.** TIRx language reference, [reproducible GPU benchmarking and
+  profiling](appendix/benchmarking_gpu_kernels.md), compiler internals, and asynchronous-kernel
+  debugging.
+
+## Build the book locally
+
+The book is a [Sphinx](https://www.sphinx-doc.org/) site (Markdown/MyST + reStructuredText):
 
 ```bash
 pip install -r requirements-docs.txt
 sphinx-build -b html . _build/html
+sphinx-build -b html zh _build/html/zh
 ```
 
-### 预览
+### Preview
 
 ```bash
 python -m http.server -d _build/html 8000
 ```
 
-打开 <http://localhost:8000>。如果是在远程机器上，服务器会在那里运行，因此需要转发端口：`ssh -L 8000:localhost:8000 user@your-server`，然后在本地打开该 URL。（VS Code Remote SSH 会自动转发。）
+Open <http://localhost:8000> for English or <http://localhost:8000/zh/> for Chinese.
+On a remote machine the server runs there, so forward the
+port — `ssh -L 8000:localhost:8000 user@your-server` — then open the URL locally. (VS Code
+Remote SSH auto-forwards it.)
 
-## 运行 kernel（需要 Blackwell GPU）
+## Running the kernels (requires a Blackwell GPU)
 
-本书中的 kernel 面向 Blackwell (`sm_100a`)，因此运行它们需要 Blackwell GPU（例如 B200）、TIRx 编译器，以及带 CUDA 构建的 PyTorch。
+The kernels in this book target Blackwell (`sm_100a`), so running them needs a Blackwell GPU
+(such as a B200), the TIRx compiler, and a CUDA build of PyTorch.
 
-**1. 安装 TIRx 编译器。** 它随 Apache TVM wheel 中的 `tvm.tirx` 模块一起发布：
+**1. Install the TIRx compiler.** It ships as the `tvm.tirx` module of the Apache TVM wheel:
 
 ```bash
-pip install apache-tvm
+pip install apache-tvm==0.26.0 cuda-bindings
 ```
 
-验证：
+Verify:
 
 ```bash
 python -c "import tvm, tvm.tirx; print(tvm.__version__)"
 ```
 
-**2. 安装 PyTorch**，选择与 GPU 匹配的 CUDA 构建（用于示例输入和参考校验），见 <https://pytorch.org>。
+**2. Install PyTorch** with a CUDA build matching your GPU (used for the example inputs and the
+reference checks) — see <https://pytorch.org>.
 
-**3.（可选）参考 kernel。** 完整的 GEMM 和 Flash Attention 4 kernel 位于配套的 `tirx-kernels` 包中（从 checkout 执行 `pip install -e .`）；例如可用 `python -m tirx_kernels.test --kernel fp16_bf16_gemm` 运行。
+**3. (Optional) install the reference kernels.** Use the companion revision tested with
+Apache TVM 0.26.0:
 
-TIRx 通过 Python 源码检查来解析 kernel 源码，因此示例应放在文件或 notebook cell 中，而不是放在 `python -c` 里。
+```bash
+git clone https://github.com/mlc-ai/tirx-kernels.git
+cd tirx-kernels
+git checkout 5be39749e7dfd2c4bdae9b4d396f8ec35af07126
+pip install -e .
+```
 
-## 部署
+Run it with, e.g., `python -m tirx_kernels.test --kernel fp16_bf16_gemm`.
 
-每次 push 到 `main` 后，GitHub Actions (`.github/workflows/build_deploy.yaml`) 都会自动构建并发布到 <https://mlc.ai/modern-gpu-programming-for-mlsys/>。
+TIRx parses kernel source via Python source inspection, so examples should live in a file
+or notebook cell rather than inside `python -c`.
+
+## Deployment
+
+Every push to `main` builds both editions with GitHub Actions
+(`.github/workflows/build_deploy.yaml`), uploads the HTML artifact, and updates the
+`gh-pages` branch.
+
+To serve this repository's site, enable **Settings → Pages → Deploy from a branch**
+and select **`gh-pages` / `(root)`**. Once enabled, the site URLs are:
+
+- English: <https://decimal2.github.io/modern-gpu-programming-for-mlsys-zh/>
+- 中文：<https://decimal2.github.io/modern-gpu-programming-for-mlsys-zh/zh/>

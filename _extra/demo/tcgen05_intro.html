@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>Tensor Core</title>
@@ -43,6 +43,8 @@
 
   .info { max-width:1200px; margin:14px auto 0; text-align:center; font-size:13px; color:var(--dim); font-weight:600; }
 
+  .unit-note { max-width:1200px; margin:4px auto 12px; text-align:center; font-size:12px; color:var(--dim); font-weight:600; }
+
   .leg { gap:0; margin-top:12px; }
 </style>
 </head>
@@ -51,26 +53,26 @@
 <h1>tcgen05.mma</h1>
 
 <div class="controls">
-  <div><span class="lbl">转置 A</span>
+  <div><span class="lbl">Transpose A</span>
     <div class="bg" id="ta">
-      <button class="btn on" data-v="0">否</button>
-      <button class="btn" data-v="1">是</button>
+      <button class="btn on" data-v="0">No</button>
+      <button class="btn" data-v="1">Yes</button>
     </div>
   </div>
-  <div><span class="lbl">转置 B</span>
+  <div><span class="lbl">Transpose B</span>
     <div class="bg" id="tb">
-      <button class="btn on" data-v="0">否</button>
-      <button class="btn" data-v="1">是</button>
+      <button class="btn on" data-v="0">No</button>
+      <button class="btn" data-v="1">Yes</button>
     </div>
   </div>
 </div>
 <div class="controls">
-  <div><span class="lbl">M（输出行）</span>
+  <div><span class="lbl">M (output rows)</span>
     <div class="bg" id="mc">
       <button class="btn on" data-v="128" disabled>128</button>
     </div>
   </div>
-  <div><span class="lbl">N（输出列）</span>
+  <div><span class="lbl">N (output cols)</span>
     <div class="bg" id="nc">
       <button class="btn on" data-v="16">16</button>
       <button class="btn" data-v="32">32</button>
@@ -85,9 +87,10 @@
   </div>
 </div>
 <div class="controls">
-  <div><span class="lbl">行组</span><div class="bg" id="rg"></div></div>
-  <div><span class="lbl">列组</span><div class="bg" id="cg"></div></div>
+  <div><span class="lbl">Row group</span><div class="bg" id="rg"></div></div>
+  <div><span class="lbl">Col group</span><div class="bg" id="cg"></div></div>
 </div>
+<div class="unit-note" id="unit-note"></div>
 
 <div class="main">
   <div class="mat-box" style="border-color:#8b5cf6;">
@@ -112,17 +115,17 @@
     <h2 style="color:#c2410c">C (TMEM)</h2>
     <div class="dims" id="cd"></div>
     <div style="display:flex; align-items:flex-start; gap:4px;">
-      <div style="writing-mode:vertical-lr; transform:rotate(180deg); font-size:9px; font-weight:700; color:#f59e0b; display:flex; align-items:center; justify-content:center;">128 个 Lane (M)</div>
+      <div style="writing-mode:vertical-lr; transform:rotate(180deg); font-size:9px; font-weight:700; color:#f59e0b; display:flex; align-items:center; justify-content:center;">128 Lanes (M)</div>
       <div>
         <div class="grid" id="gc"></div>
-        <div style="text-align:center; font-size:9px; font-weight:700; color:#f59e0b; margin-top:2px;" id="col-label">列 (N) — 由 <code style="font-size:8px; border:1px solid #f59e0b; border-radius:3px; padding:0 3px;">tmem.alloc</code> 分配</div>
+        <div style="text-align:center; font-size:9px; font-weight:700; color:#f59e0b; margin-top:2px;" id="col-label">Col (N) — allocated by <code style="font-size:8px; border:1px solid #f59e0b; border-radius:3px; padding:0 3px;">tmem.alloc</code></div>
       </div>
     </div>
   </div>
 </div>
 
 <div class="anim-bar">
-  <span class="lbl">K 迭代：</span>
+  <span class="lbl">K iteration:</span>
   <div id="kbar"></div>
 </div>
 
@@ -131,12 +134,13 @@
 
 <div style="max-width:1200px; margin:10px auto 0; display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
   <div style="border:1px solid #8b5cf6; border-radius:8px; padding:8px 14px; font-family:'SF Mono','Fira Code',monospace; font-size:11px;">
-    <div style="font-weight:700; color:#5b21b6; margin-bottom:4px;">SMEM 描述符（A, B）</div>
+    <div style="font-weight:700; color:#5b21b6; margin-bottom:4px;">SMEM Descriptor (A, B)</div>
     <div style="color:#475569;">smem_desc = <span style="color:#8b5cf6;">base_addr</span> | <span style="color:#8b5cf6;">leading_byte_offset</span> | <span style="color:#8b5cf6;">stride_byte_offset</span> | <span style="color:#8b5cf6;">start_addr_off</span></div>
   </div>
   <div style="border:1px solid #059669; border-radius:8px; padding:8px 14px; font-family:'SF Mono','Fira Code',monospace; font-size:11px;">
     <div style="font-weight:700; color:#065f46; margin-bottom:4px;">tcgen05.mma PTX</div>
-    <div style="color:#475569;">tcgen05.mma.cta_group::1.kind::f16 <span style="color:#059669;">taddr</span>, <span style="color:#8b5cf6;">a_desc</span>, <span style="color:#8b5cf6;">b_desc</span>, <span style="color:#f59e0b;">idesc</span>, <span style="color:#059669;">enable</span>;</div>
+    <div style="color:#475569;">tcgen05.mma.cta_group::1.kind::f16 [<span style="color:#059669;">taddr</span>], <span style="color:#8b5cf6;">a_desc</span>, <span style="color:#8b5cf6;">b_desc</span>, <span style="color:#f59e0b;">idesc</span>,</div>
+    <div style="color:#475569; padding-left:20px;">{<span style="color:#64748b;">mask0, mask1, mask2, mask3</span>}, <span style="color:#059669;">enable</span>;</div>
   </div>
 </div>
 
@@ -187,17 +191,20 @@ function draw() {
   // Dims
   const mEnd = rOff + mBlocks - 1;
   const nEnd = cOff + nBlocks - 1;
+  document.getElementById('unit-note').textContent =
+    'Each cell represents one 16\u00d716 element block; the current C tile is ' +
+    mBlocks + '\u00d7' + nBlocks + ' cells = ' + ST.m + '\u00d7' + ST.n + ' elements';
   if (tA) {
-    document.getElementById('ad').textContent = 'K\u00d7M：K 行 ' + (ST.k < 0 ? '全部' : ST.k) + '，M 列 ' + rOff + '-' + mEnd;
+    document.getElementById('ad').textContent = 'K\u00d7M: K block ' + (ST.k < 0 ? 'all' : ST.k) + ', M blocks ' + rOff + '-' + mEnd;
   } else {
-    document.getElementById('ad').textContent = 'M\u00d7K：M 行 ' + rOff + '-' + mEnd + '，K 列 ' + (ST.k < 0 ? '全部' : ST.k);
+    document.getElementById('ad').textContent = 'M\u00d7K: M blocks ' + rOff + '-' + mEnd + ', K block ' + (ST.k < 0 ? 'all' : ST.k);
   }
   if (tB) {
-    document.getElementById('bd').textContent = 'N\u00d7K：N 行 ' + cOff + '-' + nEnd + '，K 列 ' + (ST.k < 0 ? '全部' : ST.k);
+    document.getElementById('bd').textContent = 'N\u00d7K: N blocks ' + cOff + '-' + nEnd + ', K block ' + (ST.k < 0 ? 'all' : ST.k);
   } else {
-    document.getElementById('bd').textContent = 'K\u00d7N：K 行 ' + (ST.k < 0 ? '全部' : ST.k) + '，N 列 ' + cOff + '-' + nEnd;
+    document.getElementById('bd').textContent = 'K\u00d7N: K block ' + (ST.k < 0 ? 'all' : ST.k) + ', N blocks ' + cOff + '-' + nEnd;
   }
-  document.getElementById('cd').textContent = ST.m + '\u00d7' + ST.n + ' 累加器';
+  document.getElementById('cd').textContent = ST.m + '\u00d7' + ST.n + ' accumulator';
 
   // Matrix A: 8x8 grid — highlight M-rows
   const ga = document.getElementById('ga'); ga.innerHTML = '';
@@ -248,7 +255,7 @@ function draw() {
     for (let c = 0; c < BCOUNT; c++) {
       const d = mk('div', 'cell');
       d.style.width = sz + 'px'; d.style.height = sz + 'px';
-      if (r < mBlocks && c < nBlocks) {
+      if (r >= rOff && r < rOff + mBlocks && c >= cOff && c < cOff + nBlocks) {
         d.style.background = BK[4]; d.classList.add('active');
       } else {
         d.classList.add('idle', 'dim');
@@ -289,7 +296,9 @@ function draw() {
 
   // Info
   const inf = document.getElementById('inf');
-  inf.textContent = 'K 步骤 ' + ST.k + ' / ' + totalK + '  |  A 读取 ' + mBlocks + ' 个 block，B 读取 ' + nBlocks + ' 个 block';
+  inf.textContent = 'K step ' + ST.k + ' of ' + totalK + '  |  A reads ' + mBlocks +
+    ' 16\u00d716 block' + (mBlocks > 1 ? 's' : '') + ', B reads ' + nBlocks +
+    ' 16\u00d716 block' + (nBlocks > 1 ? 's' : '');
 }
 
 function mk(t, c) { const d = document.createElement(t); if (c) d.className = c; return d; }

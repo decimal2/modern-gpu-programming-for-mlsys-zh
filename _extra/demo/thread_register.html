@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>线程 + 寄存器布局</title>
+<title>Thread + Register Layout</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -17,17 +17,17 @@
 </head>
 <body>
 
-<h1>布局：S[(8, 4, 2) : (4@laneid, 1@laneid, 1@reg)]</h1>
-<div class="sub">点击单元格查看分配</div>
+<h1>Layout: S[(8, 4, 2) : (4@laneid, 1@laneid, 1@reg)]</h1>
+<div class="sub">click cell to see assignment</div>
 
 <div class="panels" id="panels">
   <div class="panel">
-    <h2>逻辑 8×8 矩阵</h2>
+    <h2>Logical 8×8 Matrix</h2>
     <div class="nota"></div>
     <div class="grid" id="g0"></div>
   </div>
   <div class="panel">
-    <h2>线程分配</h2>
+    <h2>Thread Assignment</h2>
     <div class="nota"></div>
     <div class="grid" id="g1"></div>
     <div class="tview" id="tv"></div>
@@ -154,13 +154,13 @@ function drawThreadView() {
 function drawFormula() {
   const fb = document.getElementById('fb');
   if (!hovCell) {
-    fb.innerHTML = '<div class="ftitle">点击单元格查看线程 (laneid) 和寄存器分配</div>';
+    fb.innerHTML = '<div class="ftitle">Click a cell to see thread (laneid) and register assignment</div>';
     return;
   }
   const {r, c} = hovCell;
   const logVal = r * N + c;
   const lid = threadLane(r, c), reg = threadReg(r, c);
-  let html = `<div class="ftitle">元素 ${logVal} 位于 (row=${r}, col=${c})</div>`;
+  let html = `<div class="ftitle">Element ${logVal} at (row=${r}, col=${c})</div>`;
   html += '<div class="fcontent">';
   html += `addr = row × 4@laneid + (col // 2) × 1@laneid + (col % 2) × 1@reg<br>`;
   html += `&nbsp;&nbsp;&nbsp;&nbsp; = ${r} × 4@laneid + (${c} // 2) × 1@laneid + (${c} % 2) × 1@reg<br>`;
@@ -206,15 +206,14 @@ panels.addEventListener('click', e => {
   const cell = e.target.closest('.cell');
   if (!cell || cell.dataset.r === undefined) return;
   const r = +cell.dataset.r, c = +cell.dataset.c;
-  if (hovCell && hovCell.r === r && hovCell.c === c) return;
+  if (hovCell && hovCell.r === r && hovCell.c === c) {
+    clearHov();
+    draw();
+    return;
+  }
   clearHov();
   hovCell = { r, c };
   draw();
-});
-panels.addEventListener('mouseout', e => {
-  if (!hovCell || drawing) return;
-  const next = e.relatedTarget?.closest('.cell');
-  if (!next) { clearHov(); draw(); }
 });
 
 // Legend
@@ -241,7 +240,7 @@ function drawLegend() {
   const r2 = mk('div', 'leg-row');
   const ann = mk('div', 'li');
   ann.style.fontSize = '11px';
-  ann.textContent = '每组同色对 = 1 个线程（reg 0、reg 1） | laneid = threadIdx.x % 32';
+  ann.textContent = 'Each color pair = 1 thread (reg 0, reg 1)  |  laneid = threadIdx.x % 32';
   r2.appendChild(ann);
   lg.appendChild(r2);
 }

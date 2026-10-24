@@ -1,72 +1,124 @@
 (chap_clc)=
-# 进阶：Cluster Launch Control
+# Advanced Scheduling: Cluster Launch Control
 
-:::{admonition} 概览
+:::{admonition} Overview
 :class: overview
 
-- persistent kernel 会让固定数量的 CTA 或 CTA cluster 常驻（通常按每个 SM 大致有一个 active work owner 来定大小，但不依赖有保证的 1:1 映射），并让它们循环处理许多输出 tile，而不是为每个 tile 启动一个 CTA。
-- Cluster Launch Control 是 Blackwell 的硬件机制，允许一个常驻 cluster 在运行时请求另一个 tile。它是一条围绕两条 PTX 指令构建的硬件 work-stealing 路径：一条指令请求工作，另一条读取请求是否成功。
-- 主要收益是更好的尾部行为。当 tile 成本不均匀，或者 tile 数量不能被可用 SM 均匀整除时，提前完成的 CTA 可以拉取更多工作，而不是空闲等待。
+- A persistent kernel lets resident CTAs or CTA clusters compute multiple output tiles, reducing launch and repeated setup overhead.
+- Cluster Launch Control (CLC) lets a running CTA or cluster cancel a launch that has not started and take over its grid coordinate.
+- A CLC request completes asynchronously and returns its result through shared memory and an `mbarrier`. Workers that finish early can claim pending work instead of remaining idle.
 :::
 
-persistent GEMM 不会把 CUDA grid 视为固定的一 tile 一个 CTA 启动。相反，它启动较少数量的长生命周期 CTA 或 CTA cluster。每个 CTA 或 cluster 计算一个 tile，前进到另一个 tile，再次计算，并持续执行直到输出空间完成。这是 {ref}`chap_gemm_advanced` 中逐步构建的执行模式。
+The previous chapters focused on how one tile is computed: how A and B reach SMEM, how the Tensor Core executes MMA, and how asynchronous operations hand data off through an `mbarrier`. Once a matrix has been divided into many output tiles, the kernel faces another question: in what order should those tiles be assigned to CTAs or CTA clusters?
 
-一旦 kernel 是 persistent，主要调度问题就变得简单：CTA 或 cluster 完成当前 tile 后，下一个 tile 从哪里来？
+Suppose the output matrix contains 100 tiles. The most direct launch uses 100 CTAs: CTA 0 computes tile 0, CTA 1 computes tile 1, and so on. The GPU usually cannot run all 100 CTAs at once. It starts a subset, then launches later CTAs as running CTAs finish and release resources, until every tile has been processed.
 
-最简单的答案是静态公式。例如，kernel 可以从 CTA id 计算 tile 坐标，然后按 grid stride 前进。这很容易实现，并且当所有 tile 成本大致相同、tile 数量在 GPU 上均匀分布时效果很好。但调度是在工作实际运行前决定的。如果少数 tile 花费更久，或者最后几个 tile 分配不均，一些 SM 会提前完成自己的份额，而另一些 SM 仍在处理尾部工作。
+A conventional persistent kernel takes a different approach. It launches a fixed pool of long-lived CTAs or clusters and lets each worker compute several tiles in a loop. This can reduce CTA launch and repeated setup overhead, but it introduces a scheduling question: after a worker finishes its current tile, where does the next tile come from?
 
-Cluster Launch Control，简称 CLC，改变了这种调度模型。persistent cluster 不再预先决定整个分配，而是可以向硬件 grid scheduler 请求另一个尚未启动的 cluster 的工作。如果请求成功，当前 cluster 接管那个 cluster 坐标，并计算对应 tile。如果请求失败，则没有更多工作可 steal，loop 退出。
+Blackwell's Cluster Launch Control (CLC) answers that question. A CLC kernel still launches a grid that covers the complete output space, but a running worker can cancel a CTA or cluster launch that has not yet started and inherit its coordinate. The launch grid retains a coordinate for every task, while resident workers dynamically claim work according to when they become available.
 
-这与 thread block clusters 本身不是同一件事。Thread block clusters（一起启动的 CTA，具有 cluster-level 同步和对 distributed shared memory 的访问能力）是在 Hopper 中引入的 ({ref}`chap_background`)。CLC 是 Blackwell 增加的机制，它让这些 cluster 坐标上的调度变成动态。cluster 已经是启动单位；CLC 允许一个已经运行的 cluster 取消一个 pending launch，并继承其坐标。
+## The limits of a static persistent scheduler
 
-## 两条指令
+In this chapter, a *worker* means a CTA or cluster that is already running and can repeatedly claim tasks.
 
-Cluster Launch Control 通过两条 PTX 指令暴露。第一条指令向 grid scheduler 发送异步请求。第二条指令读取响应。
+The simplest scheduler decides every worker's tiles in advance. With 12 tiles and four workers, a grid-stride assignment might be:
 
-请求指令是 `clusterlaunchcontrol.try_cancel.async`。
+```text
+worker 0: tile 0, 4, 8
+worker 1: tile 1, 5, 9
+worker 2: tile 2, 6, 10
+worker 3: tile 3, 7, 11
+```
 
-一次 `try_cancel` 会请求 scheduler 取消某个 pending cluster 的启动，并把该 cluster 的坐标返回给调用者。响应会作为 16-byte record 写入共享内存。由于请求是异步的，该指令不会等待响应到达。相反，完成状态会通过 `mbarrier` 报告，使用与 TMA 相同的 barrier-and-phase 模型。
+This static assignment works well when all four workers can run together and the tiles cost roughly the same amount. In practice, a kernel cannot always know how many SMs will be available at launch time. Another kernel may already occupy part of the GPU. If worker 3 is delayed, workers 0, 1, and 2 may finish their three tiles before worker 3 even begins tiles `3, 7, 11`. Most workers assigned to this kernel have then exited, leaving one worker to execute a long launch tail.
 
-这是一个重要细节，因为它意味着 CLC 没有引入新的等待模型。kernel 发出请求，将它与一个 barrier 关联，稍后在读取响应前等待该 barrier。响应到达通过带 byte-count completion 的 barrier 发出信号，与其他异步硬件操作采用相同的大体风格（见 {ref}`chap_async_barriers`）。
+Tiles can also have unequal costs. Boundary handling, masks, sparse computation, or work fused around GEMM may make some tiles slower than others. A static scheduler commits to an assignment before execution begins and cannot redistribute work in response to actual completion times.
 
-barrier 触发后，kernel 使用 query 指令。
+CLC organizes the same 12 tiles differently. Its launch grid contains 12 CTAs with `blockIdx.x` values from 0 through 11, and CTA `i` is assigned tile `i`. Suppose resources initially permit only three CTAs to run and the scheduler starts CTAs 0, 1, and 2. CTAs 3 through 11 then remain pending in the launch queue.
 
-第一个 query 是 `clusterlaunchcontrol.query_cancel.is_canceled`。它返回一个 predicate，告诉 kernel 取消是否成功。true predicate 表示 scheduler 找到了一个 pending cluster launch，将其取消，并返回了它的坐标。false predicate 表示没有剩余 pending work 可取。
+Suppose CTA 0 finishes tile 0. Instead of exiting, it asks the hardware for work whose launch has not begun. If the scheduler selects CTA 3, it cancels CTA 3's launch and returns the `blockIdx` coordinate that CTA 3 would have used. CTA 0 decodes that coordinate, computes tile 3, and then asks for another task.
 
-只有当 `is_canceled` 为 true 时，kernel 才应该读取坐标。它通过 `clusterlaunchcontrol.query_cancel.get_first_ctaid` 来完成，该指令提取被取消 cluster 的 first CTA id。这个 CTA id 是一个坐标向量，通常读作 `(x, y, z)`，kernel 将其解码成接下来应该计算的输出 tile。
+The canceled CTA never started, so no register state or execution state has to move. Hardware gives CTA 0 only coordinate 3, which the kernel already uses as the task identifier for tile 3. This reassignment of a pending launch coordinate to a running worker is CLC work stealing.
 
-这个协议中没有数值型 sentinel tile id。kernel 根据 predicate 分支。如果 predicate 为 true，坐标有效。如果 predicate 为 false，work-stealing loop 完成。
+Each coordinate is therefore processed exactly once. Its CTA either launches normally, or its launch is canceled first and the coordinate is handed to an existing worker. As long as the launch queue contains a cancelable coordinate, a worker that becomes free can continue computing instead of waiting for a predetermined CTA to start.
 
-从底层看，这种形状直接来自 CLC 正在做的事情。硬件不是从软件队列中分配一个抽象任务。它是在取消一个尚未发生的 cluster launch。因此，成功响应包含真实的 cluster 坐标。失败响应只意味着 launch queue 已经耗尽。
+The example above schedules individual CTAs. When a kernel uses thread block clusters, CLC cancels one pending cluster launch at a time and hands its coordinate to a running cluster. Introduced with Hopper, a thread block cluster is a group of co-scheduled CTAs that can synchronize at cluster scope and access distributed shared memory within the cluster. Blackwell CLC dynamically schedules CTA or cluster coordinates; it is separate from the cluster execution model itself.
 
-## Work-Stealing Loop
+## One CLC request
 
-有了这两条指令，persistent scheduler 变成一个短 loop。
+Assume that a worker already owns its current tile. To request another task, one thread submits:
 
-在 loop 中任意时刻，cluster 都有一个它负责计算的 tile。在开始该 tile 之前，它会为下一个可能的 tile 发送一次 `try_cancel` 请求。该请求异步运行。当 scheduler 处理该请求时，cluster 计算当前 tile。
+```text
+clusterlaunchcontrol.try_cancel.async
+```
 
-当前 tile 完成后，cluster 等待与 `try_cancel` 响应关联的 `mbarrier`。响应准备好后，它调用 `query_cancel.is_canceled`。如果 predicate 为 true，它调用 `query_cancel.get_first_ctaid`，解码返回坐标，并将其用作下一个 tile。如果 predicate 为 false，则没有更多工作剩余，cluster 退出。
+`try_cancel` asks the grid scheduler to cancel a CTA or cluster that has not begun executing. Hardware encodes the response in a 16-byte record and writes it to shared memory. A kernel normally selects one thread to submit the request. If several threads issue the instruction, they create several cancellation requests and must provide separate response locations while accounting for every request in the barrier's arrival count and tx-count.
 
-用代码形状表示，该 loop 是：
+The request is asynchronous. The worker may continue computing its current tile after issuing the instruction, but it cannot immediately read the shared-memory response. CLC uses an `mbarrier` to report when all 16 bytes have been written. As with a TMA load, the issuing thread contributes one arrival and registers 16 bytes with the tx-count. The worker may query the response only after the corresponding barrier phase completes.
 
-1. 为一个可能的下一个 tile 发出 `try_cancel`；
-2. 在请求进行中计算当前 tile；
-3. 等待 response barrier；
-4. 查询取消是否成功；
-5. 要么用返回的坐标继续，要么退出。
+It first checks whether the cancellation succeeded:
 
-请求的放置位置让这个 loop 有价值。cluster 不会等到完成当前 tile 后才请求更多工作。它先请求，然后计算。这会让 scheduler 请求与有用工作 overlap。到当前 tile 完成时，下一个 tile 的答案通常已经可用。
+```text
+clusterlaunchcontrol.query_cancel.is_canceled
+```
 
-这与 persistent kernel 在其他地方使用异步复制和 tensor-core barrier 的基本原因相同。kernel 避免把长延迟操作直接放在关键路径上。CLC 把同样思想应用到 tile 调度：提前请求下一个工作单元，计算当前单元，然后在需要时消费调度结果。
+This query returns a predicate. A `true` result means that the scheduler canceled a pending launch. The worker can then execute:
 
-## 与 Persistent GEMM 的关系
+```text
+clusterlaunchcontrol.query_cancel.get_first_ctaid
+```
 
-{ref}`chap_gemm_advanced` 中的 persistent GEMM 在主 walkthrough 中使用静态 scheduler。静态 scheduler 更容易解释，因为下一个 tile 可以直接从 loop 状态计算出来。例如，`ClusterPersistentScheduler2D` 这样的 scheduler 可以用覆盖输出 tile 空间的 grid-stride pattern 分配 tile。
+to obtain the `(x, y, z)` coordinate of the canceled CTA, or of the first CTA in the canceled cluster. The kernel converts that coordinate into the corresponding output tile.
 
-CLC 是这种静态分配的动态替代。外层 loop 保持不变：每个常驻 cluster 反复计算一个输出 tile，然后前进到另一个 tile。改变的是下一个 tile 的来源。使用静态 scheduler 时，下一个 tile 由公式计算。使用 CLC 时，下一个 tile 由硬件 work stealing 返回。
+A `false` result means that this request did not obtain a coordinate to take over. The most common reason is that the launch queue contains no pending work, although the scheduler may also be preparing to schedule a higher-priority kernel. Once a worker observes failure, it must leave the work-request loop. PTX defines a subsequent cancellation request as undefined behavior.
 
-这种差异在 launch 尾部最重要。在静态 schedule 中，剩余工作可能分布不均。一些 SM 可能耗尽已分配 tile，而另一些 SM 仍有多个 tile 要处理。使用 CLC 时，提前完成的 cluster 会请求另一个 pending cluster 坐标。只要 launch queue 中还有工作，提前完成者就会继续拉取更多 tile。
+CLC does not use a sentinel number to represent "no task." The coordinate returned by `get_first_ctaid` is valid only when `is_canceled` returns `true`; querying the coordinate after a failed request is also undefined behavior.
 
-当 tile 成本不均匀时，这也很重要。一些 GEMM tile 可能因为边界、mask、sparsity、grouped scheduling 或围绕主矩阵乘法融合的工作而走不同路径。静态 schedule 假设在观察到这些成本之前，tile 分配已经足够好。CLC 不需要这个假设。它只在 cluster 变为可用后才分配更多工作。
+If the scheduling unit is a cluster with several CTAs, one request takes over the entire cluster. `get_first_ctaid` returns the coordinate of the cluster's first CTA. Each CTA combines that coordinate with its local block index to recover its own grid coordinate.
 
-因此在 TIRx 中，CLC 可以暴露为动态 tile scheduler。编程模型不需要改变 tile 的计算方式。tile body 仍然是静态 scheduler 使用的同一个 persistent GEMM body。scheduler 从“用公式计算我的下一个 tile 坐标”变成“向硬件请求下一个可用 cluster 坐标”。结果是同样的 persistent loop，但使用硬件驱动的工作分配，而不是固定的 launch-time schedule。
+## Overlapping the request with the current tile
+
+A worker begins with the tile identified by its own `blockIdx`. Every loop iteration then follows five steps:
+
+1. Submit `try_cancel` early to request a possible next task.
+2. Compute the current tile while the request is in flight.
+3. After the tile finishes, wait on the CLC request's `mbarrier`.
+4. Query whether cancellation succeeded.
+5. Continue with the returned coordinate on success, or exit on failure.
+
+The pseudocode below omits barrier initialization, phase updates, and the async-proxy fences required for the response buffer. It shows only the ordering between task acquisition and computation:
+
+```text
+tile = decode(blockIdx)
+
+while true:
+    async_try_cancel(result, barrier)
+    compute(tile)
+    wait(barrier)
+
+    if not is_canceled(result):
+        break
+
+    tile = decode(get_first_ctaid(result))
+```
+
+Why request the next task before computing the current tile? The grid scheduler needs time to process the request. If the worker waits until its current tile is finished, that latency falls directly between two tiles and leaves the worker idle.
+
+Issuing the request first allows scheduling to overlap the current tile's computation. By the time the tile finishes, the coordinate for the next task is often already in shared memory. TMA hides data-transfer latency behind computation; CLC uses the same asynchronous pipeline idea to hide scheduling latency.
+
+CLC writes its response to shared memory through the async proxy, while an ordinary thread queries it through the generic proxy. The `mbarrier` wait confirms that the asynchronous response write has completed. Real code must also execute the PTX-required proxy fences before submitting a new request and after reading the response. These fences order accesses to the response buffer across the async and generic proxies, preventing a later asynchronous write from racing with data that is still being read. The kernel must also manage the barrier phase and the required CTA- or cluster-wide thread synchronization.
+
+## When to use CLC
+
+A static scheduler and CLC can share exactly the same tile computation. They differ only in how the next coordinate is obtained:
+
+```text
+Static scheduling: derive the next coordinate from the worker ID and iteration
+CLC scheduling:    receive a pending CTA or cluster coordinate from hardware
+```
+
+Static scheduling has almost no task-acquisition overhead. When SM availability is stable and tile costs are similar, a static formula is often sufficient.
+
+CLC is more useful when available resources or tile costs are difficult to predict. If other kernels occupy some SMs, or if tile execution times vary, workers that finish early can claim pending coordinates and shorten the period when only a few workers remain active at the launch tail.
+
+In TIRx, CLC can be wrapped in a dynamic tile scheduler. The GEMM mainloop and epilogue receive only the current tile coordinate; they do not need to know whether it came from a static formula or a CLC response. The computation stays unchanged while the scheduler that supplies the next coordinate is replaced.

@@ -1,76 +1,160 @@
 (chap_tmem)=
-# 特殊内存：TMEM
+# Tensor Memory (TMEM)
 
-:::{admonition} 概览
+:::{admonition} Overview
 :class: overview
 
-- TMEM 是 Blackwell 专有、由 `tcgen05` 使用的内存空间。它是每个 SM 上的二维 scratchpad，包含 128 个 Lane 行和最多 512 个 Col 列。
-- `tcgen05.mma` 将其累加器写入 TMEM。Block-scaled MMA 也使用 TMEM 保存 scale factors。
-- TMEM 由 Lane 和 Col 寻址。在 TIRx 布局记法中，这两个硬件轴写作 `TLane` 和 `TCol`。
-- TMEM 不像寄存器那样分配。kernel 必须以 32 列为单位显式分配和释放它。
-- 普通共享内存 load 和 store 无法访问 TMEM。数据通过专用的异步 `tcgen05` 指令在 TMEM、寄存器和共享内存之间移动。
+- TMEM is a two-dimensional address space with Lane and Column coordinates, allocated dynamically along the Column dimension. `tcgen05.alloc` reserves space, `tcgen05.dealloc` releases it, and `tcgen05.relinquish_alloc_permit` gives up the right to make further allocations.
+- `tcgen05.ld` and `tcgen05.st` are warp-collective instructions. A warp's ID within its warpgroup determines which 32 TMEM Lane positions it can access, while `.shape` and `.num` determine how much data moves and how many registers each thread uses.
+- TMEM loads and stores are asynchronous. Execute `tcgen05.wait::ld` before using registers produced by a load, and `tcgen05.wait::st` before reusing TMEM locations touched by a store.
 :::
 
-在 Hopper 以及更早的 GPU 上，Tensor Core ({ref}`chap_tensor_cores`) 累加器位于寄存器中。这个模型很容易推理。MMA 指令产生一个寄存器 fragment，kernel 在计算阶段保持该 fragment 存活，epilogue 稍后读取它、转换它并存储结果。
+Earlier chapters introduced TMEM from several directions. {ref}`Data Layout and Its Notation <chap_data_layout>` explained the `TLane` and `TCol` axes and two-dimensional layouts. {ref}`Tensor Core Operand Layouts Across GPU Generations <chap_layout_generations>` traced the accumulator and scale-factor data paths. {ref}`Blackwell Tensor Core <chap_tensor_cores>` then showed how `tcgen05.mma` maps its result into TMEM.
 
-问题在于寄存器压力。寄存器是固定的 per-thread 资源。随着 MMA tile 变大，累加器 fragment 也会变大。到某个点后，累加器会挤占线程需要保存的其他值。更大的 tile 有利于 Tensor Core 吞吐，但把整个累加器保存在寄存器中会让这些更大 tile 更难使用。
+We begin by recalling TMEM's physical structure. PTX calls its two address coordinates Lane and Column; in TIRx layout notation, the corresponding axes are `TLane` and `TCol`. A TMEM Lane is an address coordinate, not a thread's lane ID.
 
-Blackwell 改变了数据路径的这一部分。`tcgen05` 的累加器不必在整个计算阶段都留在寄存器中。相反，`tcgen05.mma` 会把累加器写入 Tensor Memory，或 TMEM。TMEM 是早期 NVIDIA GPU 没有的内存空间。它是 SM 上的二维 scratchpad，形状为 128 个 Lane 行乘最多 512 个 Col 列，并且作用域限定到使用它的 CTA。
+Each CTA has 128 positions along the Lane dimension and up to 512 positions along the Column dimension. Every `(Lane, Column)` cell is 32 bits. Allocating TMEM means reserving a range along the Column dimension, and every allocated column contains all 128 Lane positions.
 
-这个额外的内存空间让 Blackwell 能支持更大的 Tensor Core tile，而不必强制把整个累加器放入 per-thread 寄存器。但 TMEM 不像寄存器那样自动。编译器不会简单地把它当作普通寄存器存储分配出去。kernel 必须分配 TMEM，用正确的布局寻址，用正确的指令移入移出数据，并在 CTA 完成后释放它。
+![TMEM is a two-dimensional address space with 128 Lane positions and up to 512 Column positions](../img/tmem_grid.png)
 
-## 二维地址空间
+This chapter focuses on the two remaining practical questions: how a kernel allocates and releases TMEM, and how its warps access that storage with `tcgen05.ld` and `tcgen05.st`.
 
-TMEM 不是扁平字节数组。它是二维地址空间。硬件把两个坐标命名为 Lane 和 Col。它有 128 个 Lane 行和最多 512 个 Col 列。每个 Col 是一个 32-bit 列。
+## The TMEM Allocation Lifecycle
 
-这个形状很重要，因为 `tcgen05.mma` 会使用这种二维结构把累加器写入 TMEM。TMEM 位置由 Lane 坐标和 Col 坐标描述，而不是由单个类似共享内存的字节偏移描述。
+TMEM is allocated dynamically. `tcgen05.alloc` reserves space along the Column dimension, with legal `n_cols` values of 32, 64, 128, 256, or 512. Allocating one column reserves all 128 Lane positions in that column.
 
-当 kernel 在 TIRx 中声明 TMEM buffer 时，它会为该 buffer 给出覆盖这两个硬件坐标的布局。在布局记法中 ({ref}`chap_data_layout`)，我们把 TMEM Lane 轴写作 `TLane`，把 TMEM Col 轴写作 `TCol`。这些名称并不是要替代官方硬件术语。它们是布局轴名称，用于在 DSL 中显式表达 TMEM 维度。
+The following pattern appears in later TIRx kernels:
 
-例如，一个累加器 tile 可以写成：
+```python
+pool = T.SMEMPool()
+tmem_addr = pool.alloc((1,), "uint32")
+pool.commit()
 
-```text
-S[(128, N) : (1@TLane, 1@TCol)]
+if warp_id == 0:
+    T.ptx.tcgen05.alloc(
+        T.address_of(tmem_addr), n_cols=256, cta_group=1
+    )
 ```
 
-这表示该 tile 沿硬件 Lane 维度有 128 行，沿硬件 Col 维度有 `N` 列。在布局记法中，这两个维度表现为 `TLane` 和 `TCol`。该布局是直接的：相邻行沿 `TLane` 移动，相邻列沿 `TCol` 移动。下图展示了这个网格，其中硬件 Lane 沿 128 行向下，硬件 Col 横跨列方向。
+`tmem_addr` is a 32-bit slot in SMEM. When `tcgen05.alloc` succeeds, it writes the base address of the allocated TMEM region into this slot. The instruction may wait for free TMEM columns, so it is a blocking instruction.
 
-![作为二维网格的 TMEM：TLane 行 × TCol 列](../img/tmem_grid.png)
+Here `warp_id == 0` selects all of warp 0. `tcgen05.alloc` is warp-collective: all 32 threads in that warp must execute it with the same `n_cols`. Do not add a `lane_id == 0` condition and turn it into a single-thread operation. Before other warps read `tmem_addr`, the kernel must also use the appropriate fence and CTA synchronization to make the allocation result visible throughout the CTA.
 
-核心点是 TMEM 是 tile 布局故事的一部分。它不只是 Tensor Core 的隐藏后备存储。kernel 必须命名这块内存，从中分配列，并使用与 `tcgen05` 指令读写方式匹配的布局。
+Once the base address is available, TIRx can declare a TMEM buffer over the allocated region:
 
-## 分配
+```python
+tmem = T.decl_buffer(
+    (128, 256),
+    "float32",
+    scope="tmem",
+    allocated_addr=tmem_addr[0],
+    layout=TileLayout(
+        S[(128, 256) : (1@TLane, 1@TCol)]
+    ),
+)
+```
 
-kernel 在使用 TMEM 前，必须先在其中保留空间。这与寄存器不同。寄存器由编译器分配。TMEM 由 kernel 显式分配。
+`allocated_addr` binds the buffer to the address returned by `tcgen05.alloc`. The layout maps logical coordinate `(m,n)` to TMEM `TLane` and `TCol`. Later code can refer to the logical element as `tmem[m,n]`, while the layout handles the hardware coordinates.
 
-分配按 CTA 进行。CTA 中的一个 warp 请求一段 TMEM 列范围。请求以 32 列为单位发出，请求列数会按硬件分配规则向上取整。分配完成后，CTA 会收到一个 base TMEM address。后续 `tcgen05` 指令使用该 base address 访问保留区域。
+### Allocation-Size Restrictions
 
-把 TMEM 看作有预算的 CTA 资源会很有用，很像共享内存。CTA 拥有自己分配到的 TMEM 列。kernel 决定累加器、scale factors 或临时暂存需要多少列。CTA 完成后，它必须释放这次分配。
+If one CTA performs several allocations in program order, a later allocation cannot request more columns than an earlier one. For example:
 
-这使 TMEM 成为 kernel 资源规划的一部分。更大的累加器 tile 可能提高 Tensor Core 吞吐，但会消耗更多 TMEM 列。Block-scaled MMA 可能需要额外 TMEM 空间来保存 scale factors。kernel 必须让这些用途适配可用 TMEM 预算，就像它必须让共享内存缓冲区适配 SMEM 预算一样。
+```text
+256 columns -> 128 columns   valid
+128 columns -> 256 columns   invalid
+```
 
-## 读写 TMEM
+The kernel must therefore determine its largest TMEM requirement when it designs the allocation sequence rather than expanding the allocation later.
 
-普通 `ld.shared` 和 `st.shared` 指令无法访问 TMEM。TMEM 是独立地址空间，因此数据通过专用 `tcgen05` 指令移动。
+When the storage is no longer needed, the kernel performs two operations:
 
-有三条主要路径。
+```python
+if warp_id == 0:
+    T.ptx.tcgen05.relinquish_alloc_permit(cta_group=1)
+    T.ptx.tcgen05.dealloc(tmem_addr[0], n_cols=256, cta_group=1)
+```
 
-第一条路径是 `tcgen05.ld`，它把数据从 TMEM 加载到寄存器。这是 epilogue 在 MMA 阶段之后使用的路径。累加器已经在 TMEM 中产生，但 epilogue 通常需要寄存器 fragment，以便 cast、应用逐元素操作并存储最终结果。
+`tcgen05.relinquish_alloc_permit` first declares that the CTA will make no further TMEM allocations; after it executes, the CTA cannot call `tcgen05.alloc` again. `tcgen05.dealloc` then releases the allocated columns. Every TMEM allocation must be explicitly released before the kernel exits. Before cleanup begins, the kernel must ensure that asynchronous MMA, load, store, and other operations touching TMEM have completed.
 
-在 DSL 层面，一次 TMEM load 分布在一个 warpgroup 上。它降低为四个 warp 级 `tcgen05.ld` 操作，每个 warp 一个。每个 warp 处理 128 个 TMEM Lane 行中的 32 个，因此四个 warp 合起来覆盖完整 Lane 维度。在布局记法中，这个完整维度就是 `TLane` 轴。
+### Allocation with `cta_group::2`
 
-指令本身来自一个 load 形状族，例如 `.16x64b`、`.16x128b`、`.16x256b`、`.32x32b` 和 `.16x32bx2`，repeat factor 从 `.x1` 到 `.x128`。所选形状决定读取多少 TMEM 列，以及每个线程接收多少寄存器。
+`cta_group::1` involves only the current CTA, so one warp in that CTA performs the allocation and deallocation. With `cta_group::2`, one warp on each side of the CTA pair must execute the same `tcgen05.alloc` or `tcgen05.dealloc`; the side that arrives first may wait for its peer.
 
-重要结果是寄存器 fragment 布局。对于常见 epilogue 路径，lane `l` 接收来自 TMEM 行 `l / 4` 和两列的值。这会产生与早期代际从 MMA 直接暴露出的 per-lane 累加器 fragment 同类的布局 ({ref}`chap_layout_generations`)。这种连续性很重要。它意味着即使累加器在计算阶段位于 TMEM 中，Blackwell epilogue 仍可复用已经用于 Ampere `mma` 或 Hopper `wgmma` 的寄存器级 cast 和 store 结构。
+The peer CTA must therefore have launched and eventually participate in these collective operations. Within one kernel, all `tcgen05` instructions carrying a `cta_group` qualifier must also use the same value. A kernel cannot allocate TMEM with `cta_group::2` and then access it with `cta_group::1` forms of `tcgen05.mma` or `tcgen05.commit`.
 
-![tcgen05.ld / st 在 m8n8 fragment 中把 TMEM 累加器移动到寄存器或从寄存器移回 TMEM（lane l → row l/4，两列）](../img/tcgen05_ldst.svg)
+## Which TMEM Lanes Each Warp Can Access
 
-第二条路径是 `tcgen05.st`，它把数据从寄存器存回 TMEM。这是 `tcgen05.ld` 的反方向。当线程已经持有一个寄存器 fragment 并需要把它放入 TMEM 时，会使用这条路径。例如，一些操作数或中间值可能先通过寄存器暂存，再写入 TMEM 供后续 `tcgen05` 操作使用。
+TMEM belongs to the CTA, but `tcgen05.ld` and `tcgen05.st` do not give every warp access to all 128 Lane positions. The four warps in a warpgroup each access a fixed window of 32 TMEM Lane positions:
 
-第三条路径是 `tcgen05.cp`，它把数据从共享内存复制到 TMEM。这是一条批量复制路径，常用于 block-scaled MMA 中的 scale factors。在这种情况下，TMA 或普通线程代码先在共享内存中准备 scale 数据，`tcgen05.cp` 再把它移动到 Tensor Core 期望的 TMEM 布局中。
+| Warp ID within the warpgroup | Accessible TMEM Lane positions |
+| --- | --- |
+| 0 | 0-31 |
+| 1 | 32-63 |
+| 2 | 64-95 |
+| 3 | 96-127 |
 
-这三条路径都是异步的。`tcgen05.ld`、`tcgen05.st` 或 `tcgen05.cp` 指令都可能在数据移动完成前返回。因此，kernel 必须在消费结果或复用存储前使用正确的完成机制 ({ref}`chap_async_barriers`)。
+All four warps can access every TMEM column; only their Lane windows differ. Reading an accumulator that spans all 128 Lane positions therefore requires four warp-level accesses, one for each window. This is the concrete meaning of the "warpgroup reads TMEM" shorthand used in earlier chapters.
 
-等待路径取决于指令。`tcgen05.ld` 通过 `tcgen05.wait::ld` 完成。`tcgen05.st` 通过 `tcgen05.wait::st` 完成。`tcgen05.cp` 和 `tcgen05.mma` 一样，通过 commit group 和 `mbarrier` 完成。如果数据从一组线程交给另一组线程，kernel 可能还需要 fence，使接收线程按预期顺序看到已完成的写入。
+## How `tcgen05.ld` and `tcgen05.st` Move Data
 
-TMEM 位于 Blackwell Tensor Core 数据路径的中间。TMA 将操作数暂存到共享内存中。`tcgen05.mma` 读取操作数并累加到 TMEM。对于 block-scaled MMA，scale factors 也可以暂存到 TMEM。计算阶段之后，`tcgen05.ld` 把累加器带回寄存器，epilogue 转换并存储最终输出。
+`tcgen05.ld` loads data from TMEM into registers, and `tcgen05.st` moves it in the opposite direction. Both are warp-collective instructions: every thread in the warp executes the same instruction and supplies the same TMEM address operand, `[taddr]`. The hardware uses each thread's lane ID to distribute the access among its registers, or to place those registers back into the corresponding TMEM cells.
+
+The following figure uses an m8n8-style register fragment to illustrate both directions. This is only one local mapping supported by `tcgen05.ld/st`; the actual data movement depends on `.shape`, `.num`, and the optional `.pack::16b` or `.unpack::16b` qualifier.
+
+![`tcgen05.ld` loads TMEM data into a register fragment, and `tcgen05.st` writes it back in the opposite direction](../img/tcgen05_ldst.svg)
+
+### Shape and Repeat Factor
+
+The amount of data moved by one load or store comes from `.shape` and `.num`. `.shape` specifies how many TMEM lanes participate and the base amount of data taken from each lane. `.num` repeats that amount. For example:
+
+```text
+tcgen05.ld.sync.aligned.16x128b.x4.b32
+    {r0, r1, r2, r3, r4, r5, r6, r7}, [taddr]
+```
+
+The next figure expands this instruction from left to right. Each horizontal row on the left is one TMEM lane. The four blue groups in a row correspond to the four repetitions selected by `.x4`. Each group contains four cells, representing the 128 bits in `.16x128b`; one small cell is one 32-bit TMEM cell.
+
+![Each TMEM lane contains four 128-bit groups, and every thread receives eight 32-bit registers](../img/tcgen05_ldst_lane_register_volume_en.svg)
+
+The left side therefore contains
+
+```text
+16 lanes × 4 groups/lane × 4 cells/group
+    = 256 32-bit TMEM cells
+```
+
+The 32 boxes on the right represent the 32 threads in the warp. The `r0-r7` inside each box are that thread's own eight 32-bit registers. `tcgen05.ld` distributes the 256 cells among those registers, giving each thread
+
+```text
+256 cells / 32 threads = 8 32-bit registers/thread
+```
+
+`tcgen05.st` moves the same amount of data in the opposite direction. The figure counts data volume only; the instruction's fragment mapping still determines which TMEM cell corresponds to which register slot in which thread.
+
+Changing `.x4` to `.x1` leaves only one 128-bit group in each lane. The instruction then moves `16 × 1 × 4 = 64` cells, which gives each of the 32 threads two 32-bit registers.
+
+| Instruction form | Data per lane | Registers per thread |
+| --- | ---: | ---: |
+| `.16x128b.x1` | 128 bits | 2 |
+| `.16x128b.x2` | 256 bits | 4 |
+| `.16x128b.x4` | 512 bits | 8 |
+| `.16x128b.x8` | 1024 bits | 16 |
+
+This data-movement shape is different from the `M × N × K` instruction shape of MMA. The MMA shape gives the logical dimensions of the matrix multiplication. Here, `.shape` describes the hardware movement between TMEM and registers. The register fragments in {ref}`Tensor Core Operand Layouts Across GPU Generations <chap_layout_generations>` explain how those registers map back to logical matrix elements.
+
+### Packing and Unpacking 16-Bit Data
+
+Each TMEM cell and each register operand of `tcgen05.ld/st` is 32 bits, but a kernel may manipulate 16-bit pieces of data. On `tcgen05.ld`, `.pack::16b` combines two 16-bit pieces from adjacent TMEM columns into one 32-bit register. On `tcgen05.st`, `.unpack::16b` splits one 32-bit register into two 16-bit pieces and writes them to adjacent TMEM columns.
+
+Packing and unpacking change only how data is organized while moving between TMEM and registers. They do not change the allocation unit: TMEM is still allocated along the Column dimension, and every allocated column still contains all 128 Lane positions.
+
+### Waiting for Asynchronous Loads and Stores
+
+`tcgen05.ld` and `tcgen05.st` are asynchronous. After a load, execute `tcgen05.wait::ld` before using the destination registers. After a store, use `tcgen05.wait::st` before relying on the write being complete. Each wait covers all earlier `tcgen05.ld` or `tcgen05.st` operations issued by the current thread, respectively.
+
+If another thread or warp will consume the data, waiting for the asynchronous operation is not enough by itself. The kernel also needs thread synchronization and the appropriate `tcgen05.fence` to establish ordering across threads.
+
+The SMEM-to-TMEM instruction `tcgen05.cp` uses a different set of shapes and a different completion mechanism. Its role in moving scale factors for block-scaled MMA was covered in {ref}`Tensor Core Operand Layouts Across GPU Generations <chap_layout_generations>` and {ref}`Blackwell Tensor Core <chap_tensor_cores>`, so we will not repeat it here.
+
+When reading a kernel that uses TMEM, check four things in order: how many columns it allocates and releases, which Lane window the current warp may access, how many registers the `.shape` and `.num` of each `ld/st` produce, and whether the corresponding asynchronous operation has completed. Together, these checks connect TMEM's resource lifetime, data layout, and synchronization protocol.

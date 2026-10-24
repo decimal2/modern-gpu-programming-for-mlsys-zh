@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TIRx：作用域、布局、派发</title>
+<title>TIRx: Scope, Layout, Dispatch</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -44,13 +44,13 @@
 </style>
 </head>
 <body>
-<h1>TIRx：作用域、布局、派发</h1>
-<div class="sub">点击一个设计元素，查看它控制的 single-MMA GEMM 代码行</div>
+<h1>TIRx: Scope, Layout, Dispatch</h1>
+<div class="sub">click a design element to see the lines of the single-MMA GEMM it controls</div>
 
 <div class="knobs">
-  <button class="knob" data-k="scope">作用域</button>
-  <button class="knob" data-k="layout">布局</button>
-  <button class="knob" data-k="dispatch">派发</button>
+  <button class="knob" data-k="scope">Scope</button>
+  <button class="knob" data-k="layout">Layout</button>
+  <button class="knob" data-k="dispatch">Dispatch</button>
 </div>
 
 <div class="code" id="code"></div>
@@ -63,42 +63,45 @@
     ["from tvm.script import tirx as T", null],
     ["from tvm.script.tirx import tile as Tx", null],
     ["from tvm.tirx.layout import TileLayout, S, TLane, TCol", null],
-    ["from tvm.tirx.cuda.operator.tile_primitive.tma_utils import tma_shared_layout, SwizzleMode", null],
+    ["from tvm.backend.cuda.tile_primitive.tma_utils import mma_shared_layout, SwizzleMode", null],
     ["", null],
-    ["A_layout = tma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))  ## 经 swizzle 的 SMEM layout", "layout"],
-    ["B_layout = tma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))", "layout"],
+    ["A_layout = mma_shared_layout(a_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_M, BLK_K))  ## swizzled SMEM layout", "layout"],
+    ["B_layout = mma_shared_layout(b_type, SwizzleMode.SWIZZLE_128B_ATOM, (BLK_N, BLK_K))", "layout"],
     ["", null],
     ["@T.prim_func", null],
     ["def kernel(A, B, D):", null],
     ["    T.device_entry()", null],
-    ["    warp_id = T.warp_id_in_wg([4])      ## thread/lane id（不是作用域）", null],
+    ["    warp_id = T.warp_id_in_wg([4])      ## thread/lane id (not scope)", null],
     ["    lane_id = T.lane_id([32])", null],
     ["", null],
     ["    Asmem = pool.alloc((BLK_M, BLK_K), a_type, layout=A_layout)   ## A in SMEM", "layout"],
     ["    Bsmem = pool.alloc((BLK_N, BLK_K), b_type, layout=B_layout)   ## B in SMEM", "layout"],
-    ["    tmem = T.decl_buffer((128, 512), \"float32\", scope=\"tmem\",     ## TMEM 中的累加器", "layout"],
+    ["    tmem = T.decl_buffer((128, 512), \"float32\", scope=\"tmem\",     ## accumulator in TMEM", "layout"],
+    ["                         allocated_addr=tmem_addr[0],", "layout"],
     ["                         layout=TileLayout(S[(128, 512) : (1@TLane, 1@TCol)]))", "layout"],
     ["", null],
-    ["    Tx.cta.copy(Asmem[:, :], A[m0:m0+BLK_M, :])   ## 全部 128 个线程协作", "scope"],
-    ["    Tx.cta.copy(Bsmem[:, :], B[n0:n0+BLK_N, :])", "scope"],
+    ["    Tx.cta.copy(Asmem[:, :], A[m_st:m_st+BLK_M, :])   ## all 128 threads cooperate", "scope"],
+    ["    Tx.cta.copy(Bsmem[:, :], B[n_st:n_st+BLK_N, :])", "scope"],
     ["    T.cuda.cta_sync()", null],
     ["", null],
-    ["    if warp_id == 0:                     ## 一个被选出的线程", "scope"],
-    ["        if T.ptx.elect_sync():           ## 发出 MMA", "scope"],
+    ["    if warp_id == 0:                     ## one elected thread", "scope"],
+    ["        if T.ptx.elect_sync():           ## issues the MMA", "scope"],
     ["            Tx.gemm_async(tmem[:, :BLK_N], Asmem[:, :], Bsmem[:, :],", null],
     ["                          accum=False,", null],
-    ["                          dispatch=\"tcgen05\")   ## Blackwell Tensor Core 路径", "dispatch"],
-    ["    T.ptx.mbarrier.try_wait(mma_bar, phase)", null],
+    ["                          dispatch=\"tcgen05\")   ## Blackwell Tensor Core path", "dispatch"],
+    ["            T.ptx.tcgen05.commit(mma_bar.ptr_to([0]), cta_group=1)", null],
+    ["    T.ptx.mbarrier.try_wait(mma_bar.ptr_to([0]), phase_mma)", null],
     ["", null],
-    ["    Tx.wg.copy_async(Dreg_wg[:, :], tmem[:, :BLK_N])   ## warpgroup 读取 TMEM", "scope"],
+    ["    Tx.wg.copy_async(Dreg_wg[:, :], tmem[:, :BLK_N])   ## warpgroup reads TMEM", "scope"],
+    ["    T.ptx.tcgen05.wait.ld()", null],
     ["    Tx.cast(Dreg_f16[:], Dreg[:])", null],
-    ["    Tx.copy(D[m_thr, n0:n0+BLK_N], Dreg_f16[:])", null]
+    ["    Tx.copy(D[m_thr, n_st:n_st+BLK_N], Dreg_f16[:])", null]
   ];
   var EXPL = {
-    scope:    "<b>作用域 — 哪些线程运行每个操作。</b>操作会命名运行它们的线程组：<code>Tx.cta.copy</code> 使用 CTA 的全部 128 个线程；MMA 收窄到<em>一个被选出的线程</em>（<code>elect_sync</code>），因为 <code>tcgen05.mma</code> 是单指令协作操作；<code>Tx.wg.copy_async</code> 用完整的 128 线程 warpgroup 读回累加器。",
-    layout:   "<b>布局 — 每个 tile 放在哪里。</b>每个操作数都有显式放置方式：A 和 B 进入 SMEM，并使用 Tensor Core 要求的 swizzled <code>tma_shared_layout</code>；累加器位于 TMEM 中，用基于 <code>TLane</code>/<code>TCol</code> 的 <code>TileLayout</code> 声明。MMA 读取这些 layout，以了解 tile 的物理排列。",
-    dispatch: "<b>派发 — 操作运行在哪条硬件路径上。</b>当存在多个 lowering 时，<code>dispatch=\"tcgen05\"</code> 选择 Blackwell Tensor Core，因此 tile MMA 会 lower 到写入 TMEM 的 <code>tcgen05.mma</code>。可以替换路径（或替换为 TMA copy），而无需改动作用域或布局。",
-    none:     "这个 single-MMA GEMM 的每一行都对应 TIRx 三个设计元素之一的选择。点击<b>作用域</b>、<b>布局</b>或<b>派发</b>，突出显示它控制的代码行。"
+    scope:    "<b>Scope — which threads run each operation.</b> Operations name the group of threads that runs them: <code>Tx.cta.copy</code> uses all 128 threads of the CTA, the MMA is narrowed to <em>one elected thread</em> (<code>elect_sync</code>) because <code>tcgen05.mma</code> is a single-instruction cooperative op, and <code>Tx.wg.copy_async</code> reads the accumulator back with the full 128-thread warpgroup.",
+    layout:   "<b>Layout — where each tile lives.</b> Every operand carries an explicit placement: A and B go into SMEM under a swizzled <code>mma_shared_layout</code> the Tensor Core requires, and the accumulator lives in TMEM, declared with a <code>TileLayout</code> over <code>TLane</code>/<code>TCol</code>. The MMA reads these layouts to know how the tiles are physically arranged.",
+    dispatch: "<b>Dispatch — which hardware path runs the op.</b> When more than one lowering exists, <code>dispatch=\"tcgen05\"</code> selects the Blackwell Tensor Core, so the tile MMA lowers to <code>tcgen05.mma</code> writing TMEM. A dispatch is valid only when that implementation supports the operation's scope and operand layouts; changing a copy to TMA also requires a single-thread issuer and TMA-compatible layouts.",
+    none:     "Each line of this single-MMA GEMM is a choice along one of TIRx's three design elements. Click <b>Scope</b>, <b>Layout</b>, or <b>Dispatch</b> to spotlight the lines it controls."
   };
 
   // --- tiny Python highlighter (keywords / strings / decorators / numbers) ---

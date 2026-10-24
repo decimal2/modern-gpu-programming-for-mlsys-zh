@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Phase 跟踪</title>
+<title>Phase Tracking</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
-  body { padding: 24px 28px; max-width: 1200px; margin: 0 auto; }
+  body { padding: 24px 28px; max-width: 1200px; min-height: 468px; margin: 0 auto; }
 
   .phase-row {
     display: flex; align-items: center; justify-content: center;
@@ -96,47 +96,47 @@
 </style>
 </head>
 <body>
-  <h1>Phase 跟踪</h1>
-  <p class="sub">Barrier 通过在 phase 0 ↔ 1 之间翻转来跨迭代复用</p>
+  <h1>Phase Tracking</h1>
+  <p class="sub">Barriers reuse across iterations by flipping phase 0 ↔ 1</p>
 
   <div class="anim-controls">
-    <button class="anim-btn" id="btnPlay">▶ 动画</button>
+    <button class="anim-btn" id="btnPlay">▶ Animate</button>
     <span class="anim-label" id="animLabel"></span>
   </div>
 
   <div class="phase-row" id="phaseRow">
-    <div class="phase-block ph0" data-iter="0"><div class="iter-label">phase = 0</div>迭代 0</div>
-    <div class="phase-block ph1" data-iter="1"><div class="iter-label">phase = 1</div>迭代 1</div>
-    <div class="phase-block ph0" data-iter="2"><div class="iter-label">phase = 0</div>迭代 2</div>
-    <div class="phase-block ph1" data-iter="3"><div class="iter-label">phase = 1</div>迭代 3</div>
-    <div class="phase-block ph0" data-iter="4"><div class="iter-label">phase = 0</div>迭代 4</div>
-    <div class="phase-block ph1" data-iter="5"><div class="iter-label">phase = 1</div>迭代 5</div>
-    <div class="phase-block ph0" data-iter="6"><div class="iter-label">phase = 0</div>迭代 6</div>
-    <div class="phase-block ph1" data-iter="7"><div class="iter-label">phase = 1</div>迭代 7</div>
+    <div class="phase-block ph0" data-iter="0"><div class="iter-label">phase = 0</div>Iter 0</div>
+    <div class="phase-block ph1" data-iter="1"><div class="iter-label">phase = 1</div>Iter 1</div>
+    <div class="phase-block ph0" data-iter="2"><div class="iter-label">phase = 0</div>Iter 2</div>
+    <div class="phase-block ph1" data-iter="3"><div class="iter-label">phase = 1</div>Iter 3</div>
+    <div class="phase-block ph0" data-iter="4"><div class="iter-label">phase = 0</div>Iter 4</div>
+    <div class="phase-block ph1" data-iter="5"><div class="iter-label">phase = 1</div>Iter 5</div>
+    <div class="phase-block ph0" data-iter="6"><div class="iter-label">phase = 0</div>Iter 6</div>
+    <div class="phase-block ph1" data-iter="7"><div class="iter-label">phase = 1</div>Iter 7</div>
   </div>
 
   <div class="explain-grid">
     <div class="explain-card">
-      <h3 style="color:#3b82f6;">工作方式</h3>
+      <h3 style="color:#3b82f6;">How It Works</h3>
       <div class="ec-body">
-        每个 barrier 都有一个 <strong>phase bit</strong>（0 或 1）。所有预期到达完成后，barrier 翻转 phase 并复位，准备进入下一次迭代。不需要重新初始化。
+        Each barrier has a <strong>phase bit</strong> (0 or 1). After all expected arrivals and tracked asynchronous transfers complete, the barrier advances to the next phase and resets — ready for the next iteration. No reinitialization is needed.
         <div class="sequence">
-          <div class="seq-step"><div class="seq-num blue">1</div> 生产者到达 barrier（phase 0）</div>
-          <div class="seq-step"><div class="seq-num green">2</div> 消费者调用 <code>try_wait(phase=0)</code> &mdash; 解除阻塞</div>
-          <div class="seq-step"><div class="seq-num amber">3</div> Barrier 翻转到 phase 1，<code>phase ^= 1</code></div>
+          <div class="seq-step"><div class="seq-num blue">1</div> Producer reports the arrival and expected transfer bytes (phase 0)</div>
+          <div class="seq-step"><div class="seq-num green">2</div> Arrivals and transfers finish; the barrier advances to phase 1</div>
+          <div class="seq-step"><div class="seq-num amber">3</div> <code>try_wait(phase=0)</code> returns; the kernel updates its local parity</div>
         </div>
       </div>
     </div>
 
     <div class="explain-card">
-      <h3 style="color:#f59e0b;">为什么需要 Phase 跟踪？</h3>
+      <h3 style="color:#f59e0b;">Why Phase Tracking?</h3>
       <div class="ec-body">
-        在流水线 kernel 中，barrier 会在 K-loop 的每次迭代中复用。Phase 跟踪解决的问题是：<strong>“这个 barrier 是为迭代 <em>i</em> 触发的，还是为迭代 <em>i-1</em> 触发的？”</strong>
+        In a pipelined kernel, barriers are reused every iteration of the K-loop. Phase tracking solves the problem of <strong>"did this barrier fire for iteration <em>i</em> or iteration <em>i-1</em>?"</strong>
         <div style="margin-top:8px;padding:8px 10px;background:#fffbeb;border-radius:6px;font-family:'SF Mono','Fira Code',monospace;font-size:11px;line-height:1.6;">
           phase_tma = 0<br>
           for k in range(K):<br>
           &nbsp;&nbsp;try_wait(tma_bar, <strong>phase_tma</strong>)<br>
-          &nbsp;&nbsp;phase_tma ^= 1 &nbsp;# 翻转
+          &nbsp;&nbsp;phase_tma ^= 1 &nbsp;# flip
         </div>
       </div>
     </div>
@@ -161,14 +161,14 @@
     if (s >= 0 && s < blocks.length) {
       blocks[s].classList.add('active');
       var ph = s % 2;
-      label.textContent = '迭代 ' + s + '  |  phase = ' + ph;
+      label.textContent = 'Iteration ' + s + '  |  phase = ' + ph;
     }
   }
 
   function play() {
     stop();
     step = -1;
-    btn.textContent = '⏸ 暂停';
+    btn.textContent = '⏸ Pause';
     btn.classList.add('active');
     timer = setInterval(function() {
       step++;
@@ -180,7 +180,7 @@
   function stop() {
     clearInterval(timer);
     timer = null;
-    btn.textContent = '▶ 动画';
+    btn.textContent = '▶ Animate';
     btn.classList.remove('active');
   }
 

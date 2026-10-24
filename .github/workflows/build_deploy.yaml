@@ -1,4 +1,4 @@
-# 构建 Sphinx 图书并部署到 GitHub Pages。
+# Build the Sphinx book and deploy it to GitHub Pages.
 name: Build and Deploy
 
 on:
@@ -8,7 +8,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# peaceiris 使用 GITHUB_TOKEN 将构建后的站点推送到 gh-pages 分支。
+# peaceiris pushes the built site to the gh-pages branch with GITHUB_TOKEN.
 permissions:
   contents: write
 
@@ -27,8 +27,11 @@ jobs:
       - name: Install doc dependencies
         run: pip install -r requirements-docs.txt
 
-      - name: Build (Sphinx, warnings as errors)
+      - name: Build English (Sphinx, warnings as errors)
         run: sphinx-build -b html . _build/html -W --keep-going
+
+      - name: Build Chinese (Sphinx, warnings as errors)
+        run: rm -rf _build/html/zh && sphinx-build -b html zh _build/html/zh -W --keep-going
 
       - name: Upload built site
         uses: actions/upload-artifact@v4
@@ -42,5 +45,5 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./_build/html
-          # 未设置自定义域名：站点地址由仓库的 GitHub Pages 设置决定。
-          # 如需自定义域名，请在此处添加 `cname:` 行并配置匹配的 DNS 记录。
+          # Enable Pages from gh-pages / (root) in this repository's settings.
+          # Site: https://decimal2.github.io/modern-gpu-programming-for-mlsys-zh/

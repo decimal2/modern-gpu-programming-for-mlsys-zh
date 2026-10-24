@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MBarrier 机制</title>
+<title>mbarrier State and Operations</title>
 <link rel="stylesheet" href="../viz-base.css">
 <script src="../viz-base.js"></script>
 <style>
@@ -110,89 +110,89 @@
 </style>
 </head>
 <body>
-  <h1>MBarrier：数据结构与 API</h1>
+  <h1>mbarrier State and Operations</h1>
 
   <div class="struct-section">
     <div class="struct-card">
-      <h3>MBarrier 对象（64 位，位于 shared memory）</h3>
+      <h3>mbarrier object (64-bit, in shared memory)</h3>
       <div class="obj-visual">
-        <div class="obj-slot s-phase"><div class="slot-label">phase</div>0 或 1</div>
-        <div class="obj-slot s-pending"><div class="slot-label">pending_count</div>剩余到达</div>
-        <div class="obj-slot s-expected"><div class="slot-label">expected_count</div>预期总数</div>
-        <div class="obj-slot s-tx"><div class="slot-label">tx-count</div>待完成字节</div>
+        <div class="obj-slot s-phase"><div class="slot-label">phase parity</div>0 or 1</div>
+        <div class="obj-slot s-pending"><div class="slot-label">pending arrival<br>count</div>arrivals left</div>
+        <div class="obj-slot s-expected"><div class="slot-label">expected arrival<br>count</div>expected total</div>
+        <div class="obj-slot s-tx"><div class="slot-label">tx-count</div>bytes pending</div>
       </div>
       <div class="field-row">
-        <span class="field-name">phase</span>
-        <span class="field-desc">当前 phase（0 或 1）。完成时自动翻转。</span>
+        <span class="field-name">phase parity</span>
+        <span class="field-desc">The parity of the current phase. It alternates between 0 and 1 whenever the barrier advances.</span>
       </div>
       <div class="field-row">
-        <span class="field-name">pending_count</span>
-        <span class="field-desc">phase 完成前还需要的到达次数。</span>
+        <span class="field-name">pending arrival count</span>
+        <span class="field-desc">The arrivals still required before the current phase can complete.</span>
       </div>
       <div class="field-row">
-        <span class="field-name">expected_count</span>
-        <span class="field-desc">每个 phase 预期的总到达次数（由 <code style="font-family:'SF Mono',monospace;font-size:11px;">init</code> 设置）。</span>
+        <span class="field-name">expected arrival count</span>
+        <span class="field-desc">The number of arrivals required in each phase, set by <code style="font-family:'SF Mono',monospace;font-size:11px;">init</code>.</span>
       </div>
       <div class="field-row">
         <span class="field-name">tx-count</span>
-        <span class="field-desc">待完成的异步字节数。由 <code style="font-family:'SF Mono',monospace;font-size:11px;">arrive.expect_tx</code> 增加，传输完成时由硬件减少。</span>
+        <span class="field-desc">Bytes of asynchronous transfer still outstanding. <code style="font-family:'SF Mono',monospace;font-size:11px;">arrive.expect_tx</code> increases this count; hardware decreases it as transfers complete.</span>
       </div>
     </div>
 
     <div class="struct-card">
-      <h3>Phase 完成条件</h3>
+      <h3>Phase Completion Condition</h3>
       <div style="padding:12px 14px;background:#f8fafc;border-radius:8px;margin-bottom:10px;font-family:'SF Mono','Fira Code',monospace;font-size:12px;line-height:2;text-align:center;">
-        pending_count == 0<br>
+        pending_arrival_count == 0<br>
         <strong style="color:#1e293b;">&amp;&amp;</strong><br>
-        tx-count &le; 0
+        tx_count == 0
       </div>
       <div class="field-desc" style="line-height:1.65;">
-        当 <strong style="color:#1e293b;">所有预期线程都已到达</strong>，并且 <strong style="color:#1e293b;">所有预期异步字节都已传输完成</strong> 时，一个 phase 完成。
-        完成后，barrier 会自动复位：phase 翻转，pending_count 重置为 expected_count，tx-count 重置为 0。
+        The current phase completes only after <strong style="color:#1e293b;">all expected arrivals have occurred</strong> and <strong style="color:#1e293b;">all registered asynchronous transfer bytes have completed</strong>.
+        The barrier then advances atomically to the next phase and restores the pending arrival count from the expected arrival count.
       </div>
     </div>
   </div>
 
   <div class="struct-card" style="margin-bottom:14px;">
-    <h3>核心 API</h3>
+    <h3>Core APIs</h3>
     <table class="api-table">
       <thead>
-        <tr><th>指令</th><th>角色</th><th>对 MBarrier 的影响</th></tr>
+        <tr><th>Instruction</th><th>Role</th><th>Effect on mbarrier</th></tr>
       </thead>
       <tbody>
         <tr>
-          <td><span class="api-name">mbarrier.init</span> <span class="tag">设置</span></td>
-          <td class="api-role">用预期到达次数初始化 barrier</td>
-          <td class="api-effect">phase=0, pending=count, tx=0</td>
+          <td><span class="api-name">mbarrier.init</span> <span class="tag">setup</span></td>
+          <td class="api-role">Set the number of arrivals required in each phase</td>
+          <td class="api-effect">phase=0, expected_arrival_count=count, pending_arrival_count=count, tx_count=0</td>
         </tr>
         <tr>
-          <td><span class="api-name">mbarrier.arrive</span> <span class="tag">生产者</span></td>
-          <td class="api-role">线程向 barrier 通知已到达</td>
-          <td class="api-effect">pending_count -= 1</td>
+          <td><span class="api-name">mbarrier.arrive</span> <span class="tag">producer</span></td>
+          <td class="api-role">Thread reports an arrival to the barrier</td>
+          <td class="api-effect">pending_arrival_count -= 1</td>
         </tr>
         <tr>
-          <td><span class="api-name">mbarrier.arrive.expect_tx</span> <span class="tag">生产者</span></td>
-          <td class="api-role">到达并声明预期的异步传输字节数</td>
-          <td class="api-effect">pending -= 1, tx_count += txCount</td>
+          <td><span class="api-name">mbarrier.arrive.expect_tx</span> <span class="tag">participant</span></td>
+          <td class="api-role">Arrive and declare the expected asynchronous transfer bytes</td>
+          <td class="api-effect">pending_arrival_count -= 1, tx_count += byte_count</td>
         </tr>
         <tr>
-          <td><span class="api-name">tcgen05.commit</span> <span class="tag">生产者</span></td>
-          <td class="api-role">Tensor Core 通知 MMA 完成</td>
-          <td class="api-effect">在 mbarrier 上 arrive::one</td>
+          <td><span class="api-name">tcgen05.commit</span> <span class="tag">producer</span></td>
+          <td class="api-role">Track asynchronous tcgen05 operations previously issued by this thread</td>
+          <td class="api-effect">The system performs one arrive(count=1) after completion</td>
         </tr>
         <tr>
-          <td><span class="api-name">mbarrier.try_wait</span> <span class="tag">消费者</span></td>
-          <td class="api-role">等待（挂起线程），直到 phase 完成</td>
-          <td class="api-effect">阻塞直到 phase 完成</td>
+          <td><span class="api-name">T.ptx.mbarrier.try_wait</span> <span class="tag">consumer</span></td>
+          <td class="api-role">Wait for the requested phase to complete</td>
+          <td class="api-effect">Does not modify barrier state; retries internally and returns after completion</td>
         </tr>
       </tbody>
     </table>
   </div>
 
   <div class="note-bar">
-    <strong>三种到达模式：</strong> (1) <code style="font-family:'SF Mono',monospace;font-size:11px;">mbarrier.arrive</code> &mdash; 线程直接递减 pending_count。
-    (2) <code style="font-family:'SF Mono',monospace;font-size:11px;">arrive.expect_tx</code> &mdash; 线程到达并声明字节数；传输完成时 TMA 引擎自动递减 tx_count。
-    (3) <code style="font-family:'SF Mono',monospace;font-size:11px;">tcgen05.commit</code> &mdash; MMA 完成时 Tensor Core 自动到达。
+    <strong>Three update paths:</strong> (1) <code style="font-family:'SF Mono',monospace;font-size:11px;">mbarrier.arrive</code> directly reduces the pending arrival count.
+    (2) <code style="font-family:'SF Mono',monospace;font-size:11px;">arrive.expect_tx</code> arrives and increases tx-count; when the associated TMA copy finishes, hardware reduces tx-count through <code style="font-family:'SF Mono',monospace;font-size:11px;">complete_tx</code>.
+    (3) <code style="font-family:'SF Mono',monospace;font-size:11px;">tcgen05.commit...arrive::one</code> makes the system report one arrival after the preceding asynchronous tcgen05 operations complete.
   </div>
 <script>
 (function () {
